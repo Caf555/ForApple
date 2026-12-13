@@ -124,6 +124,12 @@ footer p{margin:0 0 .5rem}
   </section>
 
   <section class="group">
+    <h2>拍子</h2>
+    <div class="chips" id="meters"></div>
+    <p class="mood-note" id="meterNote"></p>
+  </section>
+
+  <section class="group">
     <h2>自然聲</h2>
     <div class="chips" id="natures"></div>
   </section>
@@ -163,7 +169,7 @@ footer p{margin:0 0 .5rem}
   </section>
 
   <footer>
-    <p>音樂的設計依據：每分鐘 40–66 拍的慢速、五聲音階旋律（沒有不和諧音）、緩起緩收的長音、沒有鼓點與突然的大聲。每分鐘 6 次的慢呼吸有助於身體放鬆。</p>
+    <p>音樂的設計依據：每分鐘 40–76 拍的慢速（三拍子的圓舞曲稍快，以小節計仍很慢）、五聲音階旋律（沒有不和諧音）、緩起緩收的長音、沒有鼓點與突然的大聲。每分鐘 6 次的慢呼吸有助於身體放鬆。</p>
     <p>iPhone 若沒有聲音，請確認側邊靜音鍵與媒體音量。背景播放在 Safari 直接開啟網頁時最穩定。這是放鬆輔助工具，不能取代醫療。</p>
   </footer>
 </div>
@@ -185,17 +191,20 @@ const NEXT={
 };
 const MOODS={
   mist:{name:'晨霧',note:'鋼琴主奏、弦樂鋪底，長笛偶爾接一句，豎琴點綴。適合靜下來、整理思緒。',
-    bpm:[56,62],home:0,bias:{0:2,3:1.5,5:1},lead:'piano',alt:'flute',altP:.28,altShift:0,arpInst:'harp',arp:.25,padType:'strings',
+    bpm:[56,62],home:0,bias:{0:2,3:1.5,5:1},lead:'piano',alt:'flute',altP:.28,altShift:0,waltz:'piano',arpInst:'harp',arp:.25,padType:'strings',
     density:.4,pad:.6,send:.5,range:[60,86],spark:.12,mode:k=>NOTE[k%12]+' 大調'},
   brook:{name:'溪畔',note:'古箏主奏，洞簫低低地應和，豎琴像水光。帶一點東方山水的味道。',
     bpm:[56,62],home:0,bias:{0:2,5:1.5,3:1,1:1},lead:'zheng',alt:'flute',altP:.4,altShift:-12,arpInst:'harp',arp:.35,padType:'strings',
     density:.42,pad:.42,send:.55,range:[60,84],spark:.08,mode:k=>NOTE[k%12]+' 宮調式'},
   forest:{name:'林間',note:'拇指琴的木質音色配上長笛，稍微輕快一點點。適合白天舒緩緊繃。',
-    bpm:[60,66],home:0,bias:{0:2,3:1.3,4:1,1:1},lead:'kalimba',alt:'flute',altP:.35,altShift:0,arpInst:'kalimba',arp:.5,padType:'warm',
+    bpm:[60,66],home:0,bias:{0:2,3:1.3,4:1,1:1},lead:'kalimba',waltz:'kalimba',alt:'flute',altP:.35,altShift:0,arpInst:'kalimba',arp:.5,padType:'warm',
     density:.46,pad:.45,send:.45,range:[57,81],spark:.1,mode:k=>NOTE[k%12]+' 大調'},
   dusk:{name:'暮弦',note:'大提琴慢慢地唱，鋼琴在高處回應，弦樂鋪底。溫暖、沉穩，適合一天的收尾。',
-    bpm:[50,56],home:5,bias:{5:2.2,3:1.6,0:1.2,2:1,4:.4},lead:'bow',alt:'piano',altP:.38,altShift:12,arpInst:'piano',arp:.4,padType:'strings',
+    bpm:[50,56],home:5,bias:{5:2.2,3:1.6,0:1.2,2:1,4:.4},lead:'bow',alt:'piano',altP:.38,altShift:12,waltz:'piano',arpInst:'piano',arp:.4,padType:'strings',
     density:.34,pad:.55,send:.6,range:[48,69],spark:.06,mode:k=>NOTE[(k+9)%12]+' 小調'},
+  waltz:{name:'圓舞',meter:3,note:'慢圓舞曲：低音落在第一拍，和弦在第二、三拍輕輕應和，像薩替〈吉諾佩第〉那樣慢慢搖擺。',
+    bpm:[66,76],home:0,bias:{0:2,3:2,5:1,1:1},lead:'piano',alt:'bow',altP:.3,altShift:0,arpInst:'harp',arp:.3,padType:'strings',waltz:'piano',
+    density:.4,pad:.4,send:.55,range:[62,86],spark:.08,mode:k=>NOTE[k%12]+' 大調'},
   star:{name:'星夜',note:'音樂盒般的清脆小音配豎琴，帶一點夜晚的涼意。適合睡前或想獨處時。',
     bpm:[50,56],home:5,bias:{5:2.5,3:1.5,2:1.2,4:.4},lead:'box',alt:'harp',altP:.3,altShift:-12,arpInst:'harp',arp:.2,padType:'warm',
     density:.32,pad:.6,send:.65,range:[67,91],spark:.15,mode:k=>NOTE[(k+9)%12]+' 小調'},
@@ -214,17 +223,18 @@ const PROGS={
   pop:{name:'流行四和弦',seq:[0,4,5,3],mode:major,note:'無數流行歌共用的四個和弦，明亮而熟悉。'},
   fifties:{name:'五〇年代',seq:[0,5,3,4],mode:major,note:'老情歌常用的進行，溫暖、懷舊。'},
   pastoral:{name:'田園',seq:[0,3,0,4],mode:major,note:'最單純的三個和弦，像民謠與聖詠，安穩踏實。'},
+  gymno:{name:'吉諾佩第',seq:[3,0],mode:major,note:'薩替〈吉諾佩第〉第一號的兩個和弦來回搖擺，最適合慢圓舞曲。'},
   royal:{name:'王道進行',seq:[3,4,2,5],mode:minor,note:'日本流行樂最愛的進行，帶著一點惆悵的甜。'},
   lyric:{name:'抒情小調',seq:[5,3,0,4],mode:minor,note:'從小調出發再走向明亮，適合沉澱情緒。'},
   jazz:{name:'爵士二五一',seq:[1,4,0,5],mode:major,note:'爵士樂的基本句型，圓滑、慵懶。'},
   dorian:{name:'多里安',seq:[1,4,1,3],mode:k=>NOTE[(k+2)%12]+' 多里安調式',note:'兩個和弦來回擺盪，空靈、不落地。'},
   lydian:{name:'利地亞',seq:[3,0,3,1],mode:k=>NOTE[(k+5)%12]+' 利地亞調式',note:'電影配樂常用的漂浮感，像在水中或太空。'}
 };
-const PROG_ORDER=['canon','pop','fifties','pastoral','royal','lyric','jazz','dorian','lydian'];
+const PROG_ORDER=['canon','pop','fifties','pastoral','gymno','royal','lyric','jazz','dorian','lydian'];
 // 各曲風在「自動」時偏好的經典進行
 const MOOD_PROGS={mist:['canon','pop','fifties','pastoral'],brook:['fifties','pastoral','pop','canon'],forest:['pop','fifties','canon','pastoral'],
-  dusk:['lyric','royal','jazz'],star:['lyric','royal','canon'],sea:['lydian','royal'],cosmos:['dorian','lydian']};
-const MOOD_ORDER=['mist','brook','forest','dusk','star','sea','cosmos'];
+  dusk:['lyric','royal','jazz'],waltz:['gymno','canon','fifties','pastoral','jazz'],star:['lyric','royal','canon'],sea:['lydian','royal'],cosmos:['dorian','lydian']};
+const MOOD_ORDER=['mist','brook','forest','dusk','waltz','star','sea','cosmos'];
 const NATURES={none:'無',rain:'細雨',brook:'溪流',sea:'海浪',fire:'燒柴',wheel:'水車'};
 // 各自然聲的音量校正，讓它們彼此差不多大聲
 const FDN_LEVEL=.45;
@@ -245,12 +255,12 @@ const mtof=m=>440*Math.pow(2,(m-69)/12);
 function wpick(pairs){let s=0;for(const p of pairs)s+=p[1];let r=Math.random()*s;for(const p of pairs){r-=p[1];if(r<=0)return p[0]}return pairs[0][0]}
 
 /* ========= 狀態 ========= */
-const S={progSel:'auto',prog:null,pi:0,chordBars:2,cb:0,progDirty:false,sel:'mist',mood:'mist',pending:null,key:48+Math.floor(Math.random()*12),bpm:58,deg:0,bar:0,nextBar:0,
+const S={meterSel:'auto',progSel:'auto',prog:null,pi:0,chordBars:2,cb:0,progDirty:false,sel:'mist',mood:'mist',pending:null,key:48+Math.floor(Math.random()*12),bpm:58,deg:0,bar:0,nextBar:0,
   chordsLeft:0,phrase:0,rest:1,mi:0,ladder:[],pcs:[],padNotes:[],nature:'none',vol:.7,natVol:.4,voice:'lead',playing:false,breath:true,bg:true,timerEnd:0,first:true};
 function load(){try{const o=JSON.parse(localStorage.getItem('yunjian')||'{}');
-  if(o.sel&&(MOODS[o.sel]||o.sel==='auto'))S.sel=o.sel;if(PROGS[o.progSel]||o.progSel==='auto'||o.progSel==='free')S.progSel=o.progSel;if(NATURES[o.nature])S.nature=o.nature;
+  if(o.sel&&(MOODS[o.sel]||o.sel==='auto'))S.sel=o.sel;if(['auto','3','4'].includes(o.meterSel))S.meterSel=o.meterSel;if(PROGS[o.progSel]||o.progSel==='auto'||o.progSel==='free')S.progSel=o.progSel;if(NATURES[o.nature])S.nature=o.nature;
   if(typeof o.vol==='number')S.vol=Math.min(1,Math.max(0,o.vol));if(typeof o.natVol==='number')S.natVol=Math.min(1,Math.max(0,o.natVol));if(typeof o.breath==='boolean')S.breath=o.breath;if(typeof o.bg==='boolean')S.bg=o.bg}catch(e){}}
-function save(){try{localStorage.setItem('yunjian',JSON.stringify({sel:S.sel,progSel:S.progSel,nature:S.nature,vol:S.vol,natVol:S.natVol,breath:S.breath,bg:S.bg}))}catch(e){}}
+function save(){try{localStorage.setItem('yunjian',JSON.stringify({sel:S.sel,meterSel:S.meterSel,progSel:S.progSel,nature:S.nature,vol:S.vol,natVol:S.natVol,breath:S.breath,bg:S.bg}))}catch(e){}}
 if(matchMedia('(prefers-reduced-motion: reduce)').matches)S.breath=false;
 load();
 const volGain=()=>S.vol*S.vol*1.4,natGain=()=>S.natVol*S.natVol*1.4;
@@ -594,6 +604,10 @@ function applyMood(id){
   buildLadder();mediaInfo();
 }
 // 決定這一段要用哪個和弦進行：指定的經典進行、依曲風挑選、或自由漫遊
+// 拍子：「自動」時依曲風（圓舞是三拍，其他是四拍）
+const meter=()=>S.meterSel==='auto'?(MOODS[S.mood].meter||4):+S.meterSel;
+// 四拍的曲風改成三拍時加快一些，才有圓舞曲搖擺的感覺
+const effBpm=()=>meter()===3&&!MOODS[S.mood].meter?Math.round(S.bpm*1.25):S.bpm;
 function pickProg(){
   const M=MOODS[S.mood];
   if(S.progSel==='free')S.prog=null;
@@ -601,7 +615,7 @@ function pickProg(){
   else S.prog=S.progSel;
   S.pi=0;S.progDirty=false;
   if(S.prog){ // 經典進行每小節換一個和弦才聽得出來；最慢的兩種曲風維持兩小節
-    const len=PROGS[S.prog].seq.length;S.chordBars=M.bpm[0]>=50?1:2;
+    const len=PROGS[S.prog].seq.length;S.chordBars=meter()===3||M.bpm[0]>=50?1:2;
     S.chordsLeft=len*Math.ceil((S.chordBars===1?16:8)/len);S.deg=PROGS[S.prog].seq[0];
   }else{S.chordBars=2;S.chordsLeft=Math.floor(rnd(10,17));S.deg=M.home}
 }
@@ -632,15 +646,22 @@ function nextChord(){
 }
 function scheduleBar(t){
   if(S.pending){applyMood(S.pending);S.pending=null}
-  const M=MOODS[S.mood],beat=60/S.bpm,bar=beat*4;
+  const M=MOODS[S.mood],B=meter(),beat=60/effBpm(),bar=beat*B,steps=B*2; // steps：一小節有幾個八分音符
   if(S.cb<=0){
-    const bass=nextChord(),M2=MOODS[S.mood],dur=bar*S.chordBars,quick=S.chordBars===1;
-    S.cb=S.chordBars;
-    for(const m of S.padNotes)sustain(t+rnd(0,.25),dur,m,.05,quick?1.6:2.6,quick?2.6:4,A.padLP,M2.padType);
-    sustain(t,dur,bass,.1,quick?1:1.4,quick?2:3,A.pad,'sine');sustain(t,dur,bass+12,.03,quick?1:1.4,quick?2:3,A.pad,'sine');
-    events.push({t,kind:'info',text:(S.prog?PROGS[S.prog].mode:M2.mode)(S.key)+'・每分鐘 '+S.bpm+' 拍・'+NOTE[deg(S.deg)%12]+CHORD_SUFFIX[S.deg]+(S.prog?'・'+PROGS[S.prog].name:'')});
+    const bass=nextChord(),M2=MOODS[S.mood],dur=bar*S.chordBars,quick=S.chordBars===1,padPk=B===3?.028:.05;
+    S.cb=S.chordBars;S.bassNote=bass;
+    for(const m of S.padNotes)sustain(t+rnd(0,.25),dur,m,padPk,quick?1.6:2.6,quick?2.6:4,A.padLP,M2.padType);
+    sustain(t,dur,bass,B===3?.07:.1,quick?1:1.4,quick?2:3,A.pad,'sine');sustain(t,dur,bass+12,.03,quick?1:1.4,quick?2:3,A.pad,'sine');
+    events.push({t,kind:'info',text:(S.prog?PROGS[S.prog].mode:M2.mode)(S.key)+'・每分鐘 '+effBpm()+' 拍'+(B===3?'・三拍子':'')+'・'+NOTE[deg(S.deg)%12]+CHORD_SUFFIX[S.deg]+(S.prog?'・'+PROGS[S.prog].name:'')});
   }
-  S.cb--;
+  const barInChord=S.chordBars-S.cb;S.cb--;
+  if(B===3){ // 圓舞曲伴奏：第一拍低音（同一和弦的第二小節改彈五度），第二拍和弦，第三拍偶爾輕輕再彈一次
+    const W=M.waltz||'harp';let lo=S.bassNote+(barInChord%2?7:0);while(lo<38)lo+=12;while(lo>52)lo-=12;
+    play1(t+.01,lo,rnd(.5,.6),W,beat*2.6,false);
+    const top=S.padNotes.slice(-3);
+    top.forEach((m,i)=>play1(t+beat+i*.016+rnd(0,.01),m,rnd(.26,.32),W,beat*1.8,false));
+    if(Math.random()<.55)top.forEach((m,i)=>play1(t+2*beat+i*.016+rnd(0,.01),m,rnd(.18,.23),W,beat*.9,false));
+  }
   // 樂句：唱幾小節、停幾小節，留白讓耳朵休息
   if(S.phrase<=0&&S.rest<=0){
     if(Math.random()<.5+M.density){S.phrase=Math.floor(rnd(2,5));S.voice=Math.random()<M.altP?'alt':'lead'}else S.rest=1; // 每一句由主奏或搭配的樂器來唱
@@ -648,10 +669,12 @@ function scheduleBar(t){
   if(S.phrase>0){
     S.phrase--;if(S.phrase===0)S.rest=Math.floor(rnd(1,3.4));
     const id=S.voice==='alt'?M.alt:M.lead,sus=INST[id].kind==='sus',shift=S.voice==='alt'?M.altShift:0;
-    const grid=Math.max(M.grid||1,sus?2:1),list=[];
-    for(let s=0;s<8;s+=grid){
-      let p=M.density*(s%4===0?1.5:s%2===0?1.1:.55);
-      if(S.phrase===0&&s>4)p*=.4; // 句尾放慢
+    const grid=Math.max(M.grid||1,sus?2:1),list=[];let skip=-1;
+    for(let s=0;s<steps;s+=grid){
+      if(s<=skip)continue;
+      const strong=s===0||(B===4&&s===4);
+      let p=M.density*(strong?1.5:s%2===0?1.1:.55);
+      if(S.phrase===0&&s>steps-4)p*=.4; // 句尾放慢
       if(Math.random()>p)continue;
       S.mi+=pick([-2,-1,-1,-1,0,1,1,1,2]);
       const mid=(S.ladder.length-1)/2;
@@ -661,23 +684,24 @@ function scheduleBar(t){
         for(const off of [0,1,-1,2,-2]){const m=S.ladder[S.mi+off];if(m!=null&&S.pcs.includes(m%12)){S.mi+=off;break}}
       }
       list.push([s,S.mi,rnd(.5,.82)*(s===0?1.08:1)]);
+      if(B===3&&s===0&&Math.random()<.45)skip=3; // 圓舞曲的旋律常在第一拍拉長音
     }
     list.forEach(([s,mi,v],i)=>{
-      const tt=t+s*beat/2+rnd(0,.022),nx=i+1<list.length?list[i+1][0]:Math.min(8,s+5);
+      const tt=t+s*beat/2+rnd(0,.022),nx=i+1<list.length?list[i+1][0]:Math.min(steps,s+5);
       play1(tt,S.ladder[mi]+shift,v,id,(nx-s)*beat/2*.94);
       if(!sus&&Math.random()<.1&&mi+2<S.ladder.length)play1(tt+.012,S.ladder[mi+2]+shift,v*.5,id,beat,false);
     });
   }else{
     S.rest--;
-    if(Math.random()<M.arp){ // 休息的小節偶爾彈一串分散和弦
+    if(B===4&&Math.random()<M.arp){ // 休息的小節偶爾彈一串分散和弦（三拍時已有伴奏，不再加）
       const ns=S.padNotes.map(m=>m+12),up=Math.random()<.7;
       const seq=up?ns:[...ns].reverse(),start=pick([0,0,2]);
-      seq.forEach((m,i)=>{const s=start+i*(M.arpInst==='kalimba'?1:2);if(s<8)play1(t+s*beat/2+rnd(0,.02),m,rnd(.35,.5),M.arpInst,beat)});
+      seq.forEach((m,i)=>{const s=start+i*(M.arpInst==='kalimba'?1:2);if(s<steps)play1(t+s*beat/2+rnd(0,.02),m,rnd(.35,.5),M.arpInst,beat)});
     }
   }
   if(Math.random()<M.spark){ // 高處一顆微光
     const m=S.ladder[S.ladder.length-1-Math.floor(Math.random()*3)]+12;
-    note(t+pick([1,2,3])*beat+rnd(0,.03),Math.min(m,96),.28,'bell');
+    note(t+pick(B===3?[1,2]:[1,2,3])*beat+rnd(0,.03),Math.min(m,96),.28,'bell');
   }
   S.bar++;
   return bar;
@@ -730,6 +754,8 @@ function renderChips(){
   $('moodNote').textContent=S.sel==='auto'?'每隔幾分鐘，隨著換調自動換一種曲風。':MOODS[S.sel].note;
   $('progs').replaceChildren(chip('自動',S.progSel==='auto',()=>setProg('auto')),...PROG_ORDER.map(id=>chip(PROGS[id].name,S.progSel===id,()=>setProg(id))),chip('自由漫遊',S.progSel==='free',()=>setProg('free')));
   $('progNote').textContent=S.progSel==='auto'?'依曲風挑選合適的經典進行，偶爾穿插自由漫遊。':S.progSel==='free'?'不照固定順序，每個和弦都隨機決定下一步。':PROGS[S.progSel].seq.map(d=>ROMAN[d]).join(' – ')+'　'+PROGS[S.progSel].note;
+  $('meters').replaceChildren(...[['auto','自動'],['4','四拍'],['3','三拍（圓舞曲）']].map(([id,l])=>chip(l,S.meterSel===id,()=>{S.meterSel=id;renderChips();save()})));
+  $('meterNote').textContent=S.meterSel==='auto'?'「圓舞」用三拍，其他曲風用四拍。':S.meterSel==='3'?'每一種曲風都改用圓舞曲的「蹦、恰、恰」三拍搖擺，從下一小節開始。':'每一種曲風都用平穩的四拍，從下一小節開始。';
   $('natures').replaceChildren(...Object.keys(NATURES).map(id=>chip(NATURES[id],S.nature===id,()=>setNature(id))));
   renderTimer(S.timerEnd?S.timerEnd-Date.now():0);
   $('breath').setAttribute('aria-pressed',S.breath?'true':'false');
