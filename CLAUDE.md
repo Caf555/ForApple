@@ -24,4 +24,4 @@
 - 企劃書：`毛孩搶零食/企劃書.md`（活文件，改規則後更新版本號與決策紀錄）
 - 遊戲本體：`毛孩搶零食/index.html`（單一 HTML，美術與音樂全部由程式產生）
 - 規則數字都在 `index.html` 開頭的 `CONFIG`；規則判定與電腦對手放在 `/*ENGINE-START*/` 到 `/*ENGINE-END*/` 之間，自動對打工具會讀取這一段
-- 修改規則或電腦對手後，執行 `node 毛孩搶零食/tools/sim.mjs 200 balance` 檢查平衡（`ladder` 看四位隊長強弱、`tells:隊長代號` 看線索有沒有用）
+- 修改規則或電腦對手後，執行 `node 毛孩搶零食/tools/sim.mjs 200 balance` 檢查平衡（`ladder` 看四位隊長強弱、`oracle` 看猜中對手有多大用處、`casual` 看新手對一般玩家）

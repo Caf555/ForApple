@@ -1,17 +1,18 @@
 // 《毛孩搶零食》自動對打測試：檢查規則平衡、交鋒次數、讀心的價值
-// 用法：node 毛孩搶零食/tools/sim.mjs [局數] [測試項目] [規則覆蓋 JSON] [引擎檔案，預設 tools/engine-v05.js；新版畫面完成後改讀 index.html]
+// 用法：node 毛孩搶零食/tools/sim.mjs [局數] [測試項目] [規則覆蓋 JSON] [引擎檔案，預設 index.html]
 //   測試項目：balance（同等級互打）、oracle（看穿對手 vs 一般）、casual（一般 vs 新手）
+//             ladder（一般玩家 vs 四位隊長，例如 ladder:hard、ladder:normal:kame）
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(process.argv[5] || join(here, 'engine-v05.js'), 'utf8');
+const src = readFileSync(process.argv[5] || join(here, '..', 'index.html'), 'utf8');
 const m = src.match(/\/\*ENGINE-START\*\/([\s\S]*?)\/\*ENGINE-END\*\//);
 if (!m) throw new Error('找不到 ENGINE 區塊');
 const OV = JSON.parse(process.argv[4] || '{}');
 const code = m[1].replace('const Engine = (() => {', 'Object.assign(CONFIG, __OV);\nconst Engine = (() => {');
-const { CONFIG, Engine, AI } = new Function('__OV', code + '\nreturn { CONFIG, Engine, AI };')(OV);
+const { CONFIG, Engine, AI, CAPTAINS } = new Function('__OV', code + '\nreturn { CONFIG, Engine, AI, CAPTAINS };')(OV);
 
 const GAMES = Number(process.argv[2] || 100);
 const which = process.argv[3] || 'balance';
@@ -24,9 +25,11 @@ const BOT = {
 
 function play(cfgA, cfgB, st) {
   let s = Engine.newGame();
+  const model = AI.newModel();
   while (!s.over) {
     const a = AI.think(s, 0, { ...cfgA, rng });
-    const b = AI.think(s, 1, { ...cfgB, rng, oracle: cfgB.oracle ? a.act : null });
+    const b = cfgB.captain ? AI.thinkCap(s, 1, { ...cfgB, model, rng }) : AI.think(s, 1, { ...cfgB, rng, oracle: cfgB.oracle ? a.act : null });
+    if (cfgB.captain) AI.observe(model, s, 0, a.act);
     const r = Engine.resolve(s, [a.act, b.act], true);
     for (const e of r.events) {
       st.ev[e.t] = (st.ev[e.t] || 0) + 1;
@@ -53,4 +56,14 @@ const t0 = Date.now();
 if (which === 'balance') { const st = newStats(); for (let i = 0; i < GAMES; i++) play(BOT.std, BOT.std, st); report(`模式 ${CONFIG.mode}：同等級互打`, st); }
 if (which === 'oracle') { const st = newStats(); for (let i = 0; i < GAMES; i++) play(BOT.std, { ...BOT.std, oracle: true }, st); report(`模式 ${CONFIG.mode}：一般 vs 看穿對手`, st, ['一般', '看穿']); }
 if (which === 'casual') { const st = newStats(); for (let i = 0; i < GAMES; i++) play(BOT.casual, BOT.std, st); report(`模式 ${CONFIG.mode}：新手 vs 一般`, st, ['新手', '一般']); }
+if (which.startsWith('ladder')) {
+  const diff = which.split(':')[1] || 'normal';
+  const only = which.split(':')[2];
+  for (const cap of Object.keys(CAPTAINS)) {
+    if (only && cap !== only) continue;
+    const st = newStats();
+    for (let i = 0; i < GAMES; i++) play(BOT.std, { captain: cap, difficulty: diff }, st);
+    report(`${CAPTAINS[cap].name}（${diff}）`, st, ['一般玩家', '隊長']);
+  }
+}
 console.log(`耗時 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
