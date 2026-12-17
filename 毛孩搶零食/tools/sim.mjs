@@ -2,6 +2,7 @@
 // 用法：node 毛孩搶零食/tools/sim.mjs [局數] [測試項目] [規則覆蓋 JSON] [引擎檔案，預設 index.html]
 //   測試項目：balance（同等級互打）、oracle（看穿對手 vs 一般）、casual（一般 vs 新手）
 //             ladder（一般玩家 vs 四位隊長，例如 ladder:hard、ladder:normal:kame）
+//             roster（隨機陣容互打，看 8 種動物的強弱）
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -12,19 +13,19 @@ const m = src.match(/\/\*ENGINE-START\*\/([\s\S]*?)\/\*ENGINE-END\*\//);
 if (!m) throw new Error('找不到 ENGINE 區塊');
 const OV = JSON.parse(process.argv[4] || '{}');
 const code = m[1].replace('const Engine = (() => {', 'Object.assign(CONFIG, __OV);\nconst Engine = (() => {');
-const { CONFIG, Engine, AI, CAPTAINS } = new Function('__OV', code + '\nreturn { CONFIG, Engine, AI, CAPTAINS };')(OV);
+const { CONFIG, Engine, AI, CAPTAINS, SPECIES } = new Function('__OV', code + '\nreturn { CONFIG, Engine, AI, CAPTAINS, SPECIES };')(OV);
 
 const GAMES = Number(process.argv[2] || 100);
 const which = process.argv[3] || 'balance';
-const rng = AI.makeRng(4242);
+const rng = AI.makeRng(Number(process.env.SEED || 4242));
 const BOT = {
   std: { depth: 2, temp: 30 },
   casual: { depth: 1, temp: 50 },
   sharp: { depth: 2, temp: 10 },
 };
 
-function play(cfgA, cfgB, st) {
-  let s = Engine.newGame();
+function play(cfgA, cfgB, st, lineup) {
+  let s = Engine.newGame(lineup);
   const model = AI.newModel();
   while (!s.over) {
     const a = AI.think(s, 0, { ...cfgA, rng });
@@ -38,7 +39,7 @@ function play(cfgA, cfgB, st) {
     for (const x of [a.act, b.act]) { st.acts++; if (!x.moves.length) st.waits++; }
     s = r.state;
   }
-  st.games++; st.turns += s.turn - 1;
+  st.games++; st.turns += s.turn - 1; st.last = s;
   if (s.winner === null) st.draw++; else st.win[s.winner]++;
   if (Math.max(...s.score) < CONFIG.stealToWin) st.timeout++;
 }
@@ -62,8 +63,27 @@ if (which.startsWith('ladder')) {
   for (const cap of Object.keys(CAPTAINS)) {
     if (only && cap !== only) continue;
     const st = newStats();
-    for (let i = 0; i < GAMES; i++) play(BOT.std, { captain: cap, difficulty: diff }, st);
+    for (let i = 0; i < GAMES; i++) play(BOT.std, { captain: cap, difficulty: diff }, st, [CONFIG.lineup[0], AI.capLineup(cap, rng)]);
     report(`${CAPTAINS[cap].name}（${diff}）`, st, ['一般玩家', '隊長']);
   }
+}
+if (which === 'roster') {
+  // 隨機陣容互打：看每種動物、每個陣容的勝率
+  const SP = Object.keys(SPECIES);
+  const all = []; for (let a = 0; a < SP.length; a++) for (let b = a + 1; b < SP.length; b++) for (let c = b + 1; c < SP.length; c++) all.push([SP[a], SP[b], SP[c]]);
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const sp = {}, lu = {}, st = newStats();
+  for (let i = 0; i < GAMES; i++) {
+    const A = shuffle(all[Math.floor(rng() * all.length)]), B = shuffle(all[Math.floor(rng() * all.length)]);
+    play(BOT.std, BOT.std, st, [A, B]);
+    const w = st.last.winner;
+    [[A, 0], [B, 1]].forEach(([L, side]) => {
+      const r = w === side ? 1 : w === null ? 0.5 : 0;
+      for (const x of L) { sp[x] = sp[x] || [0, 0]; sp[x][0] += r; sp[x][1]++; }
+      const k = L.slice().sort().join('+'); lu[k] = lu[k] || [0, 0]; lu[k][0] += r; lu[k][1]++;
+    });
+  }
+  report('隨機陣容互打', st);
+  console.log('JSON' + JSON.stringify({ sp, lu }));
 }
 console.log(`耗時 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`);

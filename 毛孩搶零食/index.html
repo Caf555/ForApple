@@ -95,6 +95,26 @@ button { font-family: inherit; font-size: 1em; color: inherit; }
 
 /* 自由對戰 */
 .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lineup-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.lslot { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; min-height: 100px; }
+.lslot svg { width: 54px; height: 54px; }
+.lslot small { color: var(--ink2); font-weight: 400; font-size: .8em; }
+.lslot.empty .ph { width: 54px; height: 54px; border: 3px dashed var(--line); border-radius: 50%; }
+.sp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sp { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; position: relative; font-size: .9em; min-height: 0; }
+.sp svg { width: 50px; height: 50px; }
+.sp .grp { font-size: .72em; font-weight: 700; color: var(--ink2); }
+.sp.sel { border-color: var(--blue); background: var(--blue-l); box-shadow: 0 3px 0 var(--blue); }
+.sp.o.sel { border-color: var(--orange); background: var(--orange-l); box-shadow: 0 3px 0 var(--orange); }
+.sp.o .no { background: var(--orange); }
+.sp .no { position: absolute; top: 3px; left: 4px; background: var(--blue); color: #fff; border-radius: 99px; width: 20px; height: 20px; font-size: .78em; line-height: 20px; text-align: center; }
+.sp.locked svg { filter: grayscale(1); opacity: .45; }
+.sp.locked .lock { position: absolute; top: 3px; right: 4px; font-size: .7em; background: #8A8079; color: #fff; border-radius: 6px; padding: 0 4px; }
+.sp-info { min-height: 5.6em; margin: 10px 0; }
+.sp-info b { color: var(--blue-d); }
+.pick-lead { color: var(--ink2); margin: 0 0 8px; }
+.unlock-new { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-weight: 800; color: var(--good); }
+.unlock-new svg { width: 48px; height: 48px; }
 .pick { display: flex; flex-direction: column; align-items: center; padding: 8px; }
 .pick svg { width: 60px; height: 60px; }
 .pick.sel, .seg .btn.sel { border-color: var(--blue); background: var(--blue-l); box-shadow: 0 3px 0 var(--blue); }
@@ -328,6 +348,17 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .01ms
   </div>
 </section>
 
+<!-- 選出場動物 -->
+<section id="pick" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2 id="pickTitle">選擇出場動物</h2></div>
+  <p class="pick-lead" id="pickLead"></p>
+  <div class="lineup-slots" id="pickSlots"></div>
+  <div class="label">點一下加入隊伍，再點一下拿掉（同一種只能選一隻）</div>
+  <div class="sp-grid" id="pickGrid"></div>
+  <div class="card sp-info" id="pickInfo"></div>
+  <button class="btn primary" id="pickGo" style="width:100%">出發！</button>
+</section>
+
 <!-- 規則 -->
 <section id="rules" class="screen">
   <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>遊戲規則</h2></div>
@@ -393,6 +424,7 @@ const CONFIG = {
   trapNoRepeat: true,    // 不能連續兩回合放同一格
   carryDeliverTo: 'half', // row：叼回自家那一排任一格就算；half：叼回自家這半邊（最後兩排）；jar：要送到自己的罐子
   guardJar: false,       // false：自己的動物不能站在自家罐子上（不能一直蹲著守）
+  carryRule: 'species',  // 叼著零食時：species 依動物資料；step1 只能走 1 格（任何方向）；free 不受限
   scoreOn: 'deliver',    // deliver：叼回家才得分；steal：碰到對方罐子就得分，並一溜煙跑回家
   slots: [[4, 1], [4, 3], [3, 2]],   // 藍方三隻動物的開局位置（橘方點對稱）
   jar: [4, 2],                       // 藍方罐子位置（橘方點對稱）
@@ -403,14 +435,14 @@ const CONFIG = {
 // moves：[方向, 最少格, 最多格, 方式, 叼零食時可用]
 //   方向 O 上下左右、D 斜向、K 八方向、N 日字；方式 slide 一路走（被擋就停）、jump 直接跳到、squeeze 鑽過一隻
 const SPECIES = {
-  shiba:    { name: '柴犬',   group: 'dog',   moves: [['O', 1, 1, 'slide', 1], ['O', 2, 2, 'slide', 0]] },
-  husky:    { name: '哈士奇', group: 'dog',   noJar: 1, moves: [['O', 1, 1, 'slide', 1], ['O', 2, 3, 'slide', 0]] },
-  cat:      { name: '貓',     group: 'cat',   moves: [['K', 1, 1, 'slide', 1], ['D', 2, 2, 'jump', 0]] },
-  siamese:  { name: '暹羅貓', group: 'cat',   moves: [['O', 1, 1, 'slide', 1], ['N', 1, 1, 'jump', 0]] },
-  mouse:    { name: '老鼠',   group: 'small', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 2, 'squeeze', 0]] },
-  rabbit:   { name: '兔子',   group: 'small', moves: [['O', 1, 1, 'slide', 1], ['O', 2, 2, 'jump', 0]] },
-  turtle:   { name: '烏龜',   group: 'wall',  moves: [['O', 1, 1, 'slide', 1]] },
-  hedgehog: { name: '刺蝟',   group: 'spiky', noJar: 1, moves: [['O', 1, 1, 'slide', 1]] },
+  shiba:    { name: '柴犬', group: 'dog', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 2, 'slide', 0]] },
+  husky:    { name: '哈士奇', group: 'dog', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 3, 'slide', 0]] },
+  cat:      { name: '貓', group: 'cat', moves: [['K', 1, 1, 'slide', 1], ['D', 2, 2, 'jump', 0]] },
+  siamese:  { name: '暹羅貓', group: 'cat', moves: [['K', 1, 1, 'slide', 1], ['N', 1, 1, 'jump', 0]] },
+  mouse:    { name: '老鼠', group: 'small', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 2, 'squeeze', 0]] },
+  rabbit:   { name: '兔子', group: 'small', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 2, 'jump', 0]] },
+  turtle:   { name: '烏龜', group: 'wall', moves: [['K', 1, 1, 'slide', 1]] },
+  hedgehog: { name: '刺蝟', group: 'spiky', moves: [['O', 1, 1, 'slide', 1]] },
 };
 
 const Engine = (() => {
@@ -469,10 +501,14 @@ const Engine = (() => {
     };
     const add = cell => { if (!res.includes(cell)) res.push(cell); };
     for (const [dk, dmin, dmax, kind, carryOk] of spec.moves) {
-      if (p.carry && !carryOk) continue;
+      let top = dmax;
+      if (p.carry) {
+        if (CONFIG.carryRule === 'step1') { if (dmin > 1 || kind !== 'slide') continue; top = 1; }
+        else if (CONFIG.carryRule !== 'free' && !carryOk) continue;
+      }
       for (const [dr, dc] of DIRS[dk]) {
         if (kind === 'slide') {
-          for (let d = 1; d <= dmax; d++) {
+          for (let d = 1; d <= top; d++) {
             const r = p.r + dr * d, c = p.c + dc * d;
             if (!inside(r, c)) break;
             if (d >= dmin && ok(r, c)) add(r * W + c);
@@ -780,19 +816,19 @@ const CATS = ['attack', 'treat', 'guard', 'wait'];
 // 隊長個性：depth 推理層數、temp 手滑程度、learn 記你習慣、honesty 線索說真話、ear 耳朵洩漏是哪一隻
 const CAPTAINS = {
   fu: {   // 柴犬阿福：衝動、愛往前衝
-    name: '柴犬阿福', depth: 1, temp: 70, learn: 0, honesty: 0.92, ear: 0.5,
+    name: '柴犬阿福', lineups: [['husky', 'shiba', 'rabbit']], depth: 1, temp: 70, learn: 0, honesty: 0.92, ear: 0.5,
     bias: { attack: 45, forward: 14, wait: -400, treat: 0 }, evalW: { danger: 10, dangerCarry: 80 },
   },
   mikan: { // 橘貓大人：貪吃，一心想偷零食
-    name: '橘貓大人', depth: 1, temp: 58, learn: 0.25, honesty: 0.78, ear: 0.25,
+    name: '橘貓大人', lineups: [['siamese', 'cat', 'rabbit']], depth: 1, temp: 40, learn: 0.25, honesty: 0.78, ear: 0.25,
     bias: { attack: 0, forward: 0, wait: 10, treat: 45 }, evalW: { threat: 190, carry: 260 },
   },
   kame: { // 老烏龜：耐心、會記你的習慣
-    name: '老烏龜', depth: 2, temp: 22, learn: 0.6, honesty: 0.6, ear: 0,
+    name: '老烏龜', lineups: [['hedgehog', 'turtle', 'cat']], depth: 2, temp: 14, learn: 0.6, honesty: 0.6, ear: 0,
     bias: { attack: -5, forward: -3, wait: 5, treat: 0 }, evalW: { danger: 38, dangerCarry: 190 },
   },
   nezu: { // 鼠小偷：先老實再騙人
-    name: '鼠小偷', depth: 3, temp: 45, learn: 0.5, honesty: 0.95, ear: 0, deceive: true,
+    name: '鼠小偷', lineups: [['husky', 'siamese', 'mouse'], ['shiba', 'cat', 'rabbit'], ['hedgehog', 'cat', 'mouse']], depth: 3, temp: 95, learn: 0.5, honesty: 0.95, ear: 0, deceive: true,
     bias: { attack: 0, forward: 0, wait: 0, treat: 5 }, evalW: {},
   },
 };
@@ -1017,7 +1053,13 @@ const AI = (() => {
     return j >= 0 && F.q[j] > qB[j];
   }
 
-  return { think, thinkCap, judgeFollowed, newModel, observe, lookOf, makeRng, softmax, pick, levels, CATS, TELLS };
+  // 隊長這局帶哪三隻（陣容順序 = 罐子左、罐子右、罐子前）
+  function capLineup(cap, rng) {
+    const L = CAPTAINS[cap].lineups;
+    return L[Math.floor((rng || Math.random)() * L.length)].slice();
+  }
+
+  return { think, thinkCap, capLineup, judgeFollowed, newModel, observe, lookOf, makeRng, softmax, pick, levels, CATS, TELLS };
 })();
 /*ENGINE-END*/
 
@@ -1031,6 +1073,10 @@ const Art = (() => {
     cat:    { fur: '#97A2AE', light: '#E9EDF1', ear: '#F4B8C0', stripe: '#6F7B87' },
     mouse:  { fur: '#BDB9C7', light: '#EEECF2', ear: '#F7C1CC' },
     turtle: { fur: '#8CC47E', light: '#C9E7BE', shell: '#5D9B52', plate: '#7DB66E', rim: '#447A3C' },
+    husky:  { fur: '#7F8B98', light: '#FFFFFF', ear: '#E9C4C4' },
+    siamese:{ fur: '#F4E7D4', light: '#FFF9F0', ear: '#F2C7C7', point: '#6B4E3D', eye: '#2F6FB5' },
+    rabbit: { fur: '#F6F1EA', light: '#FFFFFF', ear: '#F7BFCB' },
+    hedgehog: { fur: '#E9D2B0', light: '#FFF3E1', spike: '#8A5F3C', tip: '#5E3E25' },
   };
   const CAP_PAL = {
     fu:    { type: 'dog', pal: { fur: '#E39A4C', light: '#FFF4E3', ear: '#C27434' } },
@@ -1084,7 +1130,7 @@ const Art = (() => {
   function face(type, o) {
     const p = o.pal || PAL[type];
     let s = '';
-    if (type === 'dog') {
+    if (type === 'dog' || type === 'husky') {
       const ear = (x, flip) => {
         const back = o.ears === 'back';
         const tf = back ? `rotate(${flip ? 50 : -50} ${x} 38)` : '';
@@ -1093,19 +1139,31 @@ const Art = (() => {
       s += ear(30, false) + ear(70, true);
       s += `<ellipse cx="50" cy="55" rx="29" ry="26" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
       s += `<path d="M24 60 q8 -6 14 2 q6 10 12 10 q6 0 12 -10 q6 -8 14 -2 q-4 18 -26 20 q-22 -2 -26 -20 Z" fill="${p.light}"/>`;
-      s += eyes({ ...o, eyeY: 50 });
+      if (type === 'husky') {
+        // 哈士奇：額頭白色菱形、眼睛上方白點、藍眼睛
+        s += `<path d="M50 31 l-7 16 q7 6 14 0 Z" fill="${p.light}"/>`;
+        s += `<ellipse cx="38" cy="42" rx="5" ry="3" fill="${p.light}"/><ellipse cx="62" cy="42" rx="5" ry="3" fill="${p.light}"/>`;
+      }
+      s += eyes({ ...o, eyeY: 50, ink: type === 'husky' && o.eyes !== 'closed' ? '#2F6FB5' : undefined });
       s += `<ellipse cx="50" cy="62" rx="5.5" ry="4" fill="${INK}"/>`;
       s += mouth(o, 69);
-    } else if (type === 'cat') {
+    } else if (type === 'cat' || type === 'siamese') {
       const back = o.ears === 'back';
+      const earFill = type === 'siamese' ? p.point : p.fur;
       const earL = back ? 'M25 46 L14 30 L36 36 Z' : 'M24 44 L26 15 L44 32 Z';
       const earR = back ? 'M75 46 L86 30 L64 36 Z' : 'M76 44 L74 15 L56 32 Z';
-      s += `<path d="${earL}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="${earR}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+      s += `<path d="${earL}" fill="${earFill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="${earR}" fill="${earFill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
       if (!back) s += `<path d="M28 38 L29 23 L38 32 Z" fill="${p.ear}"/><path d="M72 38 L71 23 L62 32 Z" fill="${p.ear}"/>`;
       s += `<circle cx="50" cy="56" r="28" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
-      s += `<path d="M44 30 l1 8 M50 29 v9 M56 30 l-1 8" stroke="${p.stripe}" stroke-width="3" stroke-linecap="round"/>`;
-      s += `<ellipse cx="50" cy="67" rx="13" ry="9" fill="${p.light}"/>`;
-      s += eyes({ ...o, eyeY: 52 });
+      if (type === 'siamese') {
+        // 暹羅貓：深色臉、藍眼睛
+        s += `<ellipse cx="50" cy="62" rx="17" ry="14" fill="${p.point}" opacity=".9"/>`;
+        s += eyes({ ...o, eyeY: 52, ink: o.eyes === 'closed' ? '#FFF9F0' : p.eye });
+      } else {
+        s += `<path d="M44 30 l1 8 M50 29 v9 M56 30 l-1 8" stroke="${p.stripe}" stroke-width="3" stroke-linecap="round"/>`;
+        s += `<ellipse cx="50" cy="67" rx="13" ry="9" fill="${p.light}"/>`;
+        s += eyes({ ...o, eyeY: 52 });
+      }
       s += `<path d="M47 61 h6 l-3 3.5 Z" fill="#E98A98" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
       s += `<path d="M30 63 l-12 -2 M30 67 l-12 2 M70 63 l12 -2 M70 67 l12 2" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`;
       s += mouth(o, 67);
@@ -1121,6 +1179,35 @@ const Art = (() => {
       s += `<circle cx="50" cy="64" r="3.6" fill="#E98A98" stroke="${INK}" stroke-width="1.4"/>`;
       s += `<path d="M34 66 l-14 -3 M34 70 l-14 2 M66 66 l14 -3 M66 70 l14 2" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`;
       s += mouth(o, 70);
+    } else if (type === 'rabbit') {
+      const back = o.ears === 'back';
+      const ear = (x, rot) => `<g transform="rotate(${rot} ${x} 40)"><ellipse cx="${x}" cy="20" rx="8" ry="20" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/><ellipse cx="${x}" cy="22" rx="4" ry="14" fill="${p.ear}"/></g>`;
+      s += back ? ear(34, -70) + ear(66, 70) : ear(40, -10) + ear(60, 10);
+      s += `<ellipse cx="50" cy="58" rx="25" ry="23" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="34" cy="64" rx="5" ry="3" fill="#F7C7D0" opacity=".8"/><ellipse cx="66" cy="64" rx="5" ry="3" fill="#F7C7D0" opacity=".8"/>`;
+      s += eyes({ ...o, eyeY: 52, eyeGap: 10 });
+      s += `<path d="M47 61 h6 l-3 3 Z" fill="#E98A98" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
+      s += mouth(o, 66);
+      if (o.mouth !== 'yawn' && o.mouth !== 'o') s += `<rect x="47" y="69" width="6" height="5" rx="1" fill="#fff" stroke="${INK}" stroke-width="1.2"/>`;
+    } else if (type === 'hedgehog') {
+      // 刺蝟：頭頂一圈尖刺
+      let spikes = '';
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI * (1.05 + i * 0.09), r1 = 30, r2 = 44;
+        const x1 = 50 + Math.cos(a - 0.12) * r1, y1 = 56 + Math.sin(a - 0.12) * r1;
+        const x2 = 50 + Math.cos(a) * r2, y2 = 56 + Math.sin(a) * r2;
+        const x3 = 50 + Math.cos(a + 0.12) * r1, y3 = 56 + Math.sin(a + 0.12) * r1;
+        spikes += `${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x3.toFixed(1)},${y3.toFixed(1)} `;
+      }
+      s += `<polygon points="${spikes}" fill="${p.spike}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`;
+      s += `<ellipse cx="50" cy="48" rx="31" ry="18" fill="${p.spike}"/>`;
+      const back = o.ears === 'back';
+      if (!back) s += `<circle cx="30" cy="44" r="6" fill="${p.fur}" stroke="${INK}" stroke-width="2"/><circle cx="70" cy="44" r="6" fill="${p.fur}" stroke="${INK}" stroke-width="2"/>`;
+      s += `<ellipse cx="50" cy="60" rx="23" ry="19" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="50" cy="68" rx="10" ry="7" fill="${p.light}"/>`;
+      s += eyes({ ...o, eyeY: 56, eyeGap: 9 });
+      s += `<circle cx="50" cy="65" r="3.6" fill="${INK}"/>`;
+      s += mouth(o, 71);
     } else { // turtle
       s += `<ellipse cx="50" cy="51" rx="23" ry="22" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
       s += `<ellipse cx="50" cy="61" rx="13" ry="8" fill="${p.light}"/>`;
@@ -1570,12 +1657,43 @@ const App = (() => {
   const NAMES = {};
   for (const k in SPECIES) NAMES[k] = SPECIES[k].name;
   // 動物對應的圖案
-  const ART = { shiba: 'dog', husky: 'dog', cat: 'cat', siamese: 'cat', mouse: 'mouse', rabbit: 'mouse', turtle: 'turtle', hedgehog: 'turtle' };
+  const ART = { shiba: 'dog', husky: 'husky', cat: 'cat', siamese: 'siamese', mouse: 'mouse', rabbit: 'rabbit', turtle: 'turtle', hedgehog: 'hedgehog' };
+  const STEP = { shiba: 'dog', husky: 'dog', cat: 'cat', siamese: 'cat', mouse: 'mouse', rabbit: 'mouse', turtle: 'turtle', hedgehog: 'mouse' };
   const MOVE_TXT = {
-    shiba: '上下左右走 1 格，或直衝 2 格（不能越過別的動物）。叼著零食只能走 1 格。',
-    cat: '八個方向走 1 格，或斜向撲擊 2 格（可以越過一隻動物）。叼著零食不能撲擊。',
-    mouse: '八個方向走 1 格，或直線鑽過一隻動物（走 2 格）。叼著零食不能鑽。',
+    shiba: '八個方向走 1 格，或上下左右直衝 2 格（不能越過別的動物）。',
+    husky: '八個方向走 1 格，或上下左右直衝 2～3 格（不能越過別的動物）。',
+    cat: '八個方向走 1 格，或斜向撲擊 2 格（可以越過一隻動物）。',
+    siamese: '八個方向走 1 格，或走「日」字跳過去（像象棋的馬，可以越過動物）。',
+    mouse: '八個方向走 1 格，或上下左右鑽過一隻動物（走 2 格）。',
+    rabbit: '八個方向走 1 格，或上下左右跳 2 格（可以越過一隻動物）。',
+    turtle: '八個方向走 1 格。誰都推不動牠，牠也嚇不跑別人。',
+    hedgehog: '上下左右走 1 格。誰走進牠的格子、或和牠搶同一格，都會被刺回家；牠自己走進別人的格子會被擋回來。',
   };
+  const CARRY_TXT = '叼著零食時只能走 1 格。';
+  const SP_ORDER = ['shiba', 'husky', 'cat', 'siamese', 'mouse', 'rabbit', 'turtle', 'hedgehog'];
+  const BASE_LINEUP = ['shiba', 'cat', 'mouse'];
+  const UNLOCK = { husky: 'fu', siamese: 'mikan', hedgehog: 'kame', rabbit: 'nezu' };   // 打贏哪位隊長解鎖
+  const GROUP_TXT = { dog: '狗系', cat: '貓系', small: '小動物系', wall: '特殊', spiky: '特殊' };
+  const SP_ROLE = {
+    shiba: '均衡的狗，守罐、追貓都好用。',
+    husky: '速攻型。一口氣衝 3 格，最快殺到對方罐子。',
+    cat: '撲擊型。斜向撲 2 格，專門嚇跑老鼠和兔子。',
+    siamese: '奇襲型。「日」字跳躍的路線很難猜。',
+    mouse: '鑽縫型。可以從動物之間鑽過去，專門嚇狗。',
+    rabbit: '跳躍型。直線跳 2 格，可以越過擋路的動物。',
+    turtle: '堅守型。推不動，最適合擋在罐子前面。',
+    hedgehog: '刺刺型。誰都嚇不跑牠，敵人一碰就被刺回家，但走得慢。',
+  };
+  const SLOT_TXT = ['罐子左邊', '罐子右邊', '罐子前面'];
+  const unlocked = sp => !UNLOCK[sp] || !!save.cleared[UNLOCK[sp]];
+  const lineupTxt = L => L.map(x => NAMES[x]).join('、');
+  // 走到對方站的格子：1 嚇跑牠、-1 自己被嚇跑、0 被擋回
+  function meet(a, d) {
+    const ga = SPECIES[a].group, gd = SPECIES[d].group;
+    if (gd === 'spiky' && ga !== 'wall' && ga !== 'spiky') return -1;
+    if (ga === 'wall' || gd === 'wall' || ga === 'spiky') return 0;
+    return Engine.beats(a, d);
+  }
   const JAR_KIND = ['bone', 'fish'];   // 藍方罐子裝骨頭、橘方罐子裝小魚乾
   const inMyHalf = (side, cell) => { const r = (cell / W) | 0; return side === 0 ? r >= H - 2 : r <= 1; };
   // 以目前觀看方向描述格子（第 1 排是畫面最上面）
@@ -1595,7 +1713,7 @@ const App = (() => {
 
   // ---------- 存檔 ----------
   const SAVE_KEY = 'maohai-snacks-v2';
-  const DEFAULT_SAVE = { cleared: {}, tutorial: false, settings: { music: 0.5, sfx: 0.8, danger: true, calm: false, big: false } };
+  const DEFAULT_SAVE = { cleared: {}, tutorial: false, lineup: ['shiba', 'cat', 'mouse'], settings: { music: 0.5, sfx: 0.8, danger: true, calm: false, big: false } };
   function loadSave() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -1627,10 +1745,94 @@ const App = (() => {
   // ================================================================
   let G = null;
 
+  // 開新局：還沒選動物就先到選角畫面
   function newGame(opts) {
-    const s = Engine.newGame();
+    if (!opts.lineups) {
+      const tutorial = opts.mode === 'campaign' && opts.cap === 'fu' && !save.tutorial;
+      if (tutorial) return newGame({ ...opts, lineups: [BASE_LINEUP.slice(), AI.capLineup('fu')] });
+      return startPick(opts);
+    }
+    startGame(opts);
+  }
+
+  // ---------- 選出場動物 ----------
+  let PK = null;   // { opts, side, lineups, cur, info }
+  function startPick(opts) {
+    G = null;
+    PK = { opts, side: 0, lineups: [null, null], cur: [], info: null };
+    if (opts.mode === 'pvp') return pickCover(0);
+    openPick();
+  }
+  function pickCover(side) {
+    showCoverMsg(side, side === 0
+      ? `先由<b>藍方</b>偷偷選出場動物。<br>請把手機交給藍方，橘方先別看喔！`
+      : `藍方選好了（內容保密）。<br>請把手機交給<b>橘方</b>選動物。`, () => openPick());
+  }
+  function openPick() {
+    const side = PK.side;
+    const prev = (PK.opts.prevLineup && PK.opts.prevLineup[side]) || (side === 0 ? save.lineup : null) || BASE_LINEUP;
+    PK.cur = prev.filter(unlocked).slice(0, 3);
+    PK.info = PK.cur[0] || 'shiba';
+    const o = PK.opts;
+    $('pickTitle').textContent = o.mode === 'pvp' ? `${TEAM_TXT[side]}選出場動物` : '選擇出場動物';
+    $('pickLead').innerHTML = o.mode === 'pvp' ? '選 3 隻。對手看不到你選了什麼，開局才會揭曉。'
+      : `對手：<b>${CAP_INFO[o.cap].short}</b>。選 3 隻，牠也在偷偷挑選，開局才會揭曉。`;
+    show('pick', o.mode === 'campaign' ? 'stages' : o.mode === 'free' ? 'free' : 'title');
+    renderPick();
+  }
+  function renderPick() {
+    const side = PK.side;
+    $('pickSlots').innerHTML = SLOT_TXT.map((t, i) => {
+      const sp = PK.cur[i];
+      return `<button class="btn lslot ${sp ? '' : 'empty'}" data-i="${i}">${sp ? Art.pet(ART[sp], side) : '<span class="ph"></span>'}<b>${sp ? NAMES[sp] : '空位'}</b><small>${i + 1}. ${t}</small></button>`;
+    }).join('');
+    $('pickSlots').querySelectorAll('.lslot').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i;
+      if (PK.cur[i]) { PK.info = PK.cur[i]; PK.cur.splice(i, 1); sfx('cancel'); renderPick(); }
+    });
+    const g = $('pickGrid');
+    g.innerHTML = '';
+    for (const sp of SP_ORDER) {
+      const ok = unlocked(sp), k = PK.cur.indexOf(sp);
+      const b = document.createElement('button');
+      b.className = 'btn sp' + (k >= 0 ? ' sel' : '') + (ok ? '' : ' locked') + (side === 1 ? ' o' : '');
+      b.innerHTML = `${k >= 0 ? `<span class="no">${k + 1}</span>` : ''}${ok ? '' : '<span class="lock">未解鎖</span>'}${Art.pet(ART[sp])}<b>${NAMES[sp]}</b><span class="grp">${GROUP_TXT[SPECIES[sp].group]}</span>`;
+      b.setAttribute('aria-label', `${NAMES[sp]}${ok ? (k >= 0 ? '，已選' : '') : '，未解鎖'}`);
+      b.onclick = () => {
+        PK.info = sp;
+        if (!ok) { sfx('cancel'); renderPick(); return; }
+        if (k >= 0) { PK.cur.splice(k, 1); sfx('cancel'); }
+        else if (PK.cur.length < 3) { PK.cur.push(sp); sfx('select'); }
+        else { sfx('cancel'); }
+        renderPick();
+      };
+      g.appendChild(b);
+    }
+    const sp = PK.info;
+    let info = `<b>${NAMES[sp]}</b>（${GROUP_TXT[SPECIES[sp].group]}）：${SP_ROLE[sp]}<br>${MOVE_TXT[sp]}${CARRY_TXT}`;
+    if (!unlocked(sp)) info += `<br><span style="color:var(--bad)">打贏闖關的「${CAP_INFO[UNLOCK[sp]].short}」就能解鎖。</span>`;
+    else if (PK.cur.length === 3 && !PK.cur.includes(sp)) info += '<br><span style="color:var(--ink2)">隊伍已滿，先點一隻已選的動物拿掉。</span>';
+    $('pickInfo').innerHTML = info;
+    $('pickGo').disabled = PK.cur.length !== 3;
+    $('pickGo').textContent = PK.cur.length === 3 ? (PK.opts.mode === 'pvp' && side === 0 ? '選好了，換橘方' : '出發！') : `還要再選 ${3 - PK.cur.length} 隻`;
+  }
+  function onPickGo() {
+    if (!PK || PK.cur.length !== 3) return;
+    sfx('confirm');
+    const side = PK.side;
+    PK.lineups[side] = PK.cur.slice();
+    if (side === 0 && PK.opts.mode !== 'pvp') { save.lineup = PK.cur.slice(); writeSave(); }
+    if (PK.opts.mode === 'pvp' && side === 0) { PK.side = 1; return pickCover(1); }
+    if (PK.opts.mode !== 'pvp') PK.lineups[1] = AI.capLineup(PK.opts.cap);
+    const o = { ...PK.opts, lineups: PK.lineups };
+    PK = null;
+    startGame(o);
+  }
+
+  function startGame(opts) {
+    const s = Engine.newGame(opts.lineups);
     G = {
-      mode: opts.mode, cap: opts.cap || null, diff: opts.diff || 'normal',
+      mode: opts.mode, cap: opts.cap || null, diff: opts.diff || 'normal', lineups: opts.lineups,
       s, prev: null, lastMoves: null, lastEvents: null,
       plan: [null, null], mv: [null, null], trap: [null, null], sel: null, peek: null,
       inputSide: 0, viewSide: 0, phase: 'idle',
@@ -1647,8 +1849,10 @@ const App = (() => {
     $('replayBtn').disabled = true;
     if (G.mode !== 'pvp') {
       setSay(CAP_INFO[G.cap].intro, null);
+      if (!G.tutorial) coach(`陣容揭曉！${CAP_INFO[G.cap].short}帶了<b>${lineupTxt(G.lineups[1])}</b>。`);
       if (G.tutorial) coach('歡迎！你是<b>藍方</b>（下面、圓形項圈）。對面那罐是阿福的<b>小魚乾罐</b>，偷 1 份叼回<b>你的地盤</b>（下面兩排淺藍色）就得 1 分，先得 <b>2 分</b>就贏！');
     }
+    else coach(`陣容揭曉！藍方帶了<b>${lineupTxt(G.lineups[0])}</b>；橘方帶了<b>${lineupTxt(G.lineups[1])}</b>。`);
     setTimeout(startTurn, G.mode === 'pvp' ? 100 : 900);
   }
 
@@ -1899,6 +2103,14 @@ const App = (() => {
     renderInput();
   }
 
+  // 兩隻搶同一格：1 = a 贏
+  function contest(a, b) {
+    const ga = SPECIES[a].group, gb = SPECIES[b].group;
+    if (ga === 'wall' || gb === 'wall') return 0;
+    if (ga === 'spiky') return gb === 'spiky' ? 0 : 1;
+    if (gb === 'spiky') return -1;
+    return Engine.beats(a, b);
+  }
   function enemyReach(s, side, g) {
     // 對手每隻可動的動物能到的格子
     const reach = {};
@@ -1928,7 +2140,7 @@ const App = (() => {
     if (danger) for (const p of s.pieces) {
       if (p.side !== side) continue;
       const cell = p.r * W + p.c;
-      if ((reach[cell] || []).some(e => Engine.beats(e.sp, p.sp) > 0)) setHint(cell, 'risk', '!');
+      if ((reach[cell] || []).some(e => meet(e.sp, p.sp) > 0)) setHint(cell, 'risk', '!');
     }
     let status = '';
     // 可以放陷阱的格子
@@ -1946,13 +2158,13 @@ const App = (() => {
         el.querySelector('.dot').style.display = 'block';
         const o = g[t];
         if (o >= 0) {
-          const b = Engine.beats(p.sp, s.pieces[o].sp);
+          const b = meet(p.sp, s.pieces[o].sp);
           setHint(t, b > 0 ? 'win' : b < 0 ? 'lose' : 'block', b > 0 ? '嚇' : b < 0 ? '危' : '擋');
         } else if (t === Engine.JAR[1 - side] && s.jars[1 - side] > 0 && !p.carry) setHint(t, 'win', '偷');
-        else if (danger && (reach[t] || []).some(e => Engine.beats(e.sp, p.sp) > 0)) setHint(t, 'risk', '!');
+        else if (danger && (reach[t] || []).some(e => contest(e.sp, p.sp) > 0)) setHint(t, 'risk', '!');
         else el.querySelector('.hint').style.display = 'none';
       }
-      status = `<b>${NAMES[p.sp]}</b>：${MOVE_TXT[p.sp] || ''}`;
+      status = `<b>${NAMES[p.sp]}</b>：${MOVE_TXT[p.sp]}${p.carry ? '<b>' + CARRY_TXT + '</b>' : ''}`;
     }
     if (G.peek != null) {
       const e = s.pieces[G.peek];
@@ -1960,7 +2172,7 @@ const App = (() => {
         const d = cellEls[t].querySelector('.dot');
         d.style.display = 'block'; d.style.background = 'rgba(224,112,42,.6)';
       }
-      status = `對手的<b>${NAMES[e.sp]}</b>${e.sleep ? '（休息中，這回合不能動）' : '可以走到橘點的格子'}。${MOVE_TXT[e.sp] || ''}`;
+      status = `對手的<b>${NAMES[e.sp]}</b>${e.sleep ? '（休息中，這回合不能動）' : '可以走到橘點的格子'}。${MOVE_TXT[e.sp]}${e.carry ? CARRY_TXT : ''}`;
     }
     const mv = G.mv[side], trap = G.trap[side];
     if (!status && (mv || trap != null)) {
@@ -1972,7 +2184,7 @@ const App = (() => {
         const o = g[m.to];
         let extra = '';
         if (o >= 0) {
-          const b = Engine.beats(p.sp, s.pieces[o].sp);
+          const b = meet(p.sp, s.pieces[o].sp);
           extra = b > 0 ? `如果牠沒逃走，會<b>嚇跑對手的${NAMES[s.pieces[o].sp]}</b>。` : b < 0 ? `小心！對手的${NAMES[s.pieces[o].sp]}會<b>嚇跑你</b>。` : '推不動，會退回原位。';
         } else if (m.to === Engine.JAR[1 - side] && s.jars[1 - side] > 0 && !p.carry) extra = '會<b>偷到零食</b>！';
         else if (p.carry && inMyHalf(side, m.to)) extra = '會<b>把零食送回家</b>！';
@@ -2037,7 +2249,19 @@ const App = (() => {
   }
 
   // ---------- 兩人同機：交接畫面 ----------
-  let coverArm = 0;
+  let coverArm = 0, coverCb = null;
+  // 一般用途的遮擋卡（選角用）
+  function showCoverMsg(side, html, cb) {
+    $('coverPet').innerHTML = Art.pet(side === 0 ? 'dog' : 'cat', side);
+    $('coverTeam').innerHTML = `${Art.teamMark(side)} ${TEAM_TXT[side]}`;
+    $('coverTeam').style.color = side === 0 ? 'var(--blue-d)' : 'var(--orange-d)';
+    $('coverText').innerHTML = html;
+    $('coverBtn').textContent = '我準備好了（點兩下）';
+    $('coverNote').textContent = '為了避免交接時誤觸，要連點兩下才會打開。';
+    coverArm = 0; coverCb = cb;
+    $('cover').classList.add('on');
+    sfx('cover');
+  }
   function showCover(side, first) {
     G.phase = 'cover';
     $('coverPet').innerHTML = Art.pet(side === 0 ? 'dog' : 'cat', side);
@@ -2053,6 +2277,13 @@ const App = (() => {
     sfx('cover');
   }
   function onCoverBtn() {
+    if (coverCb) {
+      const now = Date.now();
+      if (now - coverArm > 1500) { coverArm = now; $('coverBtn').textContent = '再點一下打開'; sfx('click'); return; }
+      $('cover').classList.remove('on');
+      const cb = coverCb; coverCb = null; sfx('select'); cb();
+      return;
+    }
     if (!G || G.phase !== 'cover') return;
     const now = Date.now();
     if (now - coverArm > 1500) { coverArm = now; $('coverBtn').textContent = '再點一下打開'; sfx('click'); return; }
@@ -2146,7 +2377,7 @@ const App = (() => {
       const p = prev.pieces[m.pid], el = pieceEls[p.id];
       const from = p.r * W + p.c;
       const mv = evBy('move', p.id), bump = evBy('bump', p.id), sc = evBy('scare', p.id);
-      if (mv) { const q = pos(mv.to); el.style.left = q.left; el.style.top = q.top; sfx('step', ART[p.sp]); anyMove = true; }
+      if (mv) { const q = pos(mv.to); el.style.left = q.left; el.style.top = q.top; sfx('step', STEP[p.sp]); anyMove = true; }
       else if (bump) {
         const [r1, c1] = disp(from), [r2, c2] = disp(bump.to);
         el.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${(c2 - c1) * 45}%, ${(r2 - r1) * 45}%)` }, { transform: 'translate(0,0)' }], { duration: 520, easing: 'ease-in-out' });
@@ -2154,7 +2385,7 @@ const App = (() => {
         setTimeout(() => fx(bump.to, isWall(bump.by) ? '咚！' : '碰！', '#7A6A60'), 240);
         anyMove = true;
       } else if (sc && sc.at !== from) {
-        const q = pos(sc.at); el.style.left = q.left; el.style.top = q.top; sfx('step', ART[p.sp]); anyMove = true;
+        const q = pos(sc.at); el.style.left = q.left; el.style.top = q.top; sfx('step', STEP[p.sp]); anyMove = true;
       }
     }
     if (anyMove) await wait(560);
@@ -2239,7 +2470,7 @@ const App = (() => {
     if (G.tutorial) {
       if (events.some(e => e.t === 'scare') && !G.tipScare) { G.tipScare = true; coach('<b>狗嚇跑貓、貓嚇跑老鼠、老鼠嚇跑狗</b>。被嚇跑的動物會回家<b>休息一回合</b>，叼著的零食也會掉回罐子裡。'); }
       else if (events.some(e => e.t === 'trap') && !G.tipTrapHit) { G.tipTrapHit = true; coach('有動物<b>踩到玩具陷阱</b>了！牠會分心、下一回合不能動。猜中對手落腳的位置，就能絆住牠。'); }
-      else if (events.some(e => e.t === 'steal' && prev.pieces[e.pid].side === 0) && !G.tipPick) { G.tipPick = true; coach('偷到零食了！叼著零食會<b>變慢</b>（柴犬只能走 1 格、貓不能撲、老鼠不能鑽）。快叼回<b>你的地盤</b>（下面兩排）！'); }
+      else if (events.some(e => e.t === 'steal' && prev.pieces[e.pid].side === 0) && !G.tipPick) { G.tipPick = true; coach('偷到零食了！叼著零食會<b>變慢</b>，只能走 1 格。快叼回<b>你的地盤</b>（下面兩排）！'); }
     }
   }
 
@@ -2257,7 +2488,7 @@ const App = (() => {
   function resultText(s, e) {
     const P = s.pieces;
     const nm = id => owner(P[id].side) + NAMES[P[id].sp];
-    if (e.t === 'scare') return e.by >= 0 ? `${nm(e.by)}嚇跑了${nm(e.pid)}！` : `${nm(e.pid)}被玩具嚇回家了！`;
+    if (e.t === 'scare') return e.by < 0 ? `${nm(e.pid)}被玩具嚇回家了！` : SPECIES[P[e.by].sp].group === 'spiky' ? `${nm(e.pid)}被${nm(e.by)}刺到，逃回家！` : `${nm(e.by)}嚇跑了${nm(e.pid)}！`;
     if (e.t === 'bump') return SPECIES[P[e.by].sp].group === 'wall' ? `${nm(e.pid)}撞到${NAMES[P[e.by].sp]}，退回原位。` : `${nm(e.pid)}和${nm(e.by)}撞在一起，退回原位。`;
     if (e.t === 'trap') return `${nm(e.pid)}踩到玩具陷阱，分心一回合！`;
     if (e.t === 'steal') return `${nm(e.pid)}偷到零食！`;
@@ -2295,20 +2526,24 @@ const App = (() => {
     const btns = $('resultBtns');
     btns.innerHTML = '';
     const add = (txt, cls2, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls2; b.textContent = txt; b.onclick = () => { sfx('click'); $('resultOv').classList.remove('on'); fn(); }; btns.appendChild(b); };
+    const again = { prevLineup: G.lineups };
     if (G.mode === 'campaign') {
       if (w === 0) {
+        const fresh = !save.cleared[G.cap];
         save.cleared[G.cap] = true;
+        const newSp = Object.keys(UNLOCK).find(k => UNLOCK[k] === G.cap);
+        if (fresh && newSp) $('resultSay').innerHTML += `<div class="unlock-new">${Art.pet(ART[newSp], 0)}解鎖新夥伴：${NAMES[newSp]}！</div>`;
         const i = CAP_ORDER.indexOf(G.cap);
         if (i === CAP_ORDER.length - 1) $('resultSay').innerHTML += '<br><b>恭喜全部破關！你是讀心大師！</b>';
         add('回到選關', '', () => show('stages'));
-        if (i < CAP_ORDER.length - 1) add('下一關', 'primary', () => newGame({ mode: 'campaign', cap: CAP_ORDER[i + 1] }));
+        if (i < CAP_ORDER.length - 1) add('下一關', 'primary', () => newGame({ mode: 'campaign', cap: CAP_ORDER[i + 1], ...again }));
       } else {
         add('回到選關', '', () => show('stages'));
-        add('再挑戰', 'primary', () => newGame({ mode: 'campaign', cap: G.cap }));
+        add('再挑戰', 'primary', () => newGame({ mode: 'campaign', cap: G.cap, ...again }));
       }
     } else {
       add('回到標題', '', () => show('title'));
-      add('再來一局', 'primary', () => newGame({ mode: G.mode, cap: G.cap, diff: G.diff }));
+      add('再來一局', 'primary', () => newGame({ mode: G.mode, cap: G.cap, diff: G.diff, ...again }));
     }
     if (G.tutorial) save.tutorial = true;
     writeSave();
@@ -2358,7 +2593,7 @@ const App = (() => {
       const b = document.createElement('button');
       b.className = 'btn stage' + (locked ? ' locked' : '');
       b.innerHTML = `${Art.portrait(cap, 'idle', 'C')}<div class="meta"><b>第 ${i + 1} 關　${({ fu: '柴犬阿福', mikan: '橘貓大人', kame: '老烏龜', nezu: '鼠小偷' })[cap]}</b>
-        <small>${locked ? '先打贏上一關才能挑戰' : CAP_INFO[cap].desc}</small></div>${save.cleared[cap] ? '<span class="badge">已過關</span>' : ''}`;
+        <small>${locked ? '先打贏上一關才能挑戰' : CAP_INFO[cap].desc}</small><small>過關獎勵：解鎖${NAMES[Object.keys(UNLOCK).find(k => UNLOCK[k] === cap)]}</small></div>${save.cleared[cap] ? '<span class="badge">已過關</span>' : ''}`;
       b.onclick = () => { sfx(locked ? 'cancel' : 'click'); if (!locked) newGame({ mode: 'campaign', cap }); };
       list.appendChild(b);
     });
@@ -2401,15 +2636,19 @@ const App = (() => {
       <section><h3>每回合</h3><p>雙方<b>同時偷偷</b>決定兩件事，然後一起揭曉：</p>
         <p>① <b>走一步</b>：選一隻動物走一步，或原地等待。<br>② <b>放玩具陷阱</b>：在自己地盤的空格放一個會叫的玩具（不能連續兩回合放同一格，上回合放過的格子會標上「上回」）。對手的動物這回合如果剛好走到那格，就會<b>分心一回合</b>不能動，叼著的零食這回合也送不回家。陷阱只有這一回合有效。</p>
         <p>對手會先露出一個<b>小動作</b>和<b>眼睛方向</b>，暗示牠想做什麼、往哪一邊。但牠可能在騙你！</p></section>
-      <section><h3>三種動物怎麼走</h3>
-        <div class="mv">${mini('shiba')}<div><b>柴犬</b>：${MOVE_TXT.shiba}（橘圈是直衝 2 格）</div></div>
-        <div class="mv">${mini('cat')}<div><b>貓</b>：${MOVE_TXT.cat}（橘圈是撲擊）</div></div>
-        <div class="mv">${mini('mouse')}<div><b>老鼠</b>：${MOVE_TXT.mouse}</div></div></section>
+      <section><h3>選出場動物</h3><p>每局開始前，從 8 種動物中挑 <b>3 隻</b>（同一種只能選一隻）。第 1、2 隻站在罐子左右，第 3 隻站在罐子前面。雙方同時偷偷挑選，開局才揭曉。</p>
+        <p>一開始可以選柴犬、貓、老鼠、烏龜；在闖關打贏隊長，就能解鎖哈士奇、暹羅貓、刺蝟、兔子。</p></section>
+      <section><h3>八種動物怎麼走</h3>
+        <p>每一種都可以叼零食，但<b>叼著零食時只能走 1 格</b>。</p>
+        ${SP_ORDER.map(sp => `<div class="mv">${mini(sp)}<div><b>${NAMES[sp]}</b>（${GROUP_TXT[SPECIES[sp].group]}）：${MOVE_TXT[sp]}</div></div>`).join('')}
+        <p style="color:var(--ink2)">藍點是走 1 格，橘圈是衝刺或跳躍。老鼠的「鑽」要中間剛好有一隻動物才能用，所以圖上沒畫。</p></section>
       <section><h3>碰面了誰贏？</h3>
         <div class="cycle">${Art.pet('dog')}嚇跑${Art.pet('cat')}嚇跑${Art.pet('mouse')}嚇跑${Art.pet('dog')}</div>
-        <p>同種動物碰在一起，雙方都退回原位。兩隻搶同一格、走進對方站的格子、或擦身而過，都算碰面。</p>
+        <p><b>狗系</b>（柴犬、哈士奇）嚇跑<b>貓系</b>（貓、暹羅貓），貓系嚇跑<b>小動物系</b>（老鼠、兔子），小動物系嚇跑狗系。</p>
+        <p><b>烏龜</b>：誰都推不動牠，牠也嚇不跑別人。和牠搶同一格，烏龜會站上去。<br><b>刺蝟</b>：誰走進牠的格子、和牠搶同一格或擦身而過，都會被刺回家（烏龜除外）；但牠自己走進別人的格子會被擋回來。</p>
+        <p>同陣營碰在一起，雙方都退回原位。兩隻搶同一格、走進對方站的格子、或擦身而過，都算碰面。</p>
         <p>被嚇跑的動物會<b>回家休息一回合</b>，叼著的零食會<b>掉回原本的罐子</b>。</p></section>
-      <section><h3>零食</h3><p>走到對方的罐子上就會偷到一份。叼著零食會<b>變慢</b>：柴犬只能走 1 格、貓不能撲、老鼠不能鑽。每個罐子有 ${CONFIG.jarSnacks} 份零食。</p></section>
+      <section><h3>零食</h3><p>走到對方的罐子上就會偷到一份。叼著零食會<b>變慢</b>，只能走 1 格。每個罐子有 ${CONFIG.jarSnacks} 份零食。</p></section>
       <section><h3>勝負</h3><p>先得 ${CONFIG.stealToWin} 分的一方獲勝。${CONFIG.maxTurns} 回合後分數高的一方獲勝；平手就進入延長賽（最多 ${CONFIG.overtime} 回合），先得分的贏；還是平手，就比誰嚇跑對手比較多次。</p></section>
       <section><h3>對手的小動作</h3>
         <p><b>甩尾巴、壓低身體</b>：想嚇跑你的動物</p>
@@ -2442,7 +2681,7 @@ const App = (() => {
     $('resetBtn').onclick = () => {
       const b = $('resetBtn');
       if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = '再點一次確認'; sfx('click'); return; }
-      save.cleared = {}; save.tutorial = false; writeSave(); sfx('cancel');
+      save.cleared = {}; save.tutorial = false; save.lineup = BASE_LINEUP.slice(); writeSave(); sfx('cancel');
       b.textContent = '已清除'; b.disabled = true;
     };
   }
@@ -2477,7 +2716,8 @@ const App = (() => {
     $('helpBtn').onclick = () => { sfx('click'); show('rules', 'game'); };
     $('ovRules').onclick = () => { $('menuOv').classList.remove('on'); show('rules', 'game'); };
     $('ovSettings').onclick = () => { $('menuOv').classList.remove('on'); show('settings', 'game'); };
-    $('restartBtn').onclick = () => { $('menuOv').classList.remove('on'); hideCoach(); const o = G; G = null; newGame({ mode: o.mode, cap: o.cap, diff: o.diff }); };
+    $('restartBtn').onclick = () => { $('menuOv').classList.remove('on'); hideCoach(); const o = G; G = null; newGame({ mode: o.mode, cap: o.cap, diff: o.diff, lineups: o.lineups }); };
+    $('pickGo').onclick = onPickGo;
     $('quitBtn').onclick = () => { $('menuOv').classList.remove('on'); G = null; show('title'); };
     $('coverBtn').onclick = onCoverBtn;
     $('coachBtn').onclick = () => { sfx('click'); nextCoach(); };
