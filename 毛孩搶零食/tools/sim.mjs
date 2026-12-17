@@ -24,10 +24,12 @@ function humanBot(cfg) {
     const M = AI.matrix(s, side, my, op);
     let q = AI.predictOpp(M, cfg.depth - 1);
     let followed = false;
-    if (tell && rng() < cfg.trust) {
-      // 相信對手會出 tell.cat 類（若有耳朵抖動就鎖定那隻）
-      const opCats = op.map(mv => Engine.category(s, 1 - side, mv, g));
-      const idx = op.map((mv, j) => (opCats[j] === tell.cat && (tell.ear < 0 || mv.pid === tell.ear)) ? j : -1).filter(j => j >= 0);
+    if (cfg.oracle && tell && tell.exact) {
+      q = op.map(mv => (mv.pid === tell.exact.pid && mv.to === tell.exact.to) ? 1 : 0);
+    } else if (tell && rng() < cfg.trust) {
+      // 相信線索：對手會出這一類、往這個方向（若有耳朵抖動就鎖定那隻）
+      const tags = AI.tagsOf(s, 1 - side, op, g);
+      const idx = op.map((_, j) => AI.fits(tags[j], tell) ? j : -1).filter(j => j >= 0);
       if (idx.length) { q = op.map((_, j) => idx.includes(j) ? 1 / idx.length : 0); followed = true; }
     }
     const vals = my.map((mv, i) => {
@@ -57,7 +59,7 @@ function play(botA, botB, st) {
   let s = Engine.newGame();
   while (!s.over) {
     const ra = botA(s, 0, null);
-    const rb = botB(s, 1, ra.tell || null);
+    const rb = botB(s, 1, ra.tell ? { ...ra.tell, exact: ra.move } : null);
     if (ra.tell && botA.model) AI.observe(botA.model, s, 1, rb.move, { followed: !!rb.followed });
     else if (botA.model) AI.observe(botA.model, s, 1, rb.move);
     if (botB.model) AI.observe(botB.model, s, 0, ra.move);
@@ -137,6 +139,15 @@ if (which === 'all' || which.startsWith('ladder')) {
         report(`${CAPTAINS[cap].name}（${dif}）對 完全不信線索的玩家`, st2, [CAPTAINS[cap].name, '玩家']);
       }
     }
+  }
+}
+if (which.startsWith('tells')) {
+  // 讀線索有沒有用：完全相信線索 vs 完全不看線索
+  const cap = which.split(':')[1] || 'fu';
+  for (const [label, cfg] of [['看穿真正走法', { oracle: true }], ['完全相信線索', { trust: 1 }], ['完全不看線索', { trust: 0 }]]) {
+    const st = newStats();
+    for (let i = 0; i < GAMES; i++) play(captainBot(cap, 'normal'), humanBot({ depth: 1, temp: +(process.env.T || 45), fav: 'dog', ...cfg }), st);
+    report(`${CAPTAINS[cap].name}（normal）對 ${label}的玩家`, st, [CAPTAINS[cap].name, '玩家']);
   }
 }
 console.log(`\n耗時 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`);

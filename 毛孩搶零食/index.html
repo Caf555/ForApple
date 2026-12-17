@@ -495,17 +495,38 @@ const AI = (() => {
     return q;
   }
 
-  // 對手若相信「我會出 F 類」，他會怎麼走
-  function oppIfBelieve(M, myCats, F) {
-    const idx = myCats.map((c, i) => c === F ? i : -1).filter(i => i >= 0);
+  // 視線方向：目的地在棋盤的左（0–1 欄）、中、右（最後兩欄）
+  function lookOf(m) {
+    if (!m || m.pid < 0) return null;
+    const c = m.to % W;
+    return c <= 1 ? 'L' : c >= W - 2 ? 'R' : 'C';
+  }
+  const LOOKS = ['L', 'C', 'R'];
+  // 所有可能的線索組合（等待沒有方向）
+  const TELLS = [];
+  for (const c of CATS) if (c === 'wait') TELLS.push({ cat: c, look: null }); else for (const l of LOOKS) TELLS.push({ cat: c, look: l });
+
+  function fits(tag, tell) {
+    return tag.cat === tell.cat && (tell.look == null || tag.look === tell.look) && (tell.ear == null || tell.ear < 0 || tag.pid === tell.ear);
+  }
+
+  // 對手若相信線索 tell，他會怎麼走（tags 是我方各走法的類別、方向、動物）
+  function oppIfBelieve(M, tags, tell) {
+    const idx = [];
+    tags.forEach((t, i) => { if (fits(t, tell)) idx.push(i); });
     if (!idx.length) return null;
     const nJ = M[0].length, qv = [];
     for (let j = 0; j < nJ; j++) { let v = 0; for (const i of idx) v -= M[i][j] / idx.length; qv.push(v); }
     return softmax(qv, MODEL_T);
   }
 
+  function tagsOf(s, side, moves, g) {
+    return moves.map(m => ({ cat: Engine.category(s, side, m, g), look: lookOf(m), pid: m.pid }));
+  }
+
   // 電腦決定這回合的出手與要露出的小動作
   // opts: { captain, difficulty, model, rng }
+  // 回傳 { move, tell: { cat, look, ear }, cat }
   function think(s, side, opts) {
     const cap = CAPTAINS[opts.captain];
     const dif = DIFFICULTY[opts.difficulty || 'normal'];
@@ -515,8 +536,8 @@ const AI = (() => {
     const myMoves = Engine.legalMoves(s, side, g);
     const opMoves = Engine.legalMoves(s, 1 - side, g);
     const M = matrix(s, side, myMoves, opMoves, w);
-    const myCats = myMoves.map(m => Engine.category(s, side, m, g));
-    const bias = myMoves.map((m, i) => biasOf(s, side, m, myCats[i], cap.bias));
+    const tags = tagsOf(s, side, myMoves, g);
+    const bias = myMoves.map((m, i) => biasOf(s, side, m, tags[i].cat, cap.bias));
 
     const depth = Math.min(dif.depthCap, cap.depth + (dif.depthAdd || 0));
     let q = predictOpp(M, depth - 1);
@@ -530,40 +551,50 @@ const AI = (() => {
     const T = cap.temp * dif.tempMul;
     const valueVs = qq => myMoves.map((_, i) => { let v = bias[i]; for (let j = 0; j < qq.length; j++) v += qq[j] * M[i][j]; return v; });
 
-    // 鼠小偷：故意演出假動作
+    // 鼠小偷：前幾回合說真話建立信任，之後挑最能騙到你的假動作
     if (cap.deceive && depth >= 3 && s.turn > 6) {
       const trust = model ? (model.trustHit + 1) / (model.trustN + 2) : 0.5;
       let best = null;
-      for (const F of CATS) {
-        const qF = oppIfBelieve(M, myCats, F);
+      for (const tell of TELLS) {
+        const qF = oppIfBelieve(M, tags, tell);
         if (!qF) continue;
         const qq = q.map((x, j) => (1 - trust) * x + trust * qF[j]);
         const vals = valueVs(qq);
-        const dist = softmax(vals, T);
-        const i = pick(dist, rng);
-        const score = vals[i];
-        if (!best || score > best.score) best = { i, F, score };
+        const i = pick(softmax(vals, T), rng);
+        if (!best || vals[i] > best.score) best = { i, tell, score: vals[i] };
       }
-      if (best) {
-        return { move: myMoves[best.i], tell: { cat: best.F, ear: -1 }, cat: myCats[best.i] };
-      }
+      if (best) return { move: myMoves[best.i], tell: { cat: best.tell.cat, look: best.tell.look, ear: -1 }, cat: tags[best.i].cat };
     }
 
     const vals = valueVs(q);
-    const dist = softmax(vals, T);
-    const i = pick(dist, rng);
+    const i = pick(softmax(vals, T), rng);
     const move = myMoves[i];
-    const trueCat = myCats[i];
-    let tellCat = trueCat;
+    const truth = tags[i];
+    let tell = { cat: truth.cat, look: truth.look, ear: -1 };
     if (rng() > cap.honesty) {
-      const others = CATS.filter(c => c !== trueCat);
-      tellCat = others[(rng() * others.length) | 0];
+      const others = TELLS.filter(t => !(t.cat === truth.cat && t.look === truth.look));
+      const f = others[(rng() * others.length) | 0];
+      tell = { cat: f.cat, look: f.look, ear: -1 };
+    } else if (move.pid >= 0 && rng() < cap.ear) {
+      tell.ear = move.pid;
     }
-    const ear = (move.pid >= 0 && tellCat === trueCat && rng() < cap.ear) ? move.pid : -1;
-    return { move, tell: { cat: tellCat, ear }, cat: trueCat };
+    return { move, tell, cat: truth.cat };
   }
 
-  return { think, newModel, observe, makeRng, softmax, pick, matrix, predictOpp, oppIfBelieve, CATS };
+  // 玩家這回合是不是照著線索在應對（給電腦記錄「你多相信線索」）
+  function judgeFollowed(s, aiSide, tell, playerMove) {
+    const g = Engine.grid(s);
+    const myMoves = Engine.legalMoves(s, aiSide, g);
+    const opMoves = Engine.legalMoves(s, 1 - aiSide, g);
+    const M = matrix(s, aiSide, myMoves, opMoves);
+    const qF = oppIfBelieve(M, tagsOf(s, aiSide, myMoves, g), tell);
+    if (!qF) return false;
+    const qB = predictOpp(M, 1);
+    const j = opMoves.findIndex(m => m.pid === playerMove.pid && m.to === playerMove.to);
+    return j >= 0 && qF[j] > qB[j];
+  }
+
+  return { think, judgeFollowed, newModel, observe, makeRng, softmax, pick, matrix, predictOpp, oppIfBelieve, tagsOf, fits, lookOf, CATS, TELLS };
 })();
 /*ENGINE-END*/
 </script>
