@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF4E4">
 <title>毛孩搶零食</title>
+<meta name="claude:search" content="《毛孩搶零食》是一款預判對手的回合制小棋盤遊戲。雙方各帶狗、貓、老鼠、烏龜同時暗中出手，搶棋盤中央的零食送回家，並從對手隊長的小動作猜牠下一步。卡通寵物風格，有闖關、自由對戰與兩人同機對戰，音樂音效即時合成。類似同時行棋的心理戰棋類。">
 <style>
 :root {
+  color-scheme: light;
   --bg: #FFF4E4;
   --paper: #FFFDF8;
   --ink: #3B2F2A;
@@ -2290,8 +2292,12 @@ const App = (() => {
       st[b.dataset.k] = !st[b.dataset.k]; b.classList.toggle('on', st[b.dataset.k]);
       applySettings(); writeSave(); sfx('click');
     });
+    let armed = 0;
     $('resetBtn').onclick = () => {
-      if (confirm('確定要清除闖關進度嗎？')) { save.cleared = {}; save.tutorial = false; writeSave(); sfx('cancel'); }
+      const b = $('resetBtn');
+      if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = '再點一次確認'; sfx('click'); return; }
+      save.cleared = {}; save.tutorial = false; writeSave(); sfx('cancel');
+      b.textContent = '已清除'; b.disabled = true;
     };
   }
   function applySettings() {
