@@ -1874,7 +1874,11 @@ const App = (() => {
         renderInput();
         if (G.tutorial && G.trap[side] != null && G.mv[side] && !G.tipGo) { G.tipGo = true; coach('按「<b>確認出動</b>」，就會和阿福一起揭曉！還可以改：再點別的動物或格子就好。'); }
         return;
-      }
+      }      // 不能放陷阱的格子：說明原因
+      const why = cell === Engine.JAR[side] ? '這格是<b>你的零食罐</b>，不能放陷阱。'
+        : cell === G.s.lastTrap[side] ? '上回合的陷阱放在這格，<b>不能連續兩回合放同一格</b>，這回合請換一格。'
+        : !inMyHalf(side, cell) ? '陷阱只能放在<b>你的地盤</b>（你這邊兩排有顏色的格子）。' : '';
+      if (why) { G.sel = null; G.peek = null; renderInput(true); $('status').innerHTML = why; sfx('cancel'); return; }
     }
     if (p && p.side === side) {
       if (p.sleep > 0) { G.sel = null; G.peek = null; $('status').innerHTML = `這隻${NAMES[p.sp]}在<b>休息</b>，下回合才能動。`; sfx('cancel'); renderInput(true); return; }
@@ -1930,6 +1934,9 @@ const App = (() => {
     // 可以放陷阱的格子
     const tcs = Engine.trapCells(s, side, g);
     if (G.sel == null && G.peek == null) for (const t of tcs) if (G.trap[side] !== t) cellEls[t].classList.add('trap-ok');
+    // 上回合放過的格子：標上「上回」，提醒這回合不能再放
+    const last = s.lastTrap[side];
+    if (G.sel == null && G.peek == null && last >= 0 && g[last] < 0) setHint(last, 'block', '上回');
     renderTraps(G.trap[side] != null ? [{ cell: G.trap[side], side, cls: 'mine' }] : []);
     if (G.sel != null) {
       const p = s.pieces[G.sel];
@@ -2392,7 +2399,7 @@ const App = (() => {
       <section><h3>目標</h3><p>雙方各有一個<b>零食罐</b>。偷對方罐子裡的零食，叼回<b>自己的地盤</b>（你是藍方，地盤是下面兩排淺藍色）就得 1 分。先得 <b>${CONFIG.stealToWin} 分</b>的一方獲勝。</p>
         <p>自己的動物<b>不能站在自家罐子上</b>，只能在旁邊守著，猜對手什麼時候衝進來。</p></section>
       <section><h3>每回合</h3><p>雙方<b>同時偷偷</b>決定兩件事，然後一起揭曉：</p>
-        <p>① <b>走一步</b>：選一隻動物走一步，或原地等待。<br>② <b>放玩具陷阱</b>：在自己地盤的空格放一個會叫的玩具（不能連續兩回合放同一格）。對手的動物這回合如果剛好走到那格，就會<b>分心一回合</b>不能動，叼著的零食這回合也送不回家。陷阱只有這一回合有效。</p>
+        <p>① <b>走一步</b>：選一隻動物走一步，或原地等待。<br>② <b>放玩具陷阱</b>：在自己地盤的空格放一個會叫的玩具（不能連續兩回合放同一格，上回合放過的格子會標上「上回」）。對手的動物這回合如果剛好走到那格，就會<b>分心一回合</b>不能動，叼著的零食這回合也送不回家。陷阱只有這一回合有效。</p>
         <p>對手會先露出一個<b>小動作</b>和<b>眼睛方向</b>，暗示牠想做什麼、往哪一邊。但牠可能在騙你！</p></section>
       <section><h3>三種動物怎麼走</h3>
         <div class="mv">${mini('shiba')}<div><b>柴犬</b>：${MOVE_TXT.shiba}（橘圈是直衝 2 格）</div></div>
