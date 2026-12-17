@@ -3,10 +3,368 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4E4">
 <title>毛孩搶零食</title>
+<style>
+:root {
+  --bg: #FFF4E4;
+  --paper: #FFFDF8;
+  --ink: #3B2F2A;
+  --ink2: #7A6A60;
+  --line: #E7D5BD;
+  --blue: #2F7DD1;
+  --blue-l: #D8E9FB;
+  --blue-d: #1D5FA6;
+  --orange: #E0702A;
+  --orange-l: #FDE3CF;
+  --orange-d: #B5531A;
+  --good: #2E9E5B;
+  --bad: #D64545;
+  --gold: #F2B53A;
+  --cellA: #F8EBD3;
+  --cellB: #F2E0C0;
+  --radius: 16px;
+  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  --fs: 16px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs);
+  line-height: 1.5;
+  overscroll-behavior: none;
+  user-select: none; -webkit-user-select: none;
+}
+body.big { --fs: 18px; }
+button { font-family: inherit; font-size: 1em; color: inherit; }
+.screen { display: none; min-height: 100%; max-width: 520px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+.screen.on { display: flex; flex-direction: column; }
+
+/* 按鈕 */
+.btn {
+  border: none; border-radius: 14px; padding: 12px 18px; min-height: 50px;
+  background: var(--paper); color: var(--ink); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--line), 0 1px 0 rgba(0,0,0,.04) inset;
+  border: 2px solid var(--line);
+  transition: transform .08s, box-shadow .08s, opacity .2s;
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.btn.primary { background: var(--blue); color: #fff; border-color: var(--blue-d); box-shadow: 0 3px 0 var(--blue-d); }
+.btn.primary:active { box-shadow: 0 1px 0 var(--blue-d); }
+.btn.warm { background: var(--orange); color: #fff; border-color: var(--orange-d); box-shadow: 0 3px 0 var(--orange-d); }
+.btn.ghost { background: transparent; box-shadow: none; border-color: transparent; }
+.btn:disabled { opacity: .4; pointer-events: none; }
+.btn.icon { min-width: 46px; min-height: 46px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.btn svg { width: 24px; height: 24px; vertical-align: middle; }
+.btn:focus-visible, .cell:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 標題畫面 */
+#title { justify-content: center; align-items: stretch; gap: 12px; text-align: center; }
+.logo { margin: 8px auto 4px; width: 100%; max-width: 360px; }
+.logo h1 { font-size: 2.4em; margin: 0; letter-spacing: .08em; color: var(--orange-d); text-shadow: 0 3px 0 #F7D2B3; }
+.logo p { margin: 2px 0 0; color: var(--ink2); }
+.title-pets { display: flex; justify-content: center; gap: 4px; margin: 6px 0 10px; }
+.title-pets svg { width: 64px; height: 64px; animation: bob 2.4s ease-in-out infinite; }
+.title-pets svg:nth-child(2) { animation-delay: .3s; } .title-pets svg:nth-child(3) { animation-delay: .6s; } .title-pets svg:nth-child(4) { animation-delay: .9s; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.menu { display: flex; flex-direction: column; gap: 10px; }
+.menu .btn { font-size: 1.1em; }
+.menu-row { display: flex; gap: 10px; }
+.menu-row .btn { flex: 1; }
+.foot { color: var(--ink2); font-size: .8em; margin-top: 10px; }
+
+/* 一般頁面 */
+.page-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.page-head h2 { margin: 0; font-size: 1.3em; flex: 1; }
+.card { background: var(--paper); border: 2px solid var(--line); border-radius: var(--radius); padding: 12px; }
+
+/* 選關 */
+.stage-list { display: flex; flex-direction: column; gap: 10px; }
+.stage { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; padding: 10px 12px; }
+.stage svg { width: 72px; height: 72px; flex: none; }
+.stage .meta { flex: 1; }
+.stage .meta b { font-size: 1.1em; }
+.stage .meta small { display: block; color: var(--ink2); font-weight: 400; }
+.stage .badge { font-size: .8em; padding: 2px 8px; border-radius: 99px; background: #E9F6EE; color: var(--good); font-weight: 700; }
+.stage.locked { filter: grayscale(1); opacity: .55; }
+
+/* 自由對戰 */
+.pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pick { display: flex; flex-direction: column; align-items: center; padding: 8px; }
+.pick svg { width: 60px; height: 60px; }
+.pick.sel, .seg .btn.sel { border-color: var(--blue); background: var(--blue-l); box-shadow: 0 3px 0 var(--blue); }
+.seg { display: flex; gap: 8px; }
+.seg .btn { flex: 1; }
+.label { font-weight: 700; margin: 14px 0 6px; }
+
+/* 對戰畫面 */
+#game { padding-top: max(8px, env(safe-area-inset-top)); gap: 8px; }
+.topbar { display: flex; align-items: center; gap: 6px; }
+.turninfo { flex: 1; text-align: center; font-weight: 700; }
+.turninfo small { display: block; font-weight: 400; color: var(--ink2); font-size: .78em; line-height: 1.2; }
+.scorebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.team { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; font-weight: 700; font-size: .95em; }
+.team.b { background: var(--blue-l); color: var(--blue-d); }
+.team.o { background: var(--orange-l); color: var(--orange-d); }
+.slots { display: inline-flex; gap: 3px; }
+.slot { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed currentColor; opacity: .5; display: inline-flex; }
+.slot.full { border-style: solid; opacity: 1; background: #fff; }
+.slot svg { width: 100%; height: 100%; }
+.team .mark { width: 14px; height: 14px; }
+
+.captain { display: flex; gap: 10px; align-items: center; min-height: 92px; }
+.portrait { width: 88px; height: 88px; flex: none; border-radius: 50%; background: var(--orange-l); border: 3px solid var(--orange); overflow: hidden; position: relative; }
+.portrait svg { width: 100%; height: 100%; }
+.bubble { flex: 1; position: relative; background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 8px 12px; min-height: 64px; }
+.bubble::before { content: ""; position: absolute; left: -9px; top: 26px; border: 8px solid transparent; border-right-color: var(--line); border-left: 0; }
+.bubble .who { font-size: .8em; color: var(--ink2); }
+.bubble .say { font-weight: 700; }
+.bubble .tell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tag { display: inline-flex; align-items: center; gap: 4px; background: var(--orange-l); color: var(--orange-d); border-radius: 99px; padding: 2px 10px; font-weight: 700; font-size: .92em; }
+.tag svg { width: 18px; height: 18px; }
+.tag.look { background: #EFE7FF; color: #5B3FB0; }
+
+.board-wrap { position: relative; }
+.board {
+  position: relative; width: 100%; aspect-ratio: 7 / 5;
+  border-radius: 14px; overflow: hidden; border: 3px solid #D9BF98;
+  background: var(--cellA); touch-action: manipulation;
+}
+.cell { position: absolute; width: calc(100% / 7); height: 20%; border: none; padding: 0; background: transparent; cursor: pointer; }
+.cell.alt { background: var(--cellB); }
+.cell.home-b { background: #E3EEF9; } .cell.home-b.alt { background: #D9E8F7; }
+.cell.home-o { background: #FCE9DA; } .cell.home-o.alt { background: #F9E0CB; }
+.cell .dot { position: absolute; inset: 34%; border-radius: 50%; background: rgba(47,125,209,.55); pointer-events: none; }
+.cell.can .dot { display: block; }
+.cell .hint { position: absolute; right: 2px; top: 1px; font-size: 11px; font-weight: 800; pointer-events: none; padding: 0 3px; border-radius: 6px; line-height: 1.4; }
+.cell .hint.win { background: var(--good); color: #fff; }
+.cell .hint.lose { background: var(--bad); color: #fff; }
+.cell .hint.block { background: #8A8079; color: #fff; }
+.cell .hint.risk { background: #F5C04A; color: #4A3300; }
+.cell.target { box-shadow: inset 0 0 0 4px var(--blue); }
+.home-label { position: absolute; left: 4px; font-size: 10px; font-weight: 700; opacity: .55; pointer-events: none; z-index: 1; }
+
+.piece, .treat { position: absolute; width: calc(100% / 7); height: 20%; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.piece { z-index: 3; transition: left .38s cubic-bezier(.3,.7,.3,1), top .38s cubic-bezier(.3,.7,.3,1); }
+.piece svg { width: 92%; height: 92%; overflow: visible; filter: drop-shadow(0 2px 0 rgba(0,0,0,.12)); }
+.piece.sel svg { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 4px var(--blue)); transform: scale(1.08); }
+.piece.selectable svg { animation: breathe 1.6s ease-in-out infinite; }
+.piece.sleep svg { opacity: .7; }
+.piece.twitch svg { animation: twitch .25s linear 6; }
+@keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes twitch { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+.treat { z-index: 2; }
+.treat svg { width: 74%; height: 74%; }
+.treat .n { position: absolute; right: 8%; bottom: 6%; font-size: 11px; font-weight: 800; background: var(--gold); border-radius: 8px; padding: 0 4px; }
+.arrow-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.fx { position: absolute; z-index: 6; pointer-events: none; font-weight: 900; font-size: 18px; color: var(--bad); text-shadow: 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff; white-space: nowrap; transform: translate(-50%, -50%); }
+
+.status { min-height: 46px; font-size: .95em; padding: 4px 4px 0; color: var(--ink); }
+.status b { color: var(--blue-d); }
+.actions { display: flex; gap: 10px; }
+.actions .btn { flex: 1; font-size: 1.08em; }
+.actions .btn.wait.sel { background: #EEE6DA; border-color: #A8927C; box-shadow: 0 3px 0 #A8927C; }
+.tools { display: flex; gap: 8px; justify-content: center; }
+.tools .btn { min-height: 40px; padding: 6px 12px; font-size: .9em; font-weight: 600; }
+
+/* 浮層 */
+.overlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: rgba(59,47,42,.45); padding: 16px; }
+.overlay.on { display: flex; }
+.sheet { background: var(--paper); border-radius: 20px; padding: 18px; width: 100%; max-width: 460px; max-height: 88vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+.sheet h3 { margin: 0 0 10px; font-size: 1.25em; }
+.sheet .row { display: flex; gap: 10px; margin-top: 14px; }
+.sheet .row .btn { flex: 1; }
+#cover { background: #3B2F2A; }
+#cover .sheet { text-align: center; }
+#cover .big-team { font-size: 1.6em; font-weight: 900; margin: 6px 0; }
+#coverPet svg { width: 120px; height: 120px; }
+#coverTeam .mark { width: 26px; height: 26px; vertical-align: -3px; }
+.result-pets { display: flex; justify-content: center; gap: 6px; }
+.result-pets svg { width: 90px; height: 90px; }
+.result-title { text-align: center; font-size: 1.8em; font-weight: 900; margin: 4px 0; }
+.result-title.win { color: var(--good); } .result-title.lose { color: var(--bad); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.stats div { background: var(--bg); border-radius: 10px; padding: 6px 10px; font-size: .92em; }
+.stats b { font-size: 1.15em; }
+
+.log-list { display: flex; flex-direction: column; gap: 8px; }
+.log-item { border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: .92em; }
+.log-item .t { font-weight: 800; color: var(--ink2); }
+.log-item .truth { font-size: .85em; font-weight: 700; }
+.log-item .truth.y { color: var(--good); } .log-item .truth.n { color: var(--bad); }
+
+.coach { display: none; }
+.coach.on { display: block; animation: pop .25s ease-out; }
+.coach .in { background: #2F5D8A; color: #fff; border-radius: 16px; padding: 10px 12px; box-shadow: 0 6px 16px rgba(0,0,0,.18); display: flex; gap: 10px; align-items: flex-start; }
+.coach svg { width: 44px; height: 44px; flex: none; }
+.coach p { margin: 0; flex: 1; font-size: .95em; }
+.coach .btn { min-height: 40px; padding: 6px 12px; flex: none; align-self: flex-end; }
+@keyframes pop { from { transform: scale(.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 規則 */
+.rules section { margin-bottom: 16px; }
+.rules h3 { margin: 0 0 6px; font-size: 1.1em; color: var(--orange-d); }
+.rules p { margin: 4px 0; }
+.mv { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; margin: 8px 0; }
+.mini { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); gap: 2px; width: 96px; height: 96px; }
+.mini i { background: var(--cellA); border-radius: 3px; position: relative; }
+.mini i.d::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: var(--blue); }
+.mini i.j::after { content: ""; position: absolute; inset: 26%; border-radius: 50%; border: 3px solid var(--orange); }
+.mini i svg { width: 100%; height: 100%; }
+.cycle { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; font-weight: 800; }
+.cycle svg { width: 46px; height: 46px; }
+
+/* 設定 */
+.set-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.set-row span { flex: 1; }
+.set-row input[type=range] { width: 46%; accent-color: var(--blue); }
+.switch { width: 56px; height: 32px; border-radius: 99px; border: none; background: #CFC3B5; position: relative; cursor: pointer; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .15s; }
+.switch.on { background: var(--good); }
+.switch.on::after { left: 27px; }
+
+body.calm *, body.calm *::before, body.calm *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+@media (prefers-reduced-motion: reduce) { .title-pets svg, .piece.selectable svg { animation: none; } }
+@media (min-height: 760px) { #game { gap: 10px; } .portrait { width: 96px; height: 96px; } }
+@media (max-height: 700px) { #game { gap: 6px; } .portrait { width: 70px; height: 70px; } .captain { min-height: 74px; } .bubble { padding: 6px 10px; min-height: 0; } .tag { font-size: .85em; } .btn { min-height: 46px; } .tools .btn { min-height: 36px; } }
+#status:has(+ .coach.on) { display: none; }
+
+/* 隊長小動作動畫 */
+.portrait .tail { transform-origin: 82px 78px; }
+.g-attack .tail { animation: wag .18s ease-in-out infinite alternate; }
+.g-attack .head { transform: translateY(5px); }
+.g-treat .tongue { animation: lick .5s ease-in-out infinite alternate; transform-origin: 50px 66px; }
+.g-guard .head { transform: translateY(6px) scale(.94); transform-origin: 50px 60px; }
+.g-wait .head { animation: yawnHead 1.8s ease-in-out infinite; transform-origin: 50px 70px; }
+.head { transition: transform .3s; }
+@keyframes wag { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes lick { from { transform: scaleY(.7); } to { transform: scaleY(1.15); } }
+@keyframes yawnHead { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+.thinking .bubble .say::after { content: "…"; animation: dots 1s steps(3) infinite; }
+@keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
+</style>
 </head>
 <body>
-<p>製作中</p>
+
+<!-- 標題 -->
+<section id="title" class="screen on">
+  <div class="logo">
+    <div class="title-pets" id="titlePets"></div>
+    <h1>毛孩搶零食</h1>
+    <p>猜猜牠下一步要去哪？</p>
+  </div>
+  <div class="menu">
+    <button class="btn primary" data-go="stages">闖關挑戰</button>
+    <button class="btn" data-go="free">自由對戰</button>
+    <button class="btn" data-go="pvp">兩人同機對戰</button>
+    <div class="menu-row">
+      <button class="btn" data-go="rules">遊戲規則</button>
+      <button class="btn" data-go="settings">設定</button>
+    </div>
+  </div>
+  <div class="foot">點一下畫面就會有聲音。建議戴耳機或開喇叭。</div>
+</section>
+
+<!-- 選關 -->
+<section id="stages" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>闖關挑戰</h2></div>
+  <div class="stage-list" id="stageList"></div>
+</section>
+
+<!-- 自由對戰 -->
+<section id="free" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>自由對戰</h2></div>
+  <div class="label">選擇對手</div>
+  <div class="pick-grid" id="freeCaps"></div>
+  <div class="label">難度</div>
+  <div class="seg" id="freeDiff">
+    <button class="btn" data-d="easy">簡單</button>
+    <button class="btn sel" data-d="normal">普通</button>
+    <button class="btn" data-d="hard">困難</button>
+  </div>
+  <p id="freeDesc" style="color:var(--ink2);min-height:3em"></p>
+  <button class="btn primary" id="freeStart">開始對戰</button>
+</section>
+
+<!-- 對戰 -->
+<section id="game" class="screen">
+  <div class="topbar">
+    <button class="btn icon ghost" id="menuBtn" aria-label="選單"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <div class="turninfo" id="turnInfo">第 1 回合</div>
+    <button class="btn icon ghost" id="helpBtn" aria-label="規則"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.7v.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.3" fill="currentColor"/></svg></button>
+  </div>
+  <div class="scorebar">
+    <div class="team o" id="teamO"></div>
+    <div class="team b" id="teamB"></div>
+  </div>
+  <div class="captain" id="captainRow">
+    <div class="portrait" id="portrait"></div>
+    <div class="bubble"><div class="who" id="capName"></div><div class="say" id="capSay"></div><div class="tell" id="capTell"></div></div>
+  </div>
+  <div class="board-wrap"><div class="board" id="board" role="grid" aria-label="棋盤"></div></div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="coach" id="coach"><div class="in"><div id="coachPet"></div><p id="coachText"></p><button class="btn" id="coachBtn">知道了</button></div></div>
+  <div class="actions">
+    <button class="btn wait" id="waitBtn">原地等待</button>
+    <button class="btn primary" id="goBtn" disabled>確認出動</button>
+  </div>
+  <div class="tools">
+    <button class="btn" id="logBtn">戰報紀錄</button>
+    <button class="btn" id="replayBtn" disabled>重播上一回合</button>
+  </div>
+</section>
+
+<!-- 規則 -->
+<section id="rules" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>遊戲規則</h2></div>
+  <div class="rules card" id="rulesBody"></div>
+</section>
+
+<!-- 設定 -->
+<section id="settings" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>設定</h2></div>
+  <div class="card" id="settingsBody"></div>
+</section>
+
+<!-- 浮層：選單、交接、結果、戰報 -->
+<div class="overlay" id="menuOv"><div class="sheet">
+  <h3>暫停</h3>
+  <div class="menu">
+    <button class="btn primary" data-close>繼續</button>
+    <button class="btn" id="restartBtn">重新開始這一局</button>
+    <button class="btn" id="ovRules">遊戲規則</button>
+    <button class="btn" id="ovSettings">設定</button>
+    <button class="btn" id="quitBtn">回到標題</button>
+  </div>
+</div></div>
+
+<div class="overlay" id="cover"><div class="sheet">
+  <div id="coverPet"></div>
+  <div class="big-team" id="coverTeam"></div>
+  <p id="coverText"></p>
+  <button class="btn primary" id="coverBtn" style="width:100%">我準備好了</button>
+  <p style="font-size:.85em;color:var(--ink2);margin-bottom:0" id="coverNote"></p>
+</div></div>
+
+<div class="overlay" id="resultOv"><div class="sheet">
+  <div class="result-pets" id="resultPets"></div>
+  <div class="result-title" id="resultTitle"></div>
+  <p style="text-align:center;margin:4px 0" id="resultSay"></p>
+  <div class="stats" id="resultStats"></div>
+  <div class="row" id="resultBtns"></div>
+</div></div>
+
+<div class="overlay" id="logOv"><div class="sheet">
+  <h3>戰報紀錄</h3>
+  <p style="margin-top:0;color:var(--ink2);font-size:.9em" id="logHint">每回合對手的線索、實際走法，以及線索是真是假。找出牠的規律吧！</p>
+  <div class="log-list" id="logList"></div>
+  <div class="row"><button class="btn primary" data-close>關閉</button></div>
+</div></div>
+
+
 <script>
 /*ENGINE-START*/
 // ================================================================
@@ -597,6 +955,1396 @@ const AI = (() => {
   return { think, judgeFollowed, newModel, observe, makeRng, softmax, pick, matrix, predictOpp, oppIfBelieve, tagsOf, fits, lookOf, CATS, TELLS };
 })();
 /*ENGINE-END*/
+
+// ================================================================
+// 美術：所有圖都用 SVG 程式繪製
+// ================================================================
+const Art = (() => {
+  const INK = '#3B2F2A';
+  const PAL = {
+    dog:    { fur: '#D9944A', light: '#FFF1DC', ear: '#B8732F' },
+    cat:    { fur: '#97A2AE', light: '#E9EDF1', ear: '#F4B8C0', stripe: '#6F7B87' },
+    mouse:  { fur: '#BDB9C7', light: '#EEECF2', ear: '#F7C1CC' },
+    turtle: { fur: '#8CC47E', light: '#C9E7BE', shell: '#5D9B52', plate: '#7DB66E', rim: '#447A3C' },
+  };
+  const CAP_PAL = {
+    fu:    { type: 'dog', pal: { fur: '#E39A4C', light: '#FFF4E3', ear: '#C27434' } },
+    mikan: { type: 'cat', pal: { fur: '#F0A04E', light: '#FFF0DC', ear: '#F6B9B9', stripe: '#CF7526' } },
+    kame:  { type: 'turtle', pal: PAL.turtle },
+    nezu:  { type: 'mouse', pal: { fur: '#A9A4B8', light: '#E6E3EE', ear: '#F2B5C3' } },
+  };
+  const TEAM = [
+    { main: '#2F7DD1', light: '#D8E9FB', dark: '#1D5FA6' },
+    { main: '#E0702A', light: '#FDE3CF', dark: '#B5531A' },
+  ];
+
+  function eyes(o) {
+    const ink = o.ink || INK, shine = o.shine || '#fff';
+    const dx = o.look === 'L' ? -3 : o.look === 'R' ? 3 : 0;
+    const y = o.eyeY || 50, xs = [50 - (o.eyeGap || 11), 50 + (o.eyeGap || 11)];
+    if (o.eyes === 'closed') {
+      return xs.map(x => `<path d="M${x - 5} ${y} q5 4 10 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
+    }
+    let s = '';
+    for (const x of xs) {
+      if (o.eyes === 'narrow') {
+        s += `<ellipse cx="${x + dx}" cy="${y + 1}" rx="4" ry="3" fill="${ink}"/>`;
+      } else {
+        s += `<ellipse cx="${x + dx}" cy="${y}" rx="4" ry="5" fill="${ink}"/><circle cx="${x + dx + 1.4}" cy="${y - 1.8}" r="1.5" fill="${shine}"/>`;
+      }
+    }
+    if (o.eyes === 'narrow') {
+      s += `<path d="M${xs[0] - 7} ${y - 8} l11 4" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${xs[1] + 7} ${y - 8} l-11 4" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
+    }
+    return s;
+  }
+
+  function mouth(o, y) {
+    y = y || 70;
+    switch (o.mouth) {
+      case 'tongue':
+        return `<path d="M43 ${y} q7 6 14 0" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/><ellipse class="tongue" cx="50" cy="${y + 5}" rx="4.5" ry="5.5" fill="#F07C8E" stroke="${INK}" stroke-width="1.5"/>`;
+      case 'yawn':
+        return `<ellipse cx="50" cy="${y + 2}" rx="6.5" ry="8" fill="#6B2E35" stroke="${INK}" stroke-width="2"/><ellipse cx="50" cy="${y + 6}" rx="4" ry="3" fill="#F07C8E"/>`;
+      case 'grr':
+        return `<path d="M41 ${y + 1} l3 -3 l3 3 l3 -3 l3 3 l3 -3 l3 3" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      case 'o':
+        return `<ellipse cx="50" cy="${y + 1}" rx="3" ry="3.5" fill="${INK}"/>`;
+      default:
+        return `<path d="M44 ${y} q3 3 6 0 q3 3 6 0" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;
+    }
+  }
+
+  // 臉：type 動物種類；o = { pal, look, eyes, mouth, ears, mask, beard }
+  function face(type, o) {
+    const p = o.pal || PAL[type];
+    let s = '';
+    if (type === 'dog') {
+      const ear = (x, flip) => {
+        const back = o.ears === 'back';
+        const tf = back ? `rotate(${flip ? 50 : -50} ${x} 38)` : '';
+        return `<g transform="${tf}"><path d="M${x - (flip ? -12 : 12)} 40 L${x - (flip ? -4 : 4)} 14 L${x + (flip ? -10 : 10)} 34 Z" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x - (flip ? -7 : 7)} 36 L${x - (flip ? -4 : 4)} 22 L${x + (flip ? -5 : 5)} 34 Z" fill="${p.ear}"/></g>`;
+      };
+      s += ear(30, false) + ear(70, true);
+      s += `<ellipse cx="50" cy="55" rx="29" ry="26" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<path d="M24 60 q8 -6 14 2 q6 10 12 10 q6 0 12 -10 q6 -8 14 -2 q-4 18 -26 20 q-22 -2 -26 -20 Z" fill="${p.light}"/>`;
+      s += eyes({ ...o, eyeY: 50 });
+      s += `<ellipse cx="50" cy="62" rx="5.5" ry="4" fill="${INK}"/>`;
+      s += mouth(o, 69);
+    } else if (type === 'cat') {
+      const back = o.ears === 'back';
+      const earL = back ? 'M25 46 L14 30 L36 36 Z' : 'M24 44 L26 15 L44 32 Z';
+      const earR = back ? 'M75 46 L86 30 L64 36 Z' : 'M76 44 L74 15 L56 32 Z';
+      s += `<path d="${earL}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="${earR}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+      if (!back) s += `<path d="M28 38 L29 23 L38 32 Z" fill="${p.ear}"/><path d="M72 38 L71 23 L62 32 Z" fill="${p.ear}"/>`;
+      s += `<circle cx="50" cy="56" r="28" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<path d="M44 30 l1 8 M50 29 v9 M56 30 l-1 8" stroke="${p.stripe}" stroke-width="3" stroke-linecap="round"/>`;
+      s += `<ellipse cx="50" cy="67" rx="13" ry="9" fill="${p.light}"/>`;
+      s += eyes({ ...o, eyeY: 52 });
+      s += `<path d="M47 61 h6 l-3 3.5 Z" fill="#E98A98" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
+      s += `<path d="M30 63 l-12 -2 M30 67 l-12 2 M70 63 l12 -2 M70 67 l12 2" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`;
+      s += mouth(o, 67);
+    } else if (type === 'mouse') {
+      const back = o.ears === 'back';
+      const ey = back ? 42 : 34, er = back ? 12 : 16;
+      s += `<circle cx="${back ? 24 : 26}" cy="${ey}" r="${er}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/><circle cx="${back ? 24 : 26}" cy="${ey}" r="${er - 6}" fill="${p.ear}"/>`;
+      s += `<circle cx="${back ? 76 : 74}" cy="${ey}" r="${er}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/><circle cx="${back ? 76 : 74}" cy="${ey}" r="${er - 6}" fill="${p.ear}"/>`;
+      s += `<ellipse cx="50" cy="59" rx="24" ry="23" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="50" cy="68" rx="11" ry="8" fill="${p.light}"/>`;
+      if (o.mask) s += `<path d="M27 46 q23 -8 46 0 v9 q-23 -6 -46 0 Z" fill="#2E2A35"/>`;
+      s += eyes({ ...o, eyeY: 52, eyeGap: 10, ink: o.mask ? '#FFF6D8' : INK, shine: o.mask ? '#2E2A35' : '#fff' });
+      s += `<circle cx="50" cy="64" r="3.6" fill="#E98A98" stroke="${INK}" stroke-width="1.4"/>`;
+      s += `<path d="M34 66 l-14 -3 M34 70 l-14 2 M66 66 l14 -3 M66 70 l14 2" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`;
+      s += mouth(o, 70);
+    } else { // turtle
+      s += `<ellipse cx="50" cy="51" rx="23" ry="22" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="50" cy="61" rx="13" ry="8" fill="${p.light}"/>`;
+      if (o.beard) s += `<path d="M42 68 q8 16 16 0 q-8 4 -16 0 Z" fill="#F4F1E8" stroke="${INK}" stroke-width="1.5"/>`;
+      s += eyes({ ...o, eyeY: 47, eyeGap: 10 });
+      if (o.brows) s += `<path d="M33 38 q6 -5 12 0 M55 38 q6 -5 12 0" fill="none" stroke="#F4F1E8" stroke-width="4" stroke-linecap="round"/>`;
+      s += mouth(o, 59);
+    }
+    return s;
+  }
+
+  function shell(p) {
+    return `<ellipse cx="50" cy="76" rx="40" ry="22" fill="${p.shell}" stroke="${INK}" stroke-width="2.5"/>` +
+      `<path d="M14 80 q36 12 72 0" fill="none" stroke="${p.rim}" stroke-width="3"/>` +
+      `<ellipse cx="50" cy="72" rx="10" ry="7" fill="${p.plate}"/><ellipse cx="30" cy="75" rx="8" ry="6" fill="${p.plate}"/><ellipse cx="70" cy="75" rx="8" ry="6" fill="${p.plate}"/>`;
+  }
+
+  // 零食
+  function treat(kind) {
+    if (kind === 'fish') return `<g><path d="M18 50 q20 -22 48 0 q-28 22 -48 0 Z" fill="#9FC3DD" stroke="${INK}" stroke-width="3"/><path d="M64 50 l18 -12 v24 Z" fill="#9FC3DD" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="30" cy="47" r="3.5" fill="${INK}"/><path d="M40 42 q4 8 0 16" fill="none" stroke="#6C93B0" stroke-width="2.5"/></g>`;
+    if (kind === 'cheese') return `<g><path d="M14 66 L78 34 L86 66 Z" fill="#F7CF4A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="58" r="5" fill="#E3AE22"/><circle cx="66" cy="52" r="4" fill="#E3AE22"/><circle cx="74" cy="62" r="3" fill="#E3AE22"/></g>`;
+    return `<g><path d="M30 42 a9 9 0 1 1 -2 -14 a9 9 0 1 1 14 6 l20 20 a9 9 0 1 1 14 6 a9 9 0 1 1 -2 14 a9 9 0 1 1 -14 -6 l-20 -20 a9 9 0 1 1 -10 -6 Z" fill="#FFF7E6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;
+  }
+  const treatSVG = kind => `<svg viewBox="0 0 100 100" aria-hidden="true">${treat(kind)}</svg>`;
+
+  // 棋子
+  function piece(type, side, o = {}) {
+    const t = TEAM[side];
+    let s = `<svg viewBox="0 0 100 100" aria-hidden="true">`;
+    s += `<circle cx="50" cy="52" r="46" fill="${t.light}" stroke="${t.main}" stroke-width="4" ${side === 1 ? 'stroke-dasharray="9 5"' : ''}/>`;
+    s += `<g transform="translate(8 6) scale(.84)">`;
+    if (type === 'turtle') s += shell(PAL.turtle);
+    s += face(type, { look: 'C', eyes: o.sleep ? 'closed' : 'open', mouth: 'smile' });
+    // 項圈
+    const cy = type === 'turtle' ? 72 : type === 'mouse' ? 80 : 80;
+    s += `<path d="M31 ${cy} q19 8 38 0" fill="none" stroke="${t.main}" stroke-width="6" stroke-linecap="round"/>`;
+    if (side === 0) s += `<circle cx="50" cy="${cy + 9}" r="6" fill="${t.main}" stroke="#fff" stroke-width="2"/>`;
+    else s += `<path d="M43 ${cy + 3} h14 l-7 12 Z" fill="${t.main}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`;
+    s += `</g>`;
+    if (o.carry) s += `<circle cx="76" cy="74" r="20" fill="#fff" stroke="${t.main}" stroke-width="3"/><g transform="translate(57 55) scale(.38)">${treat(o.carry)}</g>`;
+    if (o.sleep) s += `<text x="74" y="26" font-size="22" font-weight="900" fill="${t.dark}" font-family="sans-serif">z</text><text x="86" y="14" font-size="15" font-weight="900" fill="${t.dark}" font-family="sans-serif">z</text>`;
+    return s + `</svg>`;
+  }
+
+  // 隊長頭像：gesture = attack | treat | guard | wait | idle | happy | sad；look = L | C | R
+  function portrait(capId, gesture, look) {
+    const c = CAP_PAL[capId];
+    const p = c.pal;
+    const o = { pal: p, look: look || 'C', eyes: 'open', mouth: 'smile', ears: 'normal' };
+    if (gesture === 'attack') { o.eyes = 'narrow'; o.mouth = 'grr'; }
+    if (gesture === 'treat') { o.mouth = 'tongue'; }
+    if (gesture === 'guard') { o.ears = 'back'; o.mouth = 'o'; }
+    if (gesture === 'wait') { o.eyes = 'closed'; o.mouth = 'yawn'; }
+    if (gesture === 'happy') { o.eyes = 'closed'; o.mouth = 'tongue'; }
+    if (gesture === 'sad') { o.ears = 'back'; o.mouth = 'o'; }
+    if (capId === 'nezu') o.mask = true;
+    if (capId === 'kame') { o.brows = true; o.beard = true; }
+    let tail = '';
+    if (c.type === 'dog') tail = `<path class="tail" d="M80 82 q16 -6 10 -20 q-6 -8 -12 0 q4 2 4 6 q0 6 -8 8" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    if (c.type === 'cat') tail = `<path class="tail" d="M78 88 q18 -4 14 -26 q-2 -8 -8 -10" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path class="tail" d="M78 88 q18 -4 14 -26 q-2 -8 -8 -10" fill="none" stroke="${p.fur}" stroke-width="5" stroke-linecap="round"/>`;
+    if (c.type === 'mouse') tail = `<path class="tail" d="M76 86 q22 0 16 -18 q-4 -10 6 -14" fill="none" stroke="#C98FA0" stroke-width="3" stroke-linecap="round"/>`;
+    if (c.type === 'turtle') tail = `<path class="tail" d="M84 84 l10 2 l-8 5 Z" fill="${p.fur}" stroke="${INK}" stroke-width="2"/>`;
+    let s = `<svg viewBox="0 0 100 100" class="g-${gesture}" aria-hidden="true"><g transform="translate(0 6)">${tail}`;
+    if (c.type === 'turtle') s += shell(p);
+    s += `<g class="head">${face(c.type, o)}</g>`;
+    if (c.type === 'turtle' && gesture === 'guard') s += `<path d="M12 70 q38 -16 76 0" fill="${p.shell}" stroke="${INK}" stroke-width="2.5"/>`;
+    s += `</g></svg>`;
+    return s;
+  }
+
+  // 一般頭像（標題、說明用）
+  function pet(type, side, o = {}) {
+    let s = `<svg viewBox="0 0 100 100" aria-hidden="true">`;
+    if (type === 'turtle') s += shell(PAL.turtle);
+    s += face(type, { look: o.look || 'C', eyes: o.eyes || 'open', mouth: o.mouth || 'smile', ears: o.ears });
+    if (side != null) {
+      const t = TEAM[side];
+      const cy = type === 'turtle' ? 72 : 80;
+      s += `<path d="M31 ${cy} q19 8 38 0" fill="none" stroke="${t.main}" stroke-width="6" stroke-linecap="round"/>`;
+      s += side === 0 ? `<circle cx="50" cy="${cy + 9}" r="6" fill="${t.main}" stroke="#fff" stroke-width="2"/>` : `<path d="M43 ${cy + 3} h14 l-7 12 Z" fill="${t.main}" stroke="#fff" stroke-width="2"/>`;
+    }
+    return s + `</svg>`;
+  }
+
+  // 線索圖示
+  const ICON = {
+    attack: `<svg viewBox="0 0 24 24"><path d="M5 19 L11 5 M10 20 L15 7 M15 20 L19 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>`,
+    treat: `<svg viewBox="0 0 100 100">${treat('bone')}</svg>`,
+    guard: `<svg viewBox="0 0 24 24"><path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>`,
+    wait: `<svg viewBox="0 0 24 24"><path d="M5 6 h7 l-7 8 h7 M14 4 h5 l-5 6 h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+    L: `<svg viewBox="0 0 24 24"><path d="M19 12 H5 M11 6 L5 12 L11 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    C: `<svg viewBox="0 0 24 24"><path d="M12 19 V5 M6 11 L12 5 L18 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    R: `<svg viewBox="0 0 24 24"><path d="M5 12 H19 M13 6 L19 12 L13 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    ear: `<svg viewBox="0 0 24 24"><path d="M6 20 L8 4 L18 14 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 4 l2 -2 M20 8 l3 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+  };
+
+  const teamMark = side => side === 0
+    ? `<svg class="mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="${TEAM[0].main}" stroke="#fff" stroke-width="2"/></svg>`
+    : `<svg class="mark" viewBox="0 0 20 20"><path d="M3 4 h14 l-7 13 Z" fill="${TEAM[1].main}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
+  return { piece, portrait, pet, treatSVG, ICON, teamMark, CAP_PAL, TEAM };
+})();
+
+// ================================================================
+// 聲音：背景音樂與音效全部即時合成，不需要音訊檔
+// ================================================================
+const Sound = (() => {
+  let ctx = null, master, musicBus, sfxBus, reverbIn, noiseBuf;
+  let musicVol = 0.5, sfxVol = 0.8;
+  let current = null, timer = null, nextTime = 0, step = 0, wantTrack = null;
+
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 4;
+    master = ctx.createGain(); master.gain.value = 0.9;
+    master.connect(comp); comp.connect(ctx.destination);
+    musicBus = ctx.createGain(); musicBus.gain.value = musicVol * 0.55; musicBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol; sfxBus.connect(master);
+    // 小房間殘響，讓聲音比較溫暖
+    const conv = ctx.createConvolver();
+    const len = ctx.sampleRate * 1.4, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    conv.buffer = ir;
+    reverbIn = ctx.createGain(); reverbIn.gain.value = 0.22;
+    reverbIn.connect(conv); conv.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    if (wantTrack) play(wantTrack);
+  }
+
+  function setVolumes(m, s) {
+    musicVol = m; sfxVol = s;
+    if (!ctx) return;
+    musicBus.gain.setTargetAtTime(m * 0.55, ctx.currentTime, 0.1);
+    sfxBus.gain.setTargetAtTime(s, ctx.currentTime, 0.05);
+  }
+
+  // ---------- 基本發聲 ----------
+  function env(g, t, vol, a, d, hold) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    if (hold) g.gain.setValueAtTime(vol, t + a + hold);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + (hold || 0) + d);
+  }
+  function tone(o) {
+    const t = o.t ?? ctx.currentTime;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.f, t);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + (o.glide || o.d));
+    if (o.detune) osc.detune.value = o.detune;
+    let node = osc;
+    if (o.vib) {
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = o.vib[0]; lg.gain.value = o.vib[1];
+      lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t); lfo.stop(t + (o.a || 0.005) + (o.hold || 0) + o.d + 0.05);
+    }
+    if (o.lp) {
+      const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(o.lp, t); fl.Q.value = o.q || 0.7;
+      if (o.lp2) fl.frequency.exponentialRampToValueAtTime(o.lp2, t + o.d);
+      node.connect(fl); node = fl;
+    }
+    node.connect(g);
+    env(g, t, o.v || 0.2, o.a || 0.005, o.d, o.hold);
+    g.connect(o.dest || sfxBus);
+    if (o.rev) { const rg = ctx.createGain(); rg.gain.value = o.rev; g.connect(rg); rg.connect(reverbIn); }
+    osc.start(t); osc.stop(t + (o.a || 0.005) + (o.hold || 0) + o.d + 0.05);
+  }
+  function noise(o) {
+    const t = o.t ?? ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const fl = ctx.createBiquadFilter(); fl.type = o.ft || 'bandpass'; fl.frequency.setValueAtTime(o.f || 2000, t); fl.Q.value = o.q || 1;
+    if (o.f2) fl.frequency.exponentialRampToValueAtTime(o.f2, t + o.d);
+    const g = ctx.createGain();
+    src.connect(fl); fl.connect(g); g.connect(o.dest || sfxBus);
+    if (o.rev) { const rg = ctx.createGain(); rg.gain.value = o.rev; g.connect(rg); rg.connect(reverbIn); }
+    env(g, t, o.v || 0.2, o.a || 0.003, o.d, o.hold);
+    src.start(t, Math.random() * 0.5); src.stop(t + (o.a || 0.003) + (o.hold || 0) + o.d + 0.05);
+  }
+
+  // ---------- 樂器 ----------
+  const INST = {
+    marimba(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v: v, d: Math.min(0.5, dur + 0.15), dest, rev: 0.4 });
+      tone({ t, f: f * 4, v: v * 0.18, d: 0.07, dest });
+      tone({ t, f: f * 10, v: v * 0.05, d: 0.02, dest });
+    },
+    xylo(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v, d: 0.28, dest, rev: 0.35 });
+      tone({ t, f: f * 3, v: v * 0.25, d: 0.06, dest });
+    },
+    pluck(t, m, v, dur, dest) {
+      tone({ t, f: mtof(m), type: 'triangle', v, d: Math.min(0.6, dur + 0.2), lp: 3200, lp2: 700, dest, rev: 0.3 });
+      tone({ t, f: mtof(m) * 2, type: 'sine', v: v * 0.2, d: 0.1, dest });
+    },
+    pizz(t, m, v, dur, dest) {
+      tone({ t, f: mtof(m), type: 'triangle', v, d: 0.16, lp: 2400, lp2: 500, dest, rev: 0.45 });
+    },
+    epiano(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v, a: 0.01, d: Math.max(0.6, dur * 1.2), dest, rev: 0.5, vib: [4.5, 1.2] });
+      tone({ t, f: f * 2, v: v * 0.25, a: 0.005, d: 0.4, dest });
+    },
+    flute(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v, a: 0.09, hold: Math.max(0, dur - 0.15), d: 0.35, dest, rev: 0.6, vib: [5, f * 0.006] });
+      tone({ t, f: f * 2, v: v * 0.12, a: 0.1, hold: Math.max(0, dur - 0.15), d: 0.3, dest });
+      noise({ t, f: f * 2, q: 3, v: v * 0.25, a: 0.04, d: 0.12, dest });
+    },
+    pad(t, m, v, dur, dest) {
+      const f = mtof(m);
+      for (const det of [-7, 7]) tone({ t, f, type: 'sawtooth', detune: det, v: v * 0.5, a: 0.35, hold: Math.max(0, dur - 0.4), d: 0.6, lp: 900, dest, rev: 0.6 });
+    },
+    bass(t, m, v, dur, dest) {
+      tone({ t, f: mtof(m), type: 'triangle', v, a: 0.006, hold: Math.max(0, dur * 0.6), d: 0.18, lp: 600, dest });
+      tone({ t, f: mtof(m), type: 'sine', v: v * 0.7, a: 0.006, hold: Math.max(0, dur * 0.6), d: 0.18, dest });
+    },
+    kick(t, v, dest) { tone({ t, f: 140, f2: 42, glide: 0.12, v, d: 0.22, dest }); },
+    snare(t, v, dest) { noise({ t, f: 1900, q: 0.8, v, d: 0.13, dest, rev: 0.3 }); tone({ t, f: 200, f2: 150, v: v * 0.5, d: 0.08, dest }); },
+    hat(t, v, dest) { noise({ t, ft: 'highpass', f: 7500, v, d: 0.035, dest }); },
+    shaker(t, v, dest) { noise({ t, f: 6000, q: 2, v, a: 0.015, d: 0.05, dest }); },
+    brush(t, v, dest) { noise({ t, f: 3500, q: 0.6, v, a: 0.03, d: 0.16, dest }); },
+    block(t, v, dest) { tone({ t, f: 1050, v, d: 0.05, dest, rev: 0.4 }); tone({ t, f: 2300, v: v * 0.3, d: 0.02, dest }); },
+    clap(t, v, dest) { for (let i = 0; i < 3; i++) noise({ t: t + i * 0.012, f: 1400, q: 1.2, v: v * 0.6, d: 0.06, dest }); noise({ t: t + 0.036, f: 1400, q: 1, v, d: 0.14, dest, rev: 0.4 }); },
+  };
+
+  // ---------- 和弦 ----------
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function chord(name) {
+    let i = 1, root = PC[name[0]];
+    if (name[1] === 'b') { root--; i++; } else if (name[1] === '#') { root++; i++; }
+    const q = name.slice(i);
+    const iv = q === 'm' ? [0, 3, 7] : q === '7' ? [0, 4, 7, 10] : q === 'm7' ? [0, 3, 7, 10] : q === 'maj7' ? [0, 4, 7, 11] : q === '6' ? [0, 4, 7, 9] : [0, 4, 7];
+    return { root: (root + 12) % 12, iv };
+  }
+
+  // 每小節 8 格（八分音符）；數字=音高、0=休止、-1=延長
+  const TRACKS = {
+    title: {
+      bpm: 116, swing: 0.5, lead: 'pluck', leadV: 0.16, comp: 'marimba', compV: 0.07,
+      chords: ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'C'],
+      mel: [
+        [67, -1, 64, -1, 65, 67, -1, 0], [71, -1, 69, 67, -1, 0, 62, -1], [69, -1, 72, -1, 71, 69, 67, -1], [65, -1, 67, -1, 69, -1, 0, 0],
+        [67, -1, 64, -1, 65, 67, -1, 72], [71, -1, 69, 67, -1, 0, 71, 72], [74, -1, 72, -1, 69, -1, 67, 65], [64, -1, 62, -1, 60, -1, 0, 0],
+      ],
+      drums: { kick: [0, 4], clap: [2, 6], shaker: [0, 1, 2, 3, 4, 5, 6, 7] }, bass: 'pop', compPat: 'arp',
+    },
+    fu: {
+      bpm: 138, swing: 0.5, lead: 'xylo', leadV: 0.17, comp: 'pluck', compV: 0.06,
+      chords: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C'],
+      mel: [
+        [72, -1, 69, 72, 77, -1, 72, -1], [76, -1, 72, 76, 79, -1, 76, -1], [77, 76, 74, 72, 74, -1, 69, -1], [70, -1, 72, -1, 74, -1, 0, 0],
+        [72, -1, 69, 72, 77, -1, 79, 81], [79, -1, 76, 72, 79, -1, 76, -1], [74, -1, 77, -1, 76, 74, 72, 70], [69, -1, 67, -1, 65, -1, 0, 0],
+      ],
+      drums: { kick: [0, 3, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] }, bass: 'bounce', compPat: 'offbeat',
+    },
+    mikan: {
+      bpm: 94, swing: 0.66, lead: 'epiano', leadV: 0.13, comp: 'epiano', compV: 0.055,
+      chords: ['Cm7', 'F7', 'Bbmaj7', 'Gm7', 'Cm7', 'F7', 'Bbmaj7', 'Gm7'],
+      mel: [
+        [0, 0, 70, -1, 67, -1, 63, -1], [65, -1, -1, -1, 0, 63, 65, 67], [69, -1, -1, -1, 70, -1, 69, -1], [65, -1, -1, -1, 0, 0, 0, 0],
+        [0, 0, 72, -1, 70, -1, 67, -1], [69, -1, 67, -1, 65, -1, 63, -1], [62, -1, 65, -1, 69, -1, 70, -1], [67, -1, -1, -1, 0, 0, 0, 0],
+      ],
+      drums: { brush: [2, 6], hat: [0, 2, 3, 4, 6, 7], kick: [0] }, bass: 'walk', compPat: 'comp',
+    },
+    kame: {
+      bpm: 72, swing: 0.5, lead: 'flute', leadV: 0.12, comp: 'pad', compV: 0.03,
+      chords: ['G', 'Em', 'C', 'D', 'G', 'C', 'D', 'G'],
+      mel: [
+        [71, -1, -1, 74, -1, -1, 71, 69], [67, -1, -1, -1, 64, -1, -1, -1], [64, -1, 67, -1, 69, -1, 71, -1], [69, -1, -1, -1, -1, -1, 0, 0],
+        [74, -1, -1, 76, -1, -1, 74, 71], [69, -1, -1, 71, -1, -1, 67, -1], [69, -1, 71, -1, 74, -1, 69, -1], [67, -1, -1, -1, -1, -1, 0, 0],
+      ],
+      drums: { block: [0, 4], shaker: [2, 6] }, bass: 'long', compPat: 'hold',
+    },
+    nezu: {
+      bpm: 112, swing: 0.5, lead: 'pizz', leadV: 0.2, comp: 'pizz', compV: 0.06,
+      chords: ['Dm', 'Gm', 'A7', 'Dm', 'Dm', 'Bb', 'A7', 'Dm'],
+      mel: [
+        [62, 0, 65, 0, 69, 0, 65, 0], [67, 0, 70, 0, 74, 0, 70, 0], [69, 0, 73, 0, 76, 0, 73, 72], [74, 0, 0, 69, 0, 0, 62, 0],
+        [62, 0, 64, 65, 0, 67, 69, 0], [70, 0, 69, 0, 67, 0, 65, 0], [64, 0, 67, 0, 73, 0, 76, 0], [74, 0, 69, 0, 62, 0, 0, 0],
+      ],
+      drums: { block: [1, 3, 5, 7], kick: [0, 4], hat: [2, 6] }, bass: 'sneak', compPat: 'offbeat',
+    },
+  };
+
+  function scheduleStep(tr, s, t, sd) {
+    const bars = tr.mel.length;
+    const bar = Math.floor(s / 8) % bars, pos = s % 8;
+    const ch = chord(tr.chords[bar % tr.chords.length]);
+    const dest = musicBus;
+    // 旋律
+    const row = tr.mel[bar];
+    const n = row[pos];
+    if (n > 0) {
+      let len = 1; while (pos + len < 8 && row[pos + len] === -1) len++;
+      INST[tr.lead](t, n, tr.leadV, len * sd, dest);
+    }
+    // 伴奏
+    const cv = tr.compV;
+    const chordNotes = ch.iv.map(x => 55 + ((ch.root + x - 7 + 24) % 12));
+    if (tr.compPat === 'arp' && [1, 2, 5, 7].includes(pos)) INST[tr.comp](t, chordNotes[[1, 2, 5, 7].indexOf(pos) % chordNotes.length] + 12, cv, sd, dest);
+    if (tr.compPat === 'offbeat' && pos % 2 === 1) for (const c of chordNotes.slice(0, 3)) INST[tr.comp](t, c + 12, cv * 0.6, sd, dest);
+    if (tr.compPat === 'comp' && (pos === 0 || pos === 3)) for (const c of chordNotes) INST[tr.comp](t, c + 12, cv, pos === 0 ? sd * 3 : sd, dest);
+    if (tr.compPat === 'hold' && pos === 0) for (const c of chordNotes.slice(0, 3)) INST[tr.comp](t, c, cv, sd * 8, dest);
+    // 低音
+    const root = 36 + ch.root;
+    const next = chord(tr.chords[(bar + 1) % tr.chords.length]);
+    if (tr.bass === 'pop' && [0, 3, 4, 6].includes(pos)) INST.bass(t, pos === 4 ? root + 7 : root, 0.22, sd, dest);
+    if (tr.bass === 'bounce' && pos % 2 === 0) INST.bass(t, pos === 2 || pos === 6 ? root + 12 : root, 0.2, sd * 0.8, dest);
+    if (tr.bass === 'walk' && pos % 2 === 0) {
+      const q = [root, root + ch.iv[1], root + 7, 36 + next.root - 1][pos / 2];
+      INST.bass(t, q, 0.24, sd * 1.6, dest);
+    }
+    if (tr.bass === 'long' && (pos === 0 || pos === 4)) INST.bass(t, pos === 0 ? root : root + 7, 0.16, sd * 3.5, dest);
+    if (tr.bass === 'sneak' && pos % 2 === 0) INST.bass(t, pos === 6 ? 36 + next.root - 1 : root + (pos === 4 ? 7 : 0), 0.2, sd * 0.5, dest);
+    // 鼓
+    for (const k in tr.drums) if (tr.drums[k].includes(pos)) {
+      const v = { kick: 0.32, snare: 0.12, hat: 0.05, shaker: 0.045, brush: 0.07, block: 0.07, clap: 0.1 }[k];
+      INST[k](t, v * (pos % 2 ? 0.8 : 1), dest);
+    }
+  }
+
+  function tick() {
+    if (!ctx || !current) return;
+    const tr = TRACKS[current];
+    const sd = 60 / tr.bpm / 2;
+    while (nextTime < ctx.currentTime + 0.25) {
+      const pos = step % 8;
+      const swingDelay = pos % 2 ? (tr.swing - 0.5) * 2 * sd : 0;
+      scheduleStep(tr, step, nextTime + swingDelay, sd);
+      nextTime += sd; step++;
+    }
+  }
+
+  function play(name) {
+    wantTrack = name;
+    if (!ctx) return;
+    if (current === name) return;
+    current = name; step = 0;
+    nextTime = ctx.currentTime + 0.12;
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
+    musicBus.gain.linearRampToValueAtTime(musicVol * 0.55, ctx.currentTime + 0.8);
+    if (!timer) timer = setInterval(tick, 50);
+  }
+  function stop() {
+    wantTrack = null; current = null;
+    if (ctx) musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
+  }
+  // 暫時壓低音樂（例如勝負音效時）
+  function duck(sec) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    musicBus.gain.cancelScheduledValues(t);
+    musicBus.gain.setTargetAtTime(musicVol * 0.12, t, 0.05);
+    musicBus.gain.setTargetAtTime(musicVol * 0.55, t + sec, 0.4);
+  }
+
+  // ---------- 音效 ----------
+  const SFX = {
+    click() { tone({ f: 900, v: 0.08, d: 0.04 }); },
+    select() { tone({ f: 620, f2: 940, glide: 0.06, v: 0.14, d: 0.1, rev: 0.2 }); },
+    place() { INST.block(ctx.currentTime, 0.14, sfxBus); },
+    cancel() { tone({ f: 500, f2: 330, v: 0.1, d: 0.1 }); },
+    confirm() { const t = ctx.currentTime; INST.marimba(t, 72, 0.22, 0.1, sfxBus); INST.marimba(t + 0.08, 79, 0.22, 0.2, sfxBus); },
+    tell() { const t = ctx.currentTime; tone({ t, f: 520, f2: 600, v: 0.08, d: 0.12, type: 'triangle' }); tone({ t: t + 0.12, f: 440, v: 0.07, d: 0.15, type: 'triangle' }); },
+    reveal() { noise({ f: 600, f2: 4000, q: 1.5, v: 0.12, a: 0.12, d: 0.2 }); tone({ f: 300, f2: 900, glide: 0.25, v: 0.06, d: 0.25, type: 'triangle' }); },
+    step(type) {
+      const t = ctx.currentTime;
+      if (type === 'dog') { for (let i = 0; i < 3; i++) tone({ t: t + i * 0.07, f: 180, f2: 110, v: 0.12, d: 0.06 }); }
+      else if (type === 'cat') { tone({ t, f: 1200, f2: 1600, v: 0.06, d: 0.05 }); tone({ t: t + 0.12, f: 1400, f2: 1900, v: 0.05, d: 0.05 }); }
+      else if (type === 'mouse') { for (let i = 0; i < 5; i++) tone({ t: t + i * 0.04, f: 1800 + i * 90, v: 0.05, d: 0.025, type: 'square', lp: 4000 }); }
+      else { tone({ t, f: 90, f2: 70, v: 0.22, d: 0.18 }); tone({ t: t + 0.22, f: 85, f2: 65, v: 0.18, d: 0.18 }); }
+    },
+    bump() { tone({ f: 220, f2: 120, v: 0.2, d: 0.18, type: 'triangle' }); noise({ f: 400, q: 1, v: 0.08, d: 0.06 }); },
+    bonk() { tone({ f: 120, f2: 60, v: 0.35, d: 0.25 }); INST.block(ctx.currentTime, 0.1, sfxBus); },
+    scare() {
+      const t = ctx.currentTime;
+      tone({ t, f: 300, f2: 1300, glide: 0.35, v: 0.14, d: 0.4, vib: [18, 60], type: 'triangle', rev: 0.3 });
+      noise({ t, f: 2500, q: 0.8, v: 0.06, d: 0.15 });
+    },
+    flee() { tone({ f: 900, f2: 300, glide: 0.4, v: 0.1, d: 0.42, vib: [12, 40] }); },
+    pick() { const t = ctx.currentTime; [76, 79, 84].forEach((m, i) => INST.xylo(t + i * 0.06, m, 0.16, 0.1, sfxBus)); },
+    drop() { const t = ctx.currentTime; [79, 74, 67].forEach((m, i) => INST.xylo(t + i * 0.06, m, 0.12, 0.1, sfxBus)); },
+    deliver() {
+      const t = ctx.currentTime;
+      [72, 76, 79, 84].forEach((m, i) => INST.marimba(t + i * 0.08, m, 0.22, 0.2, sfxBus));
+      tone({ t: t + 0.34, f: mtof(88), v: 0.1, d: 0.8, rev: 0.6 });
+      duck(1.2);
+    },
+    snore() { noise({ f: 500, q: 2, v: 0.05, a: 0.4, d: 0.4 }); },
+    twitch() { tone({ f: 1600, f2: 2200, v: 0.05, d: 0.04 }); },
+    cover() { noise({ f: 1200, f2: 300, q: 0.7, v: 0.1, a: 0.05, d: 0.25 }); },
+    win() {
+      const t = ctx.currentTime; duck(3);
+      [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => INST.marimba(t + i * 0.09, m, 0.22, 0.2, sfxBus));
+      [72, 76, 79].forEach(m => tone({ t: t + 0.7, f: mtof(m), type: 'triangle', v: 0.08, a: 0.02, hold: 0.6, d: 0.8, rev: 0.6 }));
+    },
+    lose() {
+      const t = ctx.currentTime; duck(3);
+      [67, 66, 65, 64].forEach((m, i) => tone({ t: t + i * 0.32, f: mtof(m - 12), f2: i === 3 ? mtof(m - 13) : undefined, glide: 0.5, type: 'sawtooth', lp: 900, v: 0.1, a: 0.02, hold: i === 3 ? 0.4 : 0.2, d: 0.2, vib: i === 3 ? [6, 6] : undefined }));
+    },
+  };
+  function sfx(name, arg) { if (!ctx || sfxVol <= 0) return; try { SFX[name](arg); } catch (e) { console.warn('音效錯誤', name, e); } }
+  const _names = () => ({ sfx: Object.keys(SFX), music: Object.keys(TRACKS) });
+
+  function pause(h) { if (ctx) { if (h) ctx.suspend(); else ctx.resume(); } }
+  return { init, play, stop, sfx, setVolumes, duck, pause, _names };
+})();
+
+// ================================================================
+// 遊戲畫面與流程
+// ================================================================
+const App = (() => {
+  const $ = id => document.getElementById(id);
+  const W = Engine.W, H = Engine.H;
+  const NAMES = { dog: '狗', cat: '貓', mouse: '老鼠', turtle: '烏龜' };
+  const MOVE_TXT = {
+    dog: '上下左右直走 1～2 格（不能越過別的動物）。叼著零食只能走 1 格。',
+    cat: '八個方向走 1 格，或斜向撲擊 2 格（可以越過一隻動物）。叼著零食不能撲擊。',
+    mouse: '八個方向走 1 格，或直線鑽過一隻動物（走 2 格）。叼著零食不能鑽。',
+    turtle: '上下左右走 1 格。誰都推不動牠，也嚇不跑別人。',
+  };
+  const CAP_ORDER = ['fu', 'mikan', 'kame', 'nezu'];
+  const CAP_INFO = {
+    fu: { short: '阿福', desc: '衝動，愛往前衝、愛嚇人。線索幾乎都是真的。', intro: '汪！零食全部是我的，衝啊！', win: '汪汪！我贏了！再來再來！', lose: '嗚……你怎麼知道我要往哪裡衝？' },
+    mikan: { short: '橘貓', desc: '懶又貪吃，有零食就搶，沒好處就不動。偶爾會騙人。', intro: '喵……本大人只對零食有興趣。', win: '零食歸本大人了。', lose: '哼，這次就讓你。' },
+    kame: { short: '老烏龜', desc: '極有耐心，會記住你的習慣。線索有時真有時假。', intro: '慢慢來……年輕人，急什麼。', win: '呵呵，耐心才是王道。', lose: '好眼力……老夫服了。' },
+    nezu: { short: '鼠小偷', desc: '最狡猾。前幾回合很老實，之後專門演假動作騙你。', intro: '嘻嘻，我的尾巴不會說謊……大概吧。', win: '被騙了吧？嘻嘻嘻！', lose: '怎麼可能！你看穿我了？' },
+  };
+  const GESTURE = { attack: '甩尾巴、壓低身體', treat: '盯著零食、舔嘴巴', guard: '縮頭、耳朵往後', wait: '打哈欠' };
+  const MEANING = { attack: '想嚇跑你的動物', treat: '想搶零食或送零食回家', guard: '想撤退或防守', wait: '想原地等待' };
+  const LOOK_TXT = { L: '眼睛瞄向左邊', C: '眼睛瞄向中間', R: '眼睛瞄向右邊' };
+  const DIFF_TXT = { easy: '簡單', normal: '普通', hard: '困難' };
+  const TEAM_TXT = ['藍方', '橘方'];
+  const TREAT_KINDS = ['bone', 'fish', 'cheese'];
+
+  // ---------- 存檔 ----------
+  const SAVE_KEY = 'maohai-snacks-v1';
+  const DEFAULT_SAVE = { cleared: {}, tutorial: false, settings: { music: 0.5, sfx: 0.8, danger: true, calm: false, big: false } };
+  function loadSave() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (s) return { ...DEFAULT_SAVE, ...s, settings: { ...DEFAULT_SAVE.settings, ...s.settings } };
+    } catch (e) { /* 無法讀取存檔就用預設值 */ }
+    return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+  }
+  let save = loadSave();
+  function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* 無痕模式等情況存不了，略過 */ } }
+
+  const wait = ms => new Promise(r => setTimeout(r, save.settings.calm ? ms * 0.45 : ms));
+  const sfx = (n, a) => Sound.sfx(n, a);
+
+  // ---------- 畫面切換 ----------
+  let screen = 'title', backTo = {};
+  function show(id, from) {
+    document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
+    if (from) backTo[id] = from;
+    screen = id;
+    window.scrollTo(0, 0);
+    if (id === 'stages') buildStages();
+    if (id === 'rules') buildRules();
+    if (id === 'settings') buildSettings();
+    if (id !== 'game') { Sound.play('title'); hideCoach(); }
+  }
+
+  // ================================================================
+  // 對戰狀態
+  // ================================================================
+  let G = null;
+
+  function newGame(opts) {
+    const s = Engine.newGame();
+    const kinds = {};
+    let k = 0;
+    for (let cell = 0; cell < s.treats.length; cell++) if (s.treats[cell]) kinds[cell] = TREAT_KINDS[k++ % 3];
+    G = {
+      mode: opts.mode, cap: opts.cap || null, diff: opts.diff || 'normal',
+      s, prev: null, lastMoves: null, lastEvents: null,
+      plan: [null, null], sel: null, peek: null,
+      inputSide: 0, viewSide: 0, phase: 'idle',
+      ai: null, model: AI.newModel(), log: [],
+      kinds, carryKind: {}, delivered: [[], []],
+      stats: { reads: 0, truths: 0, tells: 0 },
+      tutorial: opts.mode === 'campaign' && opts.cap === 'fu' && !save.tutorial,
+    };
+    buildBoard();
+    show('game');
+    Sound.play(G.mode === 'pvp' ? 'mikan' : G.cap);
+    setupCaptainRow();
+    render();
+    $('replayBtn').disabled = true;
+    if (G.mode !== 'pvp') {
+      setSay(CAP_INFO[G.cap].intro, null);
+      if (G.tutorial) coach('歡迎！你是<b>藍方</b>（最下排、圓形項圈）。把 <b>2 份零食</b>叼回你家（最下排）就贏了。');
+    }
+    setTimeout(startTurn, G.mode === 'pvp' ? 100 : 900);
+  }
+
+  // ---------- 棋盤 ----------
+  let cellEls = [], pieceEls = {}, treatLayer = null, arrowLayer = null, fxLayer = null;
+  function disp(cell) {
+    const r = (cell / W) | 0, c = cell % W;
+    return G.viewSide === 0 ? [r, c] : [H - 1 - r, W - 1 - c];
+  }
+  const pos = cell => { const [r, c] = disp(cell); return { left: (c * 100 / W) + '%', top: (r * 100 / H) + '%' }; };
+  const center = cell => { const [r, c] = disp(cell); return { x: (c + 0.5) * 100, y: (r + 0.5) * 100 }; };
+
+  function buildBoard() {
+    const b = $('board');
+    b.innerHTML = '';
+    cellEls = [];
+    pieceEls = {};
+    for (let cell = 0; cell < W * H; cell++) {
+      const el = document.createElement('button');
+      el.className = 'cell';
+      el.innerHTML = '<span class="dot" style="display:none"></span><span class="hint" style="display:none"></span>';
+      el.addEventListener('click', () => onCell(cell));
+      b.appendChild(el);
+      cellEls.push(el);
+    }
+    treatLayer = document.createElement('div'); b.appendChild(treatLayer);
+    arrowLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    arrowLayer.setAttribute('class', 'arrow-layer');
+    arrowLayer.setAttribute('viewBox', `0 0 ${W * 100} ${H * 100}`);
+    b.appendChild(arrowLayer);
+    for (const p of G.s.pieces) {
+      const el = document.createElement('div');
+      el.className = 'piece';
+      b.appendChild(el);
+      pieceEls[p.id] = el;
+    }
+    fxLayer = document.createElement('div'); b.appendChild(fxLayer);
+  }
+
+  function renderCells() {
+    for (let cell = 0; cell < W * H; cell++) {
+      const el = cellEls[cell];
+      const r = (cell / W) | 0, c = cell % W;
+      const p = pos(cell);
+      el.style.left = p.left; el.style.top = p.top;
+      let cls = 'cell' + ((r + c) % 2 ? ' alt' : '');
+      if (r === Engine.HOME[0]) cls += ' home-b';
+      if (r === Engine.HOME[1]) cls += ' home-o';
+      el.className = cls;
+      el.querySelector('.dot').style.display = 'none';
+      el.querySelector('.hint').style.display = 'none';
+      el.setAttribute('aria-label', cellLabel(cell));
+    }
+  }
+  function cellLabel(cell) {
+    const r = (cell / W) | 0, c = cell % W;
+    const p = G.s.pieces.find(q => q.r === r && q.c === c);
+    let t = `第 ${r + 1} 排第 ${c + 1} 格`;
+    if (p) t += `，${owner(p.side)}${NAMES[p.type]}${p.carry ? '（叼著零食）' : ''}${p.sleep ? '（休息中）' : ''}`;
+    if (G.s.treats[cell]) t += '，有零食';
+    return t;
+  }
+
+  function renderPieces(s, opts = {}) {
+    for (const p of s.pieces) {
+      const el = pieceEls[p.id];
+      if (!opts.keepPos) { const q = pos(p.r * W + p.c); el.style.left = q.left; el.style.top = q.top; }
+      const carryKind = p.carry ? (G.carryKind[p.id] || 'bone') : null;
+      const key = `${p.type}${p.side}${carryKind}${p.sleep}`;
+      if (el.dataset.key !== key) { el.innerHTML = Art.piece(p.type, p.side, { carry: carryKind, sleep: p.sleep > 0 }); el.dataset.key = key; }
+      el.classList.toggle('sleep', p.sleep > 0);
+      el.classList.remove('sel', 'selectable', 'twitch');
+    }
+  }
+  function renderTreats(s) {
+    treatLayer.innerHTML = '';
+    for (let cell = 0; cell < s.treats.length; cell++) {
+      if (!s.treats[cell]) continue;
+      const el = document.createElement('div');
+      el.className = 'treat';
+      const q = pos(cell); el.style.left = q.left; el.style.top = q.top;
+      el.innerHTML = Art.treatSVG(G.kinds[cell] || 'bone') + (s.treats[cell] > 1 ? `<span class="n">×${s.treats[cell]}</span>` : '');
+      treatLayer.appendChild(el);
+    }
+  }
+
+  function owner(side) {
+    if (G.mode === 'pvp') return TEAM_TXT[side] + '的';
+    return side === 0 ? '你的' : CAP_INFO[G.cap].short + '的';
+  }
+
+  function renderScore() {
+    const team = side => {
+      const name = G.mode === 'pvp' ? TEAM_TXT[side] : (side === 0 ? '你' : CAP_INFO[G.cap].short);
+      let slots = '';
+      for (let i = 0; i < CONFIG.treatsToWin; i++) {
+        const k = G.delivered[side][i];
+        slots += `<span class="slot ${k ? 'full' : ''}">${k ? Art.treatSVG(k) : ''}</span>`;
+      }
+      return `${Art.teamMark(side)}<span>${name}</span><span class="slots">${slots}</span>`;
+    };
+    $('teamO').innerHTML = team(1);
+    $('teamB').innerHTML = team(0);
+    const t = G.s.turn;
+    const over = t > CONFIG.maxTurns;
+    $('turnInfo').innerHTML = (over ? `延長賽 第 ${t - CONFIG.maxTurns} 回合` : `第 ${Math.min(t, CONFIG.maxTurns)} 回合 / ${CONFIG.maxTurns}`) +
+      `<small>${G.mode === 'pvp' ? '兩人同機對戰' : Art.CAP_PAL[G.cap] ? `對手：${CAP_INFO[G.cap].short}（${DIFF_TXT[G.diff]}）` : ''}</small>`;
+  }
+
+  function render() {
+    renderCells();
+    renderPieces(G.s);
+    renderTreats(G.s);
+    renderScore();
+    clearArrows();
+    if (G.phase === 'input') renderInput();
+    updateButtons();
+  }
+
+  // ---------- 隊長列 ----------
+  function setupCaptainRow() {
+    if (G.mode === 'pvp') {
+      $('portrait').style.borderColor = 'var(--blue)';
+      $('portrait').style.background = 'var(--blue-l)';
+    } else {
+      $('portrait').style.borderColor = '';
+      $('portrait').style.background = '';
+      $('portrait').innerHTML = Art.portrait(G.cap, 'idle', 'C');
+      $('capName').textContent = Art.CAP_PAL[G.cap] && ({ fu: '柴犬阿福', mikan: '橘貓大人', kame: '老烏龜', nezu: '鼠小偷' })[G.cap];
+    }
+  }
+  function setSay(text, tell) {
+    $('capSay').textContent = text || '';
+    $('capTell').innerHTML = tell || '';
+  }
+  function showTell(tell) {
+    const t = tell;
+    $('portrait').innerHTML = Art.portrait(G.cap, t.cat, t.look || 'C');
+    let h = `<span class="tag">${Art.ICON[t.cat]}${GESTURE[t.cat]}</span>`;
+    if (t.look) h += `<span class="tag look">${Art.ICON[t.look]}${LOOK_TXT[t.look]}</span>`;
+    if (t.ear >= 0) {
+      const p = G.s.pieces[t.ear];
+      h += `<span class="tag look" style="background:#E9F6EE;color:var(--good)">${Art.ICON.ear}牠的${NAMES[p.type]}耳朵抖了一下</span>`;
+      const el = pieceEls[t.ear]; el.classList.add('twitch'); sfx('twitch');
+    }
+    setSay('', h);
+    sfx('tell');
+  }
+
+  // ================================================================
+  // 回合流程
+  // ================================================================
+  async function startTurn() {
+    if (!G || G.s.over) return;
+    G.plan = [null, null]; G.sel = null; G.peek = null; G.ai = null;
+    if (G.mode === 'pvp') {
+      G.inputSide = G.s.turn % 2 === 1 ? 0 : 1;
+      showCover(G.inputSide, true);
+      return;
+    }
+    G.phase = 'think';
+    G.inputSide = 0; G.viewSide = 0;
+    render();
+    $('captainRow').classList.add('thinking');
+    setSay('想一想', '');
+    $('status').innerHTML = `${CAP_INFO[G.cap].short}正在想下一步……`;
+    await wait(450);
+    if (!G) return;
+    const t0 = performance.now();
+    G.ai = AI.think(G.s, 1, { captain: G.cap, difficulty: G.diff, model: G.model });
+    const used = performance.now() - t0;
+    if (used < 300) await wait(300 - used);
+    $('captainRow').classList.remove('thinking');
+    G.plan[1] = G.ai.move;
+    G.phase = 'input';
+    render();
+    showTell(G.ai.tell);
+    if (G.tutorial) {
+      if (G.s.turn === 1) coach('每回合，你和阿福會<b>同時偷偷出手</b>：各選一隻動物走一步。先點你的一隻動物看看。');
+      if (G.s.turn === 2) coach('看上面阿福的<b>小動作</b>和<b>眼睛方向</b>：牠在暗示這回合想做什麼、要往哪一邊。阿福很老實，通常是真的！');
+      if (G.s.turn === 4) coach('看不出規律？按下面的「<b>戰報紀錄</b>」，可以看到每回合的線索是真是假。');
+    }
+  }
+
+  // ---------- 操作 ----------
+  function onCell(cell) {
+    if (!G || G.phase !== 'input') return;
+    const side = G.inputSide;
+    const r = (cell / W) | 0, c = cell % W;
+    const p = G.s.pieces.find(q => q.r === r && q.c === c);
+    const g = Engine.grid(G.s);
+    // 已選動物、點到可走的格子 → 定目的地
+    if (G.sel != null) {
+      const sp = G.s.pieces[G.sel];
+      if (Engine.targets(G.s, sp, g).includes(cell)) {
+        G.plan[side] = { pid: sp.id, to: cell };
+        G.peek = null;
+        sfx('place');
+        renderInput();
+        if (G.tutorial) coach('按「<b>確認出動</b>」，就會和阿福一起揭曉！還可以改：再點別的動物或格子就好。');
+        return;
+      }
+    }
+    if (p && p.side === side) {
+      if (p.sleep > 0) { G.sel = null; G.peek = null; $('status').innerHTML = `這隻${NAMES[p.type]}在<b>休息</b>，下回合才能動。`; sfx('cancel'); renderInput(true); return; }
+      G.sel = G.sel === p.id ? null : p.id;
+      if (G.plan[side] && G.plan[side].pid !== G.sel) G.plan[side] = null;
+      G.peek = null;
+      sfx(G.sel == null ? 'cancel' : 'select');
+      renderInput();
+      if (G.tutorial && G.sel != null) coach('亮藍點是牠能走的格子。格子上的小標籤：<b>「嚇」</b>能嚇跑對手、<b>「危」</b>會被嚇跑、<b>「!」</b>對手可能來攔截、<b>「擋」</b>推不動。點一格當目的地。');
+      return;
+    }
+    if (p && p.side !== side) {
+      G.peek = G.peek === p.id ? null : p.id;
+      sfx('click');
+      renderInput();
+      return;
+    }
+    G.peek = null;
+    renderInput();
+  }
+
+  function enemyReach(s, side, g) {
+    // 對手每隻可動的動物能到的格子
+    const reach = {};
+    for (const e of s.pieces) {
+      if (e.side === side || e.sleep > 0) continue;
+      for (const t of Engine.targets(s, e, g)) (reach[t] || (reach[t] = [])).push(e);
+    }
+    return reach;
+  }
+
+  function setHint(cell, cls, txt) {
+    const h = cellEls[cell].querySelector('.hint');
+    h.className = 'hint ' + cls; h.textContent = txt; h.style.display = '';
+  }
+
+  function renderInput(keepStatus) {
+    renderCells();
+    renderPieces(G.s, { keepPos: false });
+    clearArrows();
+    const side = G.inputSide, s = G.s, g = Engine.grid(s);
+    const danger = save.settings.danger && G.diff !== 'hard';
+    const reach = enemyReach(s, side, g);
+    for (const p of s.pieces) {
+      if (p.side === side && p.sleep === 0) pieceEls[p.id].classList.add(G.sel == null && !G.plan[side] ? 'selectable' : 'x');
+    }
+    // 自己受威脅的動物
+    if (danger) for (const p of s.pieces) {
+      if (p.side !== side) continue;
+      const cell = p.r * W + p.c;
+      if ((reach[cell] || []).some(e => Engine.beats(e.type, p.type) > 0)) setHint(cell, 'risk', '!');
+    }
+    let status = '';
+    if (G.sel != null) {
+      const p = s.pieces[G.sel];
+      pieceEls[p.id].classList.add('sel');
+      for (const t of Engine.targets(s, p, g)) {
+        const el = cellEls[t];
+        el.querySelector('.dot').style.display = 'block';
+        const o = g[t];
+        if (o >= 0) {
+          const b = Engine.beats(p.type, s.pieces[o].type);
+          setHint(t, b > 0 ? 'win' : b < 0 ? 'lose' : 'block', b > 0 ? '嚇' : b < 0 ? '危' : '擋');
+        } else if (danger && (reach[t] || []).some(e => Engine.beats(e.type, p.type) > 0)) setHint(t, 'risk', '!');
+        else el.querySelector('.hint').style.display = 'none';
+      }
+      status = `<b>${NAMES[p.type]}</b>：${MOVE_TXT[p.type]}`;
+    }
+    if (G.peek != null) {
+      const e = s.pieces[G.peek];
+      for (const t of Engine.targets(s, e, g)) {
+        const d = cellEls[t].querySelector('.dot');
+        d.style.display = 'block'; d.style.background = 'rgba(224,112,42,.6)';
+      }
+      status = `對手的<b>${NAMES[e.type]}</b>${e.sleep ? '（休息中，這回合不能動）' : '可以走到橘點的格子'}。${MOVE_TXT[e.type]}`;
+    }
+    const plan = G.plan[side];
+    if (plan && plan.pid >= 0) {
+      cellEls[plan.to].classList.add('target');
+      drawArrow(s.pieces[plan.pid].r * W + s.pieces[plan.pid].c, plan.to, side, false);
+      const p = s.pieces[plan.pid];
+      const o = g[plan.to];
+      let extra = '';
+      if (o >= 0) {
+        const b = Engine.beats(p.type, s.pieces[o].type);
+        extra = b > 0 ? `如果牠沒逃走，會<b>嚇跑對手的${NAMES[s.pieces[o].type]}</b>。` : b < 0 ? `小心！對手的${NAMES[s.pieces[o].type]}會<b>嚇跑你</b>。` : '推不動，會退回原位。';
+      } else if (s.treats[plan.to] && !p.carry) extra = '會<b>叼起零食</b>。';
+      else if (p.carry && (plan.to / W | 0) === Engine.HOME[side]) extra = '會<b>把零食送回家</b>！';
+      status = `${NAMES[p.type]}走到這一格。${extra}按「確認出動」。`;
+    } else if (plan && plan.pid < 0) {
+      status = '這回合<b>原地等待</b>，每隻動物都不動。按「確認出動」。';
+    }
+    if (!status && !keepStatus) {
+      status = G.mode === 'pvp' ? `<b>${TEAM_TXT[side]}</b>出手：點選你的一隻動物，或按「原地等待」。點對手的動物可以看牠能走到哪裡。` : '點選你的一隻動物，或按「原地等待」。點對手的動物可以看牠能走到哪裡。';
+    }
+    if (status) $('status').innerHTML = status;
+    updateButtons();
+  }
+
+  function updateButtons() {
+    const inp = G && G.phase === 'input';
+    const plan = inp ? G.plan[G.inputSide] : null;
+    $('goBtn').disabled = !plan;
+    $('waitBtn').disabled = !inp;
+    $('waitBtn').classList.toggle('sel', !!(plan && plan.pid < 0));
+    $('replayBtn').disabled = !(inp && G.prev);
+    $('logBtn').disabled = !G || !G.log.length || (G.phase !== 'input' && G.phase !== 'over');
+  }
+
+  function onWait() {
+    if (!G || G.phase !== 'input') return;
+    const side = G.inputSide;
+    if (G.plan[side] && G.plan[side].pid < 0) { G.plan[side] = null; sfx('cancel'); }
+    else { G.plan[side] = Engine.WAIT; G.sel = null; sfx('place'); }
+    renderInput();
+  }
+
+  async function onGo() {
+    if (!G || G.phase !== 'input') return;
+    const side = G.inputSide;
+    if (!G.plan[side]) return;
+    sfx('confirm');
+    hideCoach();
+    if (G.mode === 'pvp') {
+      const other = 1 - side;
+      if (!G.plan[other]) {
+        G.phase = 'cover';
+        G.sel = null; G.peek = null;
+        G.inputSide = other;
+        showCover(other, false);
+        return;
+      }
+    }
+    await reveal();
+  }
+
+  // ---------- 兩人同機：交接畫面 ----------
+  let coverArm = 0;
+  function showCover(side, first) {
+    G.phase = 'cover';
+    $('coverPet').innerHTML = Art.pet(side === 0 ? 'dog' : 'cat', side);
+    $('coverTeam').innerHTML = `${Art.teamMark(side)} ${TEAM_TXT[side]}`;
+    $('coverTeam').style.color = side === 0 ? 'var(--blue-d)' : 'var(--orange-d)';
+    $('coverText').innerHTML = first
+      ? `第 ${G.s.turn} 回合，這回合由<b>${TEAM_TXT[side]}</b>先出手。<br>請把手機交給${TEAM_TXT[side]}，${TEAM_TXT[1 - side]}先別看喔！`
+      : `${TEAM_TXT[1 - side]}已經出手了（內容保密）。<br>請把手機交給<b>${TEAM_TXT[side]}</b>。`;
+    $('coverBtn').textContent = '我準備好了（點兩下）';
+    $('coverNote').textContent = '為了避免交接時誤觸，要連點兩下才會打開。';
+    coverArm = 0;
+    $('cover').classList.add('on');
+    sfx('cover');
+  }
+  function onCoverBtn() {
+    if (!G || G.phase !== 'cover') return;
+    const now = Date.now();
+    if (now - coverArm > 1500) { coverArm = now; $('coverBtn').textContent = '再點一下打開'; sfx('click'); return; }
+    $('cover').classList.remove('on');
+    G.viewSide = G.inputSide;
+    G.phase = 'input';
+    $('portrait').innerHTML = Art.pet(G.inputSide === 0 ? 'dog' : 'cat', G.inputSide);
+    $('portrait').style.borderColor = G.inputSide === 0 ? 'var(--blue)' : 'var(--orange)';
+    $('portrait').style.background = G.inputSide === 0 ? 'var(--blue-l)' : 'var(--orange-l)';
+    $('capName').textContent = '兩人同機對戰';
+    setSay(`輪到${TEAM_TXT[G.inputSide]}出手`, `<span class="tag" style="background:${G.inputSide === 0 ? 'var(--blue-l)' : 'var(--orange-l)'};color:${G.inputSide === 0 ? 'var(--blue-d)' : 'var(--orange-d)'}">你的家在最下排</span>`);
+    render();
+    sfx('select');
+  }
+
+  // ================================================================
+  // 揭曉
+  // ================================================================
+  function clearArrows() { if (arrowLayer) arrowLayer.innerHTML = ''; }
+  function drawArrow(from, to, side, strong) {
+    const a = center(from), b = center(to);
+    const col = side === 0 ? '#2F7DD1' : '#E0702A';
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const sx = a.x + ux * 26, sy = a.y + uy * 26, ex = b.x - ux * 30, ey = b.y - uy * 30;
+    const hw = 14;
+    const head = `${ex + ux * 18},${ey + uy * 18} ${ex - uy * hw},${ey + ux * hw} ${ex + uy * hw},${ey - ux * hw}`;
+    arrowLayer.insertAdjacentHTML('beforeend',
+      `<g opacity="${strong ? 0.95 : 0.8}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#fff" stroke-width="18" stroke-linecap="round"/><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="10" stroke-linecap="round" ${side === 1 ? 'stroke-dasharray="18 10"' : ''}/><polygon points="${head}" fill="${col}" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></g>`);
+  }
+  function fx(cell, text, color) {
+    const c = center(cell);
+    const el = document.createElement('div');
+    el.className = 'fx';
+    el.textContent = text;
+    el.style.left = (c.x / W) + '%'; el.style.top = (c.y / H) + '%';
+    if (color) el.style.color = color;
+    fxLayer.appendChild(el);
+    el.animate([{ transform: 'translate(-50%,-30%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-80%) scale(1.15)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-130%) scale(1)', opacity: 0 }], { duration: save.settings.calm ? 600 : 1100, easing: 'ease-out' });
+    setTimeout(() => el.remove(), 1200);
+  }
+
+  async function reveal(replay) {
+    const prev = replay ? G.prev : G.s;
+    const moves = replay ? G.lastMoves : [G.plan[0], G.plan[1]];
+    const r = replay ? { state: G.s, events: G.lastEvents } : Engine.resolve(prev, moves, true);
+    G.phase = 'reveal';
+    G.sel = null; G.peek = null;
+    const keepView = G.viewSide;
+    if (G.mode === 'pvp') G.viewSide = 0;
+    hideCoach();
+    // 揭曉前的畫面
+    const shown = Engine.clone(prev);
+    renderCells(); renderPieces(shown); renderTreats(shown); renderScore(); updateButtons();
+    $('status').innerHTML = '<b>揭曉！</b>';
+    if (G.mode === 'pvp') { $('portrait').innerHTML = Art.pet('mouse'); setSay('揭曉！', ''); }
+    sfx('reveal');
+    for (let side = 0; side < 2; side++) {
+      const m = moves[side];
+      if (m && m.pid >= 0) drawArrow(prev.pieces[m.pid].r * W + prev.pieces[m.pid].c, m.to, side, true);
+      else { const home = side === 0 ? Engine.HOME[0] : Engine.HOME[1]; fx(home * W + 3, `${G.mode === 'pvp' ? TEAM_TXT[side] : side === 0 ? '你' : CAP_INFO[G.cap].short}等待`, side === 0 ? '#1D5FA6' : '#B5531A'); }
+    }
+    await wait(900);
+    clearArrows();
+    await animate(prev, r.state, r.events, moves);
+    if (!replay) {
+      // 記錄零食種類
+      afterTurn(prev, r.state, r.events, moves);
+    }
+    G.viewSide = G.mode === 'pvp' ? keepView : 0;
+    if (r.state.over && !replay) { G.phase = 'over'; render(); await wait(500); return finish(); }
+    if (replay) {
+      G.phase = 'input'; render();
+      if (G.ai) showTell(G.ai.tell);
+      else { $('portrait').innerHTML = Art.pet(G.inputSide === 0 ? 'dog' : 'cat', G.inputSide); setSay(`輪到${TEAM_TXT[G.inputSide]}出手`, ''); }
+      return;
+    }
+    startTurn();
+  }
+
+  async function animate(prev, next, events, moves) {
+    const evBy = (t, pid) => events.find(e => e.t === t && e.pid === pid);
+    // 第一段：移動、撞牆
+    let anyMove = false;
+    for (let side = 0; side < 2; side++) {
+      const m = moves[side];
+      if (!m || m.pid < 0) continue;
+      const p = prev.pieces[m.pid], el = pieceEls[p.id];
+      const from = p.r * W + p.c;
+      const mv = evBy('move', p.id), bump = evBy('bump', p.id), sc = evBy('scare', p.id);
+      if (mv) { const q = pos(mv.to); el.style.left = q.left; el.style.top = q.top; sfx('step', p.type); anyMove = true; }
+      else if (bump) {
+        const [r1, c1] = disp(from), [r2, c2] = disp(bump.to);
+        el.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${(c2 - c1) * 45}%, ${(r2 - r1) * 45}%)` }, { transform: 'translate(0,0)' }], { duration: 520, easing: 'ease-in-out' });
+        setTimeout(() => sfx(prev.pieces[bump.by] && prev.pieces[bump.by].type === 'turtle' ? 'bonk' : 'bump'), 240);
+        setTimeout(() => fx(bump.to, prev.pieces[bump.by].type === 'turtle' ? '咚！' : '碰！', '#7A6A60'), 240);
+        anyMove = true;
+      } else if (sc && sc.at !== from) {
+        const q = pos(sc.at); el.style.left = q.left; el.style.top = q.top; sfx('step', p.type); anyMove = true;
+      }
+    }
+    if (anyMove) await wait(560);
+    // 第二段：嚇跑
+    const scares = events.filter(e => e.t === 'scare');
+    if (scares.length) {
+      for (const e of scares) {
+        const el = pieceEls[e.pid];
+        fx(e.at, '嚇！');
+        sfx('scare');
+        el.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: 'translate(0,-40%) rotate(-14deg)' }, { transform: 'translate(0,0) rotate(10deg)' }, { transform: 'translate(0,0) rotate(0)' }], { duration: 480 });
+      }
+      await wait(520);
+      for (const e of scares) {
+        const el = pieceEls[e.pid];
+        const q = pos(e.home);
+        el.style.transition = 'left .6s ease-in, top .6s ease-in';
+        el.style.left = q.left; el.style.top = q.top;
+        setTimeout(() => { el.style.transition = ''; }, 650);
+        sfx('flee');
+      }
+      for (const e of events.filter(e => e.t === 'drop')) {
+        G.kinds[e.cell] = G.carryKind[e.pid] || 'bone';
+        sfx('drop');
+      }
+      renderTreatsMid(prev, next, events);
+      await wait(680);
+    }
+    // 第三段：叼起、送達
+    for (const e of events.filter(e => e.t === 'pick')) {
+      G.carryKind[e.pid] = G.kinds[e.cell] || 'bone';
+      fx(e.cell, '叼起！', '#B5531A');
+      sfx('pick');
+    }
+    renderTreats(next);
+    renderPieces(next, { keepPos: true });
+    const delivers = events.filter(e => e.t === 'deliver');
+    if (events.some(e => e.t === 'pick')) await wait(450);
+    for (const e of delivers) {
+      const p = next.pieces[e.pid];
+      fx(p.r * W + p.c, '送達！', '#2E9E5B');
+      sfx('deliver');
+    }
+    if (delivers.length) await wait(700);
+    renderPieces(next);
+  }
+  function renderTreatsMid(prev, next, events) {
+    const s = Engine.clone(prev);
+    for (const e of events) {
+      if (e.t === 'drop') s.treats[e.cell]++;
+    }
+    renderTreats(s);
+  }
+
+  function afterTurn(prev, next, events, moves) {
+    for (const e of events) {
+      if (e.t === 'deliver') {
+        G.delivered[e.side].push(G.carryKind[e.pid] || 'bone');
+        delete G.carryKind[e.pid];
+      }
+    }
+    // 戰報
+    const entry = { turn: prev.turn, tell: G.ai ? G.ai.tell : null, lines: [], results: [], truth: null };
+    for (let side = 0; side < 2; side++) entry.lines.push(describe(prev, side, moves[side]));
+    entry.results = events.map(e => resultText(prev, e)).filter(Boolean);
+    if (!entry.results.length) entry.results.push('雙方各走各的，沒有碰面。');
+    if (G.ai) {
+      const truthCat = G.ai.cat, truthLook = AI.lookOf(moves[1]);
+      entry.truth = G.ai.tell.cat === truthCat && (G.ai.tell.look == null || G.ai.tell.look === truthLook);
+      G.stats.tells++; if (entry.truth) G.stats.truths++;
+      // 讓電腦記住你的習慣、你多相信線索
+      let followed = false;
+      try { followed = AI.judgeFollowed(prev, 1, G.ai.tell, moves[0]); } catch (e) { /* 判斷失敗就當作沒跟 */ }
+      AI.observe(G.model, prev, 0, moves[0], { followed });
+    }
+    if (events.some(e => e.t === 'scare' && prev.pieces[e.by].side === 0)) G.stats.reads++;
+    G.log.unshift(entry);
+    G.prev = prev; G.s = next; G.lastMoves = moves; G.lastEvents = events;
+    // 教學提示
+    if (G.tutorial) {
+      if (events.some(e => e.t === 'scare') && !G.tipScare) { G.tipScare = true; coach('<b>狗嚇跑貓、貓嚇跑老鼠、老鼠嚇跑狗</b>；烏龜推不動，也嚇不跑別人。被嚇跑的動物會回家<b>休息一回合</b>。'); }
+      else if (events.some(e => e.t === 'pick' && prev.pieces[e.pid].side === 0) && !G.tipPick) { G.tipPick = true; coach('叼到零食了！叼著零食會<b>變慢</b>（狗只能走 1 格、貓不能撲、老鼠不能鑽）。快送回最下排！'); }
+    }
+  }
+
+  const DIRS = { '-1,0': '上', '1,0': '下', '0,-1': '左', '0,1': '右', '-1,-1': '左上', '-1,1': '右上', '1,-1': '左下', '1,1': '右下' };
+  function describe(s, side, m) {
+    const who = G.mode === 'pvp' ? TEAM_TXT[side] : (side === 0 ? '你' : CAP_INFO[G.cap].short);
+    if (!m || m.pid < 0) return `${who}：原地等待`;
+    const p = s.pieces[m.pid];
+    const dr = ((m.to / W) | 0) - p.r, dc = (m.to % W) - p.c;
+    const n = Math.max(Math.abs(dr), Math.abs(dc));
+    return `${who}：${NAMES[p.type]}往${DIRS[`${Math.sign(dr)},${Math.sign(dc)}`]}${n > 1 ? ` ${n} 格` : ''}`;
+  }
+  function resultText(s, e) {
+    const P = s.pieces;
+    const nm = id => owner(P[id].side) + NAMES[P[id].type];
+    if (e.t === 'scare') return `${nm(e.by)}嚇跑了${nm(e.pid)}！`;
+    if (e.t === 'bump') return P[e.by].type === 'turtle' ? `${nm(e.pid)}撞到烏龜，退回原位。` : `${nm(e.pid)}和${nm(e.by)}撞在一起，退回原位。`;
+    if (e.t === 'pick') return `${nm(e.pid)}叼起零食。`;
+    if (e.t === 'drop') return `${nm(e.pid)}嚇得把零食掉在地上。`;
+    if (e.t === 'deliver') return `${nm(e.pid)}把零食送回家！`;
+    return '';
+  }
+
+  // ---------- 結束 ----------
+  function finish() {
+    const s = G.s;
+    const w = s.winner;
+    let title, cls, say;
+    if (G.mode === 'pvp') {
+      title = w == null ? '和局' : `${TEAM_TXT[w]}獲勝！`;
+      cls = 'win'; say = '';
+    } else {
+      title = w === 0 ? '你贏了！' : w === 1 ? '你輸了……' : '和局';
+      cls = w === 0 ? 'win' : w === 1 ? 'lose' : '';
+      say = `${CAP_INFO[G.cap].short}：「${w === 0 ? CAP_INFO[G.cap].lose : w === 1 ? CAP_INFO[G.cap].win : '下次再分高下！'}」`;
+      $('portrait').innerHTML = Art.portrait(G.cap, w === 1 ? 'happy' : 'sad', 'C');
+    }
+    if (s.byScares) say = '延長賽後仍平手，由嚇跑對手次數較多的一方獲勝。' + (say ? '<br>' + say : '');
+    sfx(G.mode === 'pvp' || w === 0 ? 'win' : 'lose');
+    $('resultTitle').textContent = title;
+    $('resultTitle').className = 'result-title ' + cls;
+    $('resultSay').innerHTML = say;
+    $('resultPets').innerHTML = G.mode === 'pvp'
+      ? Art.pet('dog', 0, { eyes: w === 0 ? 'closed' : 'open', mouth: w === 0 ? 'tongue' : 'o' }) + Art.pet('cat', 1, { eyes: w === 1 ? 'closed' : 'open', mouth: w === 1 ? 'tongue' : 'o' })
+      : Art.pet('dog', 0, { eyes: w === 0 ? 'closed' : 'open', mouth: w === 0 ? 'tongue' : 'o' }) + Art.portrait(G.cap, w === 1 ? 'happy' : 'sad', 'C');
+    const nm = side => G.mode === 'pvp' ? TEAM_TXT[side] : side === 0 ? '你' : CAP_INFO[G.cap].short;
+    let st = `<div>送達零食<br><b>${nm(0)} ${s.score[0]}：${s.score[1]} ${nm(1)}</b></div><div>嚇跑對手<br><b>${nm(0)} ${s.scares[0]}：${s.scares[1]} ${nm(1)}</b></div><div>回合數<br><b>${s.turn - 1}</b></div>`;
+    if (G.mode !== 'pvp') st += `<div>對手線索說真話<br><b>${G.stats.truths} / ${G.stats.tells} 次</b></div>`;
+    $('resultStats').innerHTML = st;
+    const btns = $('resultBtns');
+    btns.innerHTML = '';
+    const add = (txt, cls2, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls2; b.textContent = txt; b.onclick = () => { sfx('click'); $('resultOv').classList.remove('on'); fn(); }; btns.appendChild(b); };
+    if (G.mode === 'campaign') {
+      if (w === 0) {
+        save.cleared[G.cap] = true;
+        const i = CAP_ORDER.indexOf(G.cap);
+        if (i === CAP_ORDER.length - 1) $('resultSay').innerHTML += '<br><b>恭喜全部破關！你是讀心大師！</b>';
+        add('回到選關', '', () => show('stages'));
+        if (i < CAP_ORDER.length - 1) add('下一關', 'primary', () => newGame({ mode: 'campaign', cap: CAP_ORDER[i + 1] }));
+      } else {
+        add('回到選關', '', () => show('stages'));
+        add('再挑戰', 'primary', () => newGame({ mode: 'campaign', cap: G.cap }));
+      }
+    } else {
+      add('回到標題', '', () => show('title'));
+      add('再來一局', 'primary', () => newGame({ mode: G.mode, cap: G.cap, diff: G.diff }));
+    }
+    if (G.tutorial) save.tutorial = true;
+    writeSave();
+    updateButtons();
+    setTimeout(() => $('resultOv').classList.add('on'), 400);
+  }
+
+  // ---------- 戰報 ----------
+  function openLog() {
+    if (!G) return;
+    const list = $('logList');
+    $('logHint').style.display = G.mode === 'pvp' ? 'none' : '';
+    list.innerHTML = G.log.length ? G.log.map(e => {
+      let tell = '';
+      if (e.tell) {
+        tell = `<div>線索：${GESTURE[e.tell.cat]}${e.tell.look ? '，' + LOOK_TXT[e.tell.look] : ''}（${MEANING[e.tell.cat]}）
+          <span class="truth ${e.truth ? 'y' : 'n'}">→ ${e.truth ? '是真的' : '是假的！'}</span></div>`;
+      }
+      return `<div class="log-item"><div class="t">第 ${e.turn} 回合</div>${tell}<div>${e.lines.join('<br>')}</div><div style="color:var(--ink2)">${e.results.join(' ')}</div></div>`;
+    }).join('') : '<p>還沒有紀錄。</p>';
+    $('logOv').classList.add('on');
+  }
+
+  // ---------- 教學 ----------
+  const coachQ = [];
+  function coach(html) {
+    coachQ.push(html);
+    if (!$('coach').classList.contains('on')) nextCoach();
+  }
+  function nextCoach() {
+    const h = coachQ.shift();
+    if (!h) { $('coach').classList.remove('on'); return; }
+    $('coachPet').innerHTML = Art.pet('dog', 0, { mouth: 'tongue' });
+    $('coachText').innerHTML = h;
+    $('coach').classList.add('on');
+  }
+  function hideCoach() { coachQ.length = 0; $('coach').classList.remove('on'); }
+
+  // ================================================================
+  // 其他頁面
+  // ================================================================
+  function buildStages() {
+    const list = $('stageList');
+    list.innerHTML = '';
+    CAP_ORDER.forEach((cap, i) => {
+      const locked = i > 0 && !save.cleared[CAP_ORDER[i - 1]];
+      const b = document.createElement('button');
+      b.className = 'btn stage' + (locked ? ' locked' : '');
+      b.innerHTML = `${Art.portrait(cap, 'idle', 'C')}<div class="meta"><b>第 ${i + 1} 關　${({ fu: '柴犬阿福', mikan: '橘貓大人', kame: '老烏龜', nezu: '鼠小偷' })[cap]}</b>
+        <small>${locked ? '先打贏上一關才能挑戰' : CAP_INFO[cap].desc}</small></div>${save.cleared[cap] ? '<span class="badge">已過關</span>' : ''}`;
+      b.onclick = () => { sfx(locked ? 'cancel' : 'click'); if (!locked) newGame({ mode: 'campaign', cap }); };
+      list.appendChild(b);
+    });
+  }
+
+  let freeCap = 'fu', freeDiff = 'normal';
+  function buildFree() {
+    const g = $('freeCaps');
+    g.innerHTML = '';
+    for (const cap of CAP_ORDER) {
+      const b = document.createElement('button');
+      b.className = 'btn pick' + (cap === freeCap ? ' sel' : '');
+      b.innerHTML = `${Art.portrait(cap, 'idle', 'C')}<span>${({ fu: '柴犬阿福', mikan: '橘貓大人', kame: '老烏龜', nezu: '鼠小偷' })[cap]}</span>`;
+      b.onclick = () => { freeCap = cap; sfx('select'); buildFree(); };
+      g.appendChild(b);
+    }
+    $('freeDiff').querySelectorAll('.btn').forEach(b => b.classList.toggle('sel', b.dataset.d === freeDiff));
+    $('freeDesc').innerHTML = CAP_INFO[freeCap].desc + '<br>' + ({ easy: '簡單：電腦比較常手滑，也不太記你的習慣。', normal: '普通：和闖關一樣的強度。', hard: '困難：電腦想得更深、更會記你的習慣，而且<b>沒有危險提示</b>。' })[freeDiff];
+  }
+
+  function buildRules() {
+    const mini = (type) => {
+      const fake = Engine.newGame();
+      fake.pieces = [{ id: 0, side: 0, type, r: 2, c: 3, sr: 2, sc: 3, carry: false, sleep: 0 }];
+      fake.treats = fake.treats.map(() => 0);
+      const ts = Engine.targets(fake, fake.pieces[0], Engine.grid(fake));
+      let h = '<div class="mini">';
+      for (let r = 0; r < 5; r++) for (let c = 1; c < 6; c++) {
+        const cell = r * W + c;
+        if (r === 2 && c === 3) h += `<i>${Art.pet(type)}</i>`;
+        else {
+          const far = Math.max(Math.abs(r - 2), Math.abs(c - 3)) === 2;
+          h += `<i class="${ts.includes(cell) ? (far && type === 'cat' ? 'j' : 'd') : ''}"></i>`;
+        }
+      }
+      return h + '</div>';
+    };
+    $('rulesBody').innerHTML = `
+      <section><h3>目標</h3><p>把 <b>2 份零食</b>叼回自己的家（你是藍方，家在最下排）就贏了。</p></section>
+      <section><h3>每回合</h3><p>雙方<b>同時偷偷</b>決定：動一隻動物走一步，或原地等待。然後一起揭曉。</p>
+        <p>對手會先露出一個<b>小動作</b>和<b>眼睛方向</b>，暗示牠想做什麼、往哪一邊。但牠可能在騙你！</p></section>
+      <section><h3>四種動物怎麼走</h3>
+        <div class="mv">${mini('dog')}<div><b>狗</b>（2 隻）：${MOVE_TXT.dog}</div></div>
+        <div class="mv">${mini('cat')}<div><b>貓</b>（1 隻）：${MOVE_TXT.cat}（橘圈是撲擊）</div></div>
+        <div class="mv">${mini('mouse')}<div><b>老鼠</b>（2 隻）：${MOVE_TXT.mouse}</div></div>
+        <div class="mv">${mini('turtle')}<div><b>烏龜</b>（1 隻）：${MOVE_TXT.turtle}</div></div></section>
+      <section><h3>碰面了誰贏？</h3>
+        <div class="cycle">${Art.pet('dog')}嚇跑${Art.pet('cat')}嚇跑${Art.pet('mouse')}嚇跑${Art.pet('dog')}</div>
+        <p>烏龜誰都推不動，也嚇不跑別人。同種動物碰在一起，雙方都退回原位。</p>
+        <p>兩隻搶同一格、走進對方站的格子、或擦身而過，都算碰面。被嚇跑的動物會<b>回家休息一回合</b>，叼著的零食會掉在原地。</p></section>
+      <section><h3>零食</h3><p>走到有零食的格子就會叼起來。叼著零食會<b>變慢</b>：狗只能走 1 格、貓不能撲、老鼠不能鑽。</p></section>
+      <section><h3>勝負</h3><p>先送回 2 份零食的一方獲勝。${CONFIG.maxTurns} 回合後送達比較多的一方獲勝；平手就進入延長賽（最多 ${CONFIG.overtime} 回合），先送達的贏；還是平手，就比誰嚇跑對手比較多次。</p></section>
+      <section><h3>對手的小動作</h3>
+        <p>${Art.ICON.attack ? '' : ''}<b>甩尾巴、壓低身體</b>：想嚇跑你的動物</p>
+        <p><b>盯著零食、舔嘴巴</b>：想搶零食或送零食回家</p>
+        <p><b>縮頭、耳朵往後</b>：想撤退或防守</p>
+        <p><b>打哈欠</b>：想原地等待</p>
+        <p><b>眼睛瞄向左／中／右</b>：這一步要走到棋盤的哪一區（左兩欄、中三欄、右兩欄）。</p>
+        <p>每位對手說真話的程度不一樣。打開「戰報紀錄」可以檢查牠過去的線索是真是假。</p></section>
+      <section><h3>小提示</h3><p>點對手的動物，可以看到牠這回合能走到哪裡。格子上的標籤：<b>嚇</b>＝能嚇跑對手、<b>危</b>＝會被嚇跑、<b>!</b>＝對手可能來攔截、<b>擋</b>＝推不動。</p></section>`;
+  }
+
+  function buildSettings() {
+    const st = save.settings;
+    $('settingsBody').innerHTML = `
+      <div class="set-row"><span>音樂音量</span><input type="range" min="0" max="1" step="0.05" value="${st.music}" id="setMusic" aria-label="音樂音量"></div>
+      <div class="set-row"><span>音效音量</span><input type="range" min="0" max="1" step="0.05" value="${st.sfx}" id="setSfx" aria-label="音效音量"></div>
+      <div class="set-row"><span>危險提示（困難模式一律關閉）</span><button class="switch ${st.danger ? 'on' : ''}" data-k="danger" aria-label="危險提示"></button></div>
+      <div class="set-row"><span>減少動畫</span><button class="switch ${st.calm ? 'on' : ''}" data-k="calm" aria-label="減少動畫"></button></div>
+      <div class="set-row"><span>大字體</span><button class="switch ${st.big ? 'on' : ''}" data-k="big" aria-label="大字體"></button></div>
+      <div class="set-row" style="border:none"><span>清除闖關進度</span><button class="btn" id="resetBtn" style="min-height:40px">清除</button></div>`;
+    $('setMusic').oninput = e => { st.music = +e.target.value; Sound.setVolumes(st.music, st.sfx); writeSave(); };
+    $('setSfx').oninput = e => { st.sfx = +e.target.value; Sound.setVolumes(st.music, st.sfx); writeSave(); };
+    $('setSfx').onchange = () => sfx('select');
+    $('settingsBody').querySelectorAll('.switch').forEach(b => b.onclick = () => {
+      st[b.dataset.k] = !st[b.dataset.k]; b.classList.toggle('on', st[b.dataset.k]);
+      applySettings(); writeSave(); sfx('click');
+    });
+    $('resetBtn').onclick = () => {
+      if (confirm('確定要清除闖關進度嗎？')) { save.cleared = {}; save.tutorial = false; writeSave(); sfx('cancel'); }
+    };
+  }
+  function applySettings() {
+    document.body.classList.toggle('calm', save.settings.calm);
+    document.body.classList.toggle('big', save.settings.big);
+    Sound.setVolumes(save.settings.music, save.settings.sfx);
+  }
+
+  // ================================================================
+  // 初始化
+  // ================================================================
+  function init() {
+    applySettings();
+    $('titlePets').innerHTML = Art.pet('dog', 0) + Art.pet('cat', 1) + Art.pet('mouse', 0) + Art.pet('turtle', 1);
+    document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+      sfx('click');
+      const go = b.dataset.go;
+      if (go === 'pvp') return newGame({ mode: 'pvp' });
+      if (go === 'free') buildFree();
+      show(go, 'title');
+    });
+    document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { sfx('click'); const to = backTo[screen] || 'title'; show(to); if (to === 'game' && G) { Sound.play(G.mode === 'pvp' ? 'mikan' : G.cap); render(); } });
+    document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { sfx('click'); b.closest('.overlay').classList.remove('on'); });
+    $('freeDiff').querySelectorAll('.btn').forEach(b => b.onclick = () => { freeDiff = b.dataset.d; sfx('select'); buildFree(); });
+    $('freeStart').onclick = () => { sfx('confirm'); newGame({ mode: 'free', cap: freeCap, diff: freeDiff }); };
+    $('waitBtn').onclick = onWait;
+    $('goBtn').onclick = onGo;
+    $('logBtn').onclick = () => { sfx('click'); openLog(); };
+    $('replayBtn').onclick = () => { if (G && G.phase === 'input' && G.prev) { sfx('click'); reveal(true); } };
+    $('menuBtn').onclick = () => { sfx('click'); $('menuOv').classList.add('on'); };
+    $('helpBtn').onclick = () => { sfx('click'); show('rules', 'game'); };
+    $('ovRules').onclick = () => { $('menuOv').classList.remove('on'); show('rules', 'game'); };
+    $('ovSettings').onclick = () => { $('menuOv').classList.remove('on'); show('settings', 'game'); };
+    $('restartBtn').onclick = () => { $('menuOv').classList.remove('on'); hideCoach(); const o = G; G = null; newGame({ mode: o.mode, cap: o.cap, diff: o.diff }); };
+    $('quitBtn').onclick = () => { $('menuOv').classList.remove('on'); G = null; show('title'); };
+    $('coverBtn').onclick = onCoverBtn;
+    $('coachBtn').onclick = () => { sfx('click'); nextCoach(); };
+    // 第一次點擊後才能出聲（瀏覽器規定）
+    const unlock = () => { Sound.init(); Sound.setVolumes(save.settings.music, save.settings.sfx); if (screen !== 'game') Sound.play('title'); };
+    document.addEventListener('pointerdown', unlock, { once: false, passive: true });
+    document.addEventListener('visibilitychange', () => Sound.pause(document.hidden));
+    document.addEventListener('keydown', e => {
+      if (!G || screen !== 'game' || G.phase !== 'input') return;
+      if (e.key === 'Enter' && !$('goBtn').disabled) onGo();
+      if (e.key === 'w' || e.key === 'W') onWait();
+    });
+    Sound.play('title');
+  }
+
+  return { init, get G() { return G; } };
+})();
+
+document.addEventListener('DOMContentLoaded', App.init);
 </script>
 </body>
 </html>
