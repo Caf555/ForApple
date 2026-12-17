@@ -435,7 +435,7 @@ const CONFIG = {
 // moves：[方向, 最少格, 最多格, 方式, 叼零食時可用]
 //   方向 O 上下左右、D 斜向、K 八方向、N 日字；方式 slide 一路走（被擋就停）、jump 直接跳到、squeeze 鑽過一隻
 const SPECIES = {
-  shiba:    { name: '柴犬', group: 'dog', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 2, 'slide', 0]] },
+  shiba:    { name: '柴犬', group: 'dog', moves: [['K', 1, 1, 'slide', 1], ['K', 2, 2, 'slide', 0]] },
   husky:    { name: '哈士奇', group: 'dog', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 3, 'slide', 0]] },
   cat:      { name: '貓', group: 'cat', moves: [['K', 1, 1, 'slide', 1], ['D', 2, 2, 'jump', 0]] },
   siamese:  { name: '暹羅貓', group: 'cat', moves: [['K', 1, 1, 'slide', 1], ['N', 1, 1, 'jump', 0]] },
@@ -820,11 +820,11 @@ const CAPTAINS = {
     bias: { attack: 45, forward: 14, wait: -400, treat: 0 }, evalW: { danger: 10, dangerCarry: 80 },
   },
   mikan: { // 橘貓大人：貪吃，一心想偷零食
-    name: '橘貓大人', lineups: [['siamese', 'cat', 'rabbit']], depth: 1, temp: 40, learn: 0.25, honesty: 0.78, ear: 0.25,
+    name: '橘貓大人', lineups: [['siamese', 'cat', 'rabbit']], depth: 1, temp: 47, learn: 0.25, honesty: 0.78, ear: 0.25,
     bias: { attack: 0, forward: 0, wait: 10, treat: 45 }, evalW: { threat: 190, carry: 260 },
   },
   kame: { // 老烏龜：耐心、會記你的習慣
-    name: '老烏龜', lineups: [['hedgehog', 'turtle', 'cat']], depth: 2, temp: 14, learn: 0.6, honesty: 0.6, ear: 0,
+    name: '老烏龜', lineups: [['hedgehog', 'turtle', 'cat']], depth: 2, temp: 9, learn: 0.6, honesty: 0.6, ear: 0,
     bias: { attack: -5, forward: -3, wait: 5, treat: 0 }, evalW: { danger: 38, dangerCarry: 190 },
   },
   nezu: { // 鼠小偷：先老實再騙人
@@ -1660,7 +1660,7 @@ const App = (() => {
   const ART = { shiba: 'dog', husky: 'husky', cat: 'cat', siamese: 'siamese', mouse: 'mouse', rabbit: 'rabbit', turtle: 'turtle', hedgehog: 'hedgehog' };
   const STEP = { shiba: 'dog', husky: 'dog', cat: 'cat', siamese: 'cat', mouse: 'mouse', rabbit: 'mouse', turtle: 'turtle', hedgehog: 'mouse' };
   const MOVE_TXT = {
-    shiba: '八個方向走 1 格，或上下左右直衝 2 格（不能越過別的動物）。',
+    shiba: '八個方向走 1 格，或往八個方向衝 2 格（斜的也可以，不能越過別的動物）。',
     husky: '八個方向走 1 格，或上下左右直衝 2～3 格（不能越過別的動物）。',
     cat: '八個方向走 1 格，或斜向撲擊 2 格（可以越過一隻動物）。',
     siamese: '八個方向走 1 格，或走「日」字跳過去（像象棋的馬，可以越過動物）。',
@@ -1675,7 +1675,7 @@ const App = (() => {
   const UNLOCK = { husky: 'fu', siamese: 'mikan', hedgehog: 'kame', rabbit: 'nezu' };   // 打贏哪位隊長解鎖
   const GROUP_TXT = { dog: '狗系', cat: '貓系', small: '小動物系', wall: '特殊', spiky: '特殊' };
   const SP_ROLE = {
-    shiba: '均衡的狗，守罐、追貓都好用。',
+    shiba: '靈活型。斜角也能衝 2 格，突襲方向多。',
     husky: '速攻型。一口氣衝 3 格，最快殺到對方罐子。',
     cat: '撲擊型。斜向撲 2 格，專門嚇跑老鼠和兔子。',
     siamese: '奇襲型。「日」字跳躍的路線很難猜。',
