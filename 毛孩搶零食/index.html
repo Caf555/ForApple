@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>毛孩搶零食</title>
+</head>
+<body>
+<p>製作中</p>
+<script>
+/*ENGINE-START*/
+// ================================================================
+// 規則設定區：平衡調整時改這裡的數字
+// ================================================================
+const CONFIG = {
+  W: 7,                 // 棋盤寬（格）
+  H: 5,                 // 棋盤高（排）
+  treatsToWin: 2,       // 送幾份零食回家就贏
+  maxTurns: 24,         // 回合上限
+  overtime: 6,          // 回合用完仍平手時的延長賽回合數（先送達者勝）
+                        // 延長賽仍平手：嚇跑對手次數多的一方勝；再相同才算和局
+  restTurns: 1,         // 被嚇跑後休息幾回合
+  dogRange: 2,          // 狗一次最多走幾格
+  catKingMove: true,    // true：貓可走八方向 1 格；false：只能斜走
+  carrySlow: true,      // true：叼著零食時走得比較慢
+  dogCarrySlow: true,   // false：狗叼著零食也不減速（狗的特權）
+  mouseKingMove: true,  // true：老鼠可走八方向 1 格
+  startRow: ['mouse', 'dog', 'cat', null, 'turtle', 'dog', 'mouse'], // 藍方家（最下排）由左到右
+  treatCells: [[2, 1], [2, 2], [2, 3], [2, 4], [2, 5]],
+};
+
+const Engine = (() => {
+  const W = CONFIG.W, H = CONFIG.H, CELLS = W * H;
+  const HOME = [H - 1, 0];            // 藍方（0）家在最下排，橘方（1）家在最上排
+  const TYPES = ['dog', 'cat', 'mouse', 'turtle'];
+  const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+  // 相遇判定：1 = a 嚇跑 b；-1 = b 嚇跑 a；0 = 誰都嚇不跑誰
+  function beats(a, b) {
+    if (a === 'turtle' || b === 'turtle' || a === b) return 0;
+    if ((a === 'dog' && b === 'cat') || (a === 'cat' && b === 'mouse') || (a === 'mouse' && b === 'dog')) return 1;
+    return -1;
+  }
+
+  function newGame() {
+    const pieces = [];
+    for (let side = 0; side < 2; side++) {
+      CONFIG.startRow.forEach((type, c) => {
+        if (!type) return;
+        const r = side === 0 ? HOME[0] : HOME[1];
+        const cc = side === 0 ? c : W - 1 - c;
+        pieces.push({ id: pieces.length, side, type, r, c: cc, sr: r, sc: cc, carry: false, sleep: 0 });
+      });
+    }
+    const treats = new Array(CELLS).fill(0);
+    for (const [r, c] of CONFIG.treatCells) treats[r * W + c]++;
+    return { pieces, treats, score: [0, 0], scares: [0, 0], turn: 1, over: false, winner: null };
+  }
+
+  function clone(s) {
+    return {
+      pieces: s.pieces.map(p => ({ ...p })),
+      treats: s.treats.slice(),
+      score: s.score.slice(), scares: s.scares.slice(),
+      turn: s.turn, over: s.over, winner: s.winner,
+    };
+  }
+
+  function grid(s) {
+    const g = new Int8Array(CELLS).fill(-1);
+    for (const p of s.pieces) if (p.r >= 0) g[p.r * W + p.c] = p.id;
+    return g;
+  }
+
+  const inside = (r, c) => r >= 0 && r < H && c >= 0 && c < W;
+
+  // 一隻動物這回合能走到的格子
+  function targets(s, p, g) {
+    const res = [];
+    if (p.r < 0 || p.sleep > 0) return res;
+    const { r, c } = p;
+    const enterable = (rr, cc) => { const o = g[rr * W + cc]; return o < 0 || s.pieces[o].side !== p.side; };
+    const occupied = (rr, cc) => g[rr * W + cc] >= 0;
+    if (p.type === 'dog') {
+      for (const [dr, dc] of ORTHO) {
+        const r1 = r + dr, c1 = c + dc;
+        if (!inside(r1, c1)) continue;
+        if (enterable(r1, c1)) res.push(r1 * W + c1);
+        if ((!p.carry || !CONFIG.carrySlow || !CONFIG.dogCarrySlow) && !occupied(r1, c1)) {
+          for (let k = 2; k <= CONFIG.dogRange; k++) {
+            const rk = r + dr * k, ck = c + dc * k;
+            if (!inside(rk, ck)) break;
+            if (enterable(rk, ck)) res.push(rk * W + ck);
+            if (occupied(rk, ck)) break;
+          }
+        }
+      }
+    } else if (p.type === 'cat') {
+      const dirs = CONFIG.catKingMove ? ORTHO.concat(DIAG) : DIAG;
+      for (const [dr, dc] of dirs) {
+        const r1 = r + dr, c1 = c + dc;
+        if (inside(r1, c1) && enterable(r1, c1)) res.push(r1 * W + c1);
+      }
+      if (!p.carry || !CONFIG.carrySlow) for (const [dr, dc] of DIAG) {
+        const r2 = r + 2 * dr, c2 = c + 2 * dc;
+        if (inside(r2, c2) && enterable(r2, c2)) res.push(r2 * W + c2);
+      }
+    } else if (p.type === 'mouse') {
+      if (CONFIG.mouseKingMove) for (const [dr, dc] of DIAG) {
+        const r1 = r + dr, c1 = c + dc;
+        if (inside(r1, c1) && enterable(r1, c1)) res.push(r1 * W + c1);
+      }
+      for (const [dr, dc] of ORTHO) {
+        const r1 = r + dr, c1 = c + dc;
+        if (!inside(r1, c1)) continue;
+        if (enterable(r1, c1)) res.push(r1 * W + c1);
+        if ((!p.carry || !CONFIG.carrySlow) && occupied(r1, c1)) {
+          const r2 = r1 + dr, c2 = c1 + dc;
+          if (inside(r2, c2) && enterable(r2, c2)) res.push(r2 * W + c2);
+        }
+      }
+    } else { // turtle
+      for (const [dr, dc] of ORTHO) {
+        const r1 = r + dr, c1 = c + dc;
+        if (inside(r1, c1) && enterable(r1, c1)) res.push(r1 * W + c1);
+      }
+    }
+    return res;
+  }
+
+  const WAIT = { pid: -1, to: -1 };
+
+  function legalMoves(s, side, g) {
+    g = g || grid(s);
+    const out = [WAIT];
+    if (s.over) return out;
+    for (const p of s.pieces) {
+      if (p.side !== side) continue;
+      for (const to of targets(s, p, g)) out.push({ pid: p.id, to });
+    }
+    return out;
+  }
+
+  function isLegal(s, side, m) {
+    if (!m || m.pid < 0) return true;
+    return legalMoves(s, side).some(x => x.pid === m.pid && x.to === m.to);
+  }
+
+  // 被嚇跑的動物回家：優先開局那格，否則最近的空格
+  function placeHome(s, p) {
+    const g = grid(s);
+    const rows = [];
+    const dir = p.side === 0 ? -1 : 1;
+    for (let k = 0; k < H; k++) rows.push(HOME[p.side] + dir * k);
+    for (const r of rows) {
+      let best = -1, bd = 99;
+      for (let c = 0; c < W; c++) {
+        if (g[r * W + c] >= 0) continue;
+        const d = Math.abs(c - p.sc) + (r === p.sr ? 0 : 0.5);
+        if (d < bd) { bd = d; best = c; }
+      }
+      if (best >= 0) { p.r = r; p.c = best; return; }
+    }
+  }
+
+  // 揭曉：雙方同時出手，算出結果
+  // moves[0] 藍方、moves[1] 橘方，{pid, to}；pid = -1 代表等待
+  function resolve(s0, moves, wantEvents) {
+    const s = clone(s0);
+    const P = s.pieces;
+    const ev = wantEvents ? [] : null;
+    const movers = [];
+    for (let side = 0; side < 2; side++) {
+      const m = moves[side];
+      if (m && m.pid >= 0) {
+        const p = P[m.pid];
+        movers.push({ side, p, from: p.r * W + p.c, to: m.to, res: null });
+      }
+    }
+    const scared = [];
+    const setCell = (p, cell) => { p.r = (cell / W) | 0; p.c = cell % W; };
+    const doMove = M => { M.res = 'move'; setCell(M.p, M.to); if (ev) ev.push({ t: 'move', pid: M.p.id, from: M.from, to: M.to }); };
+    const doBlock = (M, by) => { M.res = 'block'; if (ev) ev.push({ t: 'bump', pid: M.p.id, from: M.from, to: M.to, by }); };
+    const doScare = (p, at, drop, by) => {
+      scared.push({ p, drop, at, by });
+      p.r = -1; p.c = -1;
+    };
+
+    let handled = false;
+    if (movers.length === 2) {
+      const [X, Y] = movers;
+      const same = X.to === Y.to;
+      const swap = X.to === Y.from && Y.to === X.from;
+      if (same || swap) {
+        handled = true;
+        const tx = X.p.type, ty = Y.p.type;
+        if (same && (tx === 'turtle') !== (ty === 'turtle')) {
+          const T = tx === 'turtle' ? X : Y, O = T === X ? Y : X;
+          doBlock(O, T.p.id); doMove(T);
+        } else {
+          const b = beats(tx, ty);
+          if (b === 0) { doBlock(X, Y.p.id); doBlock(Y, X.p.id); }
+          else {
+            const Wn = b > 0 ? X : Y, L = b > 0 ? Y : X;
+            L.res = 'scared';
+            doScare(L.p, same ? L.to : L.from, L.from, Wn.p.id);
+            doMove(Wn);
+          }
+        }
+      }
+    }
+    if (!handled) {
+      let order = movers;
+      if (movers.length === 2 && movers[0].to === movers[1].from) order = [movers[1], movers[0]];
+      for (const M of order) {
+        const O = P.find(q => q !== M.p && q.r >= 0 && q.r * W + q.c === M.to);
+        if (!O) { doMove(M); continue; }
+        const b = beats(M.p.type, O.type);
+        if (O.side === M.p.side || b === 0) { doBlock(M, O.id); continue; }
+        if (b > 0) {
+          doScare(O, M.to, M.to, M.p.id);
+          doMove(M);
+        } else {
+          M.res = 'scared';
+          doScare(M.p, M.to, M.from, O.id);
+        }
+      }
+    }
+
+    // 嚇跑的動物：掉零食、回家、休息
+    for (const sc of scared) {
+      const p = sc.p;
+      if (p.carry) { p.carry = false; s.treats[sc.drop]++; if (ev) ev.push({ t: 'drop', pid: p.id, cell: sc.drop }); }
+      placeHome(s, p);
+      p.sleep = CONFIG.restTurns;
+      s.scares[1 - p.side]++;
+      if (ev) ev.push({ t: 'scare', pid: p.id, by: sc.by, at: sc.at, home: p.r * W + p.c });
+    }
+    // 其他動物的休息時間減少
+    for (const p of P) if (!scared.some(x => x.p === p) && p.sleep > 0) p.sleep--;
+
+    // 叼零食、送零食
+    for (const M of movers) {
+      if (M.res !== 'move') continue;
+      const p = M.p, cell = p.r * W + p.c;
+      if (!p.carry && s.treats[cell] > 0) { s.treats[cell]--; p.carry = true; if (ev) ev.push({ t: 'pick', pid: p.id, cell }); }
+      if (p.carry && p.r === HOME[p.side]) { p.carry = false; s.score[p.side]++; if (ev) ev.push({ t: 'deliver', pid: p.id, side: p.side }); }
+    }
+
+    // 勝負
+    const WIN = CONFIG.treatsToWin;
+    if (s.score[0] >= WIN || s.score[1] >= WIN) {
+      s.over = true;
+      s.winner = s.score[0] === s.score[1] ? null : (s.score[0] > s.score[1] ? 0 : 1);
+    } else if (s.turn >= CONFIG.maxTurns && (s.score[0] !== s.score[1] || s.turn >= CONFIG.maxTurns + CONFIG.overtime)) {
+      s.over = true;
+      if (s.score[0] !== s.score[1]) s.winner = s.score[0] > s.score[1] ? 0 : 1;
+      else if (s.scares[0] !== s.scares[1]) { s.winner = s.scares[0] > s.scares[1] ? 0 : 1; s.byScares = true; }
+      else s.winner = null;
+    }
+    s.turn++;
+    if (ev) return { state: s, events: ev };
+    return s;
+  }
+
+  // ---------- 距離表（空棋盤上走幾步到得了），評分用 ----------
+  const DIST = {};
+  (function buildDist() {
+    const fake = { pieces: [], treats: [] };
+    const g = new Int8Array(CELLS).fill(-1);
+    for (const type of TYPES) {
+      DIST[type] = [];
+      for (let from = 0; from < CELLS; from++) {
+        const d = new Array(CELLS).fill(99);
+        d[from] = 0;
+        const q = [from];
+        while (q.length) {
+          const cur = q.shift();
+          const p = { type, side: 0, r: (cur / W) | 0, c: cur % W, carry: false, sleep: 0 };
+          for (const t of targets(fake, p, g)) if (d[t] > d[cur] + 1) { d[t] = d[cur] + 1; q.push(t); }
+        }
+        DIST[type].push(d);
+      }
+    }
+  })();
+
+  // ---------- 局面評分（正數對 side 有利） ----------
+  const EVAL = { score: 500, carry: 150, carryProg: 22, sleep: 25, treatNear: 60, danger: 22, dangerCarry: 110 };
+
+  function evaluate(s, side, w) {
+    w = w || EVAL;
+    if (s.over) {
+      if (s.winner === side) return 10000;
+      if (s.winner === 1 - side) return -10000;
+      return 0;
+    }
+    const g = grid(s);
+    // 每格可以被哪一方的哪些動物威脅
+    const threat = [new Array(CELLS), new Array(CELLS)];
+    for (const p of s.pieces) {
+      if (p.r < 0) continue;
+      for (const t of targets(s, p, g)) (threat[p.side][t] || (threat[p.side][t] = [])).push(p.type);
+    }
+    let v = 0;
+    for (let sd = 0; sd < 2; sd++) {
+      const sign = sd === side ? 1 : -1;
+      let x = s.score[sd] * w.score;
+      for (const p of s.pieces) {
+        if (p.side !== sd || p.r < 0) continue;
+        if (p.carry) {
+          // 到最近的「家中空格」還要幾步（家裡被自己人占住的格子不算）
+          let d = 99;
+          const dist = DIST[p.type][p.r * W + p.c];
+          for (let c = 0; c < W; c++) {
+            const cell = HOME[sd] * W + c, o = g[cell];
+            if (o >= 0 && s.pieces[o].side === sd) continue;
+            if (dist[cell] < d) d = dist[cell];
+          }
+          if (d > H) d = H;
+          x += w.carry + (H - d) * w.carryProg;
+        }
+        if (p.sleep > 0) x -= w.sleep;
+        const th = threat[1 - sd][p.r * W + p.c];
+        if (th && th.some(t => beats(t, p.type) > 0)) x -= p.carry ? w.dangerCarry : w.danger;
+      }
+      for (let cell = 0; cell < CELLS; cell++) {
+        if (!s.treats[cell]) continue;
+        let d = 99;
+        for (const p of s.pieces) {
+          if (p.side !== sd || p.r < 0 || p.carry) continue;
+          const dd = DIST[p.type][p.r * W + p.c][cell] + p.sleep;
+          if (dd < d) d = dd;
+        }
+        // 零食離家越近越值錢
+        const homeD = Math.abs(((cell / W) | 0) - HOME[sd]);
+        x += s.treats[cell] * w.treatNear / (1 + d) * (1 + (H - 1 - homeD) * 0.08);
+      }
+      v += sign * x;
+    }
+    return v;
+  }
+
+  // 出手的類別：對應隊長的小動作
+  function category(s, side, m, g) {
+    if (!m || m.pid < 0) return 'wait';
+    g = g || grid(s);
+    const p = s.pieces[m.pid];
+    const o = g[m.to];
+    if (o >= 0 && s.pieces[o].side !== side) return 'attack';
+    if (p.carry || s.treats[m.to] > 0) return 'treat';
+    // 走到之後能威脅對手
+    const fake = { ...p, r: (m.to / W) | 0, c: m.to % W };
+    for (const t of targets(s, fake, g)) {
+      const q = g[t];
+      if (q >= 0 && s.pieces[q].side !== side && beats(p.type, s.pieces[q].type) > 0) return 'attack';
+    }
+    // 朝零食前進
+    let before = 99, after = 99;
+    for (let cell = 0; cell < CELLS; cell++) if (s.treats[cell]) {
+      before = Math.min(before, DIST[p.type][p.r * W + p.c][cell]);
+      after = Math.min(after, DIST[p.type][m.to][cell]);
+    }
+    if (after < before) return 'treat';
+    return 'guard';
+  }
+
+  return { W, H, CELLS, HOME, TYPES, beats, newGame, clone, grid, targets, legalMoves, isLegal, resolve, evaluate, category, EVAL, DIST, WAIT };
+})();
+
+// ================================================================
+// 電腦對手
+// ================================================================
+const CATS = ['attack', 'treat', 'guard', 'wait'];
+
+// 隊長個性
+const CAPTAINS = {
+  fu: {   // 柴犬阿福
+    name: '柴犬阿福', depth: 1, temp: 70, learn: 0, honesty: 0.92, ear: 0.5,
+    bias: { attack: 45, forward: 14, wait: -400, treat: 0 }, evalW: { danger: 10, dangerCarry: 60 },
+  },
+  mikan: { // 橘貓大人
+    name: '橘貓大人', depth: 1, temp: 55, learn: 0.25, honesty: 0.78, ear: 0.25,
+    bias: { attack: 0, forward: 0, wait: 10, treat: 45 }, evalW: { treatNear: 85, carry: 180 },
+  },
+  kame: { // 老烏龜
+    name: '老烏龜', depth: 2, temp: 50, learn: 0.6, honesty: 0.6, ear: 0,
+    bias: { attack: -5, forward: -6, wait: 15, treat: 0 }, evalW: { danger: 40, dangerCarry: 160 },
+  },
+  nezu: { // 鼠小偷
+    name: '鼠小偷', depth: 3, temp: 50, learn: 0.5, honesty: 0.95, ear: 0, deceive: true,
+    bias: { attack: 0, forward: 0, wait: 0, treat: 5 }, evalW: {},
+  },
+};
+
+const DIFFICULTY = {
+  easy:   { depthCap: 1, tempMul: 2.2, learnAdd: -1 },
+  normal: { depthCap: 3, tempMul: 1, learnAdd: 0 },
+  hard:   { depthCap: 3, tempMul: 0.55, learnAdd: 0.25, depthAdd: 1 },
+};
+
+const AI = (() => {
+  const { W, HOME } = Engine;
+
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+
+  function softmax(vals, T) {
+    let mx = -Infinity;
+    for (const v of vals) if (v > mx) mx = v;
+    const e = vals.map(v => Math.exp((v - mx) / Math.max(T, 0.01)));
+    const sum = e.reduce((a, b) => a + b, 0);
+    return e.map(x => x / sum);
+  }
+  function pick(dist, rng) {
+    let r = rng(), acc = 0;
+    for (let i = 0; i < dist.length; i++) { acc += dist[i]; if (r <= acc) return i; }
+    return dist.length - 1;
+  }
+
+  // 對「對手」的觀察紀錄：愛動哪種動物、出手類別、是否相信線索
+  function newModel() {
+    return { n: 0, type: { dog: 0, cat: 0, mouse: 0, turtle: 0, wait: 0 }, cat: { attack: 0, treat: 0, guard: 0, wait: 0 }, trustN: 0, trustHit: 0 };
+  }
+  function observe(model, s, side, m, tellInfo) {
+    const g = Engine.grid(s);
+    model.n++;
+    const t = m.pid < 0 ? 'wait' : s.pieces[m.pid].type;
+    model.type[t]++;
+    model.cat[Engine.category(s, side, m, g)]++;
+    if (tellInfo) {
+      model.trustN++;
+      if (tellInfo.followed) model.trustHit++;
+    }
+  }
+  function habitDist(model, s, side, moves, g) {
+    const keys = moves.map(m => {
+      const t = m.pid < 0 ? 'wait' : s.pieces[m.pid].type;
+      return [t, Engine.category(s, side, m, g)];
+    });
+    const mult = {};
+    for (const [t, c] of keys) mult[t + c] = (mult[t + c] || 0) + 1;
+    const w = keys.map(([t, c]) => ((model.type[t] + 1) / (model.n + 5)) * ((model.cat[c] + 1) / (model.n + 4)) / mult[t + c]);
+    const sum = w.reduce((a, b) => a + b, 0);
+    return w.map(x => x / sum);
+  }
+
+  function biasOf(s, side, m, cat, bias) {
+    let b = bias[cat] || 0;
+    if (m.pid >= 0) {
+      const p = s.pieces[m.pid];
+      if (!p.carry) {
+        const dir = side === 0 ? -1 : 1;
+        const dr = (((m.to / W) | 0) - p.r) * dir;
+        b += dr * (bias.forward || 0);
+      }
+    }
+    return b;
+  }
+
+  // 計算報酬表 M[i][j]：我走 i、對手走 j 之後的局面分數（對我）
+  function matrix(s, side, myMoves, opMoves, w) {
+    const M = [];
+    for (const a of myMoves) {
+      const row = [];
+      for (const b of opMoves) {
+        const pair = side === 0 ? [a, b] : [b, a];
+        row.push(Engine.evaluate(Engine.resolve(s, pair, false), side, w));
+      }
+      M.push(row);
+    }
+    return M;
+  }
+
+  const MODEL_T = 35; // 假設對手的「手滑程度」
+
+  // 多層推理：回傳對手各走法的機率（依推理層數）
+  function predictOpp(M, level) {
+    const nI = M.length, nJ = M[0].length;
+    let p = new Array(nI).fill(1 / nI);
+    let q = new Array(nJ).fill(1 / nJ);
+    for (let k = 1; k <= level; k++) {
+      // 對手針對我的 p 做最佳回應
+      const qv = [];
+      for (let j = 0; j < nJ; j++) { let v = 0; for (let i = 0; i < nI; i++) v -= p[i] * M[i][j]; qv.push(v); }
+      const qNew = softmax(qv, MODEL_T);
+      // 我針對前一層的 q 做最佳回應（給下一層用）
+      const pv = [];
+      for (let i = 0; i < nI; i++) { let v = 0; for (let j = 0; j < nJ; j++) v += q[j] * M[i][j]; pv.push(v); }
+      p = softmax(pv, MODEL_T);
+      q = qNew;
+    }
+    return q;
+  }
+
+  // 對手若相信「我會出 F 類」，他會怎麼走
+  function oppIfBelieve(M, myCats, F) {
+    const idx = myCats.map((c, i) => c === F ? i : -1).filter(i => i >= 0);
+    if (!idx.length) return null;
+    const nJ = M[0].length, qv = [];
+    for (let j = 0; j < nJ; j++) { let v = 0; for (const i of idx) v -= M[i][j] / idx.length; qv.push(v); }
+    return softmax(qv, MODEL_T);
+  }
+
+  // 電腦決定這回合的出手與要露出的小動作
+  // opts: { captain, difficulty, model, rng }
+  function think(s, side, opts) {
+    const cap = CAPTAINS[opts.captain];
+    const dif = DIFFICULTY[opts.difficulty || 'normal'];
+    const rng = opts.rng || Math.random;
+    const w = { ...Engine.EVAL, ...cap.evalW };
+    const g = Engine.grid(s);
+    const myMoves = Engine.legalMoves(s, side, g);
+    const opMoves = Engine.legalMoves(s, 1 - side, g);
+    const M = matrix(s, side, myMoves, opMoves, w);
+    const myCats = myMoves.map(m => Engine.category(s, side, m, g));
+    const bias = myMoves.map((m, i) => biasOf(s, side, m, myCats[i], cap.bias));
+
+    const depth = Math.min(dif.depthCap, cap.depth + (dif.depthAdd || 0));
+    let q = predictOpp(M, depth - 1);
+    const model = opts.model;
+    const learn = Math.max(0, Math.min(1, cap.learn + dif.learnAdd));
+    if (model && learn > 0 && model.n > 0) {
+      const h = habitDist(model, s, 1 - side, opMoves, g);
+      const lam = learn * model.n / (model.n + 6);
+      q = q.map((x, j) => (1 - lam) * x + lam * h[j]);
+    }
+    const T = cap.temp * dif.tempMul;
+    const valueVs = qq => myMoves.map((_, i) => { let v = bias[i]; for (let j = 0; j < qq.length; j++) v += qq[j] * M[i][j]; return v; });
+
+    // 鼠小偷：故意演出假動作
+    if (cap.deceive && depth >= 3 && s.turn > 6) {
+      const trust = model ? (model.trustHit + 1) / (model.trustN + 2) : 0.5;
+      let best = null;
+      for (const F of CATS) {
+        const qF = oppIfBelieve(M, myCats, F);
+        if (!qF) continue;
+        const qq = q.map((x, j) => (1 - trust) * x + trust * qF[j]);
+        const vals = valueVs(qq);
+        const dist = softmax(vals, T);
+        const i = pick(dist, rng);
+        const score = vals[i];
+        if (!best || score > best.score) best = { i, F, score };
+      }
+      if (best) {
+        return { move: myMoves[best.i], tell: { cat: best.F, ear: -1 }, cat: myCats[best.i] };
+      }
+    }
+
+    const vals = valueVs(q);
+    const dist = softmax(vals, T);
+    const i = pick(dist, rng);
+    const move = myMoves[i];
+    const trueCat = myCats[i];
+    let tellCat = trueCat;
+    if (rng() > cap.honesty) {
+      const others = CATS.filter(c => c !== trueCat);
+      tellCat = others[(rng() * others.length) | 0];
+    }
+    const ear = (move.pid >= 0 && tellCat === trueCat && rng() < cap.ear) ? move.pid : -1;
+    return { move, tell: { cat: tellCat, ear }, cat: trueCat };
+  }
+
+  return { think, newModel, observe, makeRng, softmax, pick, matrix, predictOpp, oppIfBelieve, CATS };
+})();
+/*ENGINE-END*/
+</script>
+</body>
+</html>
