@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF4E4">
 <title>毛孩搶零食</title>
-<meta name="claude:search" content="《毛孩搶零食》是一款預判對手的回合制小棋盤遊戲。雙方各帶柴犬、貓、老鼠，每回合同時暗中走一步並放一個玩具陷阱，偷對方罐子裡的零食叼回自己地盤，並從對手隊長的小動作猜牠下一步。卡通寵物風格，有闖關、自由對戰與兩人同機對戰，音樂音效即時合成。類似同時行棋的心理戰棋類。">
+<meta name="claude:search" content="《毛孩搶零食》是一款預判對手的回合制小棋盤遊戲。雙方從 8 種動物中各挑 3 隻，每回合同時暗中走一步並放一個玩具陷阱，偷對方罐子裡的零食叼回自己地盤，並從對手隊長的小動作猜牠下一步。卡通寵物風格，有闖關、自由對戰、兩人同機與連線對戰（房號或邀請連結），音樂音效即時合成。類似同時行棋的心理戰棋類。">
 <style>
 :root {
   color-scheme: light;
@@ -29,6 +29,7 @@
   --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
   --fs: 16px;
 }
+[hidden] { display: none !important; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -77,6 +78,25 @@ button { font-family: inherit; font-size: 1em; color: inherit; }
 .menu-row { display: flex; gap: 10px; }
 .menu-row .btn { flex: 1; }
 .foot { color: var(--ink2); font-size: .8em; margin-top: 10px; }
+
+/* 連線對戰 */
+.join-row { display: flex; gap: 10px; }
+.join-row input { flex: 1; min-width: 0; font: inherit; font-size: 1.4em; font-weight: 700; letter-spacing: .25em; text-align: center; padding: 8px 10px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; }
+.join-row input:focus { outline: 3px solid var(--gold); outline-offset: 1px; }
+.on-msg { min-height: 1.5em; font-weight: 700; color: var(--bad); }
+.on-msg.ok { color: var(--good); }
+.room { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.room-code { font-size: 2.6em; font-weight: 800; letter-spacing: .18em; color: var(--blue-d); line-height: 1.1; }
+.room-qr { width: 180px; max-width: 60vw; background: #fff; border-radius: 12px; padding: 6px; }
+.room-qr:empty { display: none; }
+.room-qr svg { display: block; width: 100%; height: auto; }
+.on-state { margin: 0; color: var(--ink2); }
+.dots::after { content: ''; animation: dots 1.4s steps(4) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '．'; } 50% { content: '．．'; } 75% { content: '．．．'; } }
+.net-note { color: var(--ink2); font-size: .85em; }
+.net-badge { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; background: var(--bad); color: #fff; font-weight: 700; padding: 6px 14px; border-radius: 99px; display: none; font-size: .9em; }
+.net-badge.on { display: block; }
+#netOv .sheet { text-align: center; }
 
 /* 一般頁面 */
 .page-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -291,6 +311,7 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .01ms
     <button class="btn primary" data-go="stages">闖關挑戰</button>
     <button class="btn" data-go="free">自由對戰</button>
     <button class="btn" data-go="pvp">兩人同機對戰</button>
+    <button class="btn" data-go="online">連線對戰</button>
     <div class="menu-row">
       <button class="btn" data-go="rules">遊戲規則</button>
       <button class="btn" data-go="settings">設定</button>
@@ -318,6 +339,27 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .01ms
   </div>
   <p id="freeDesc" style="color:var(--ink2);min-height:3em"></p>
   <button class="btn primary" id="freeStart">開始對戰</button>
+</section>
+
+<!-- 連線對戰 -->
+<section id="online" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>連線對戰</h2></div>
+  <div id="onMain">
+    <p class="pick-lead">和朋友各用自己的手機或電腦對戰。一個人開房間，把房號（或邀請連結）給對方；另一個人輸入房號加入。</p>
+    <button class="btn primary" id="onHost" style="width:100%">開一個房間</button>
+    <div class="label">加入朋友的房間</div>
+    <div class="join-row"><input id="onCode" inputmode="numeric" maxlength="6" placeholder="6 位數房號" autocomplete="off" aria-label="房號"><button class="btn" id="onJoin">加入</button></div>
+  </div>
+  <div id="onRoom" class="card room" hidden>
+    <div id="onRoomHead" style="font-weight:700"></div>
+    <div class="room-code" id="onRoomCode"></div>
+    <div class="room-qr" id="onQR"></div>
+    <button class="btn" id="onShare" hidden>分享邀請連結</button>
+    <p class="on-state" id="onState"></p>
+    <button class="btn" id="onCancel">取消</button>
+  </div>
+  <p class="on-msg" id="onMsg" aria-live="polite"></p>
+  <p class="net-note">需要網路，兩邊要打開同一個版本的遊戲。連線是兩台裝置直接相連，房號只用來找到對方，建議只和認識的人玩。每回合雙方的指令會先「封存」再一起打開，誰都沒辦法偷看。</p>
 </section>
 
 <!-- 對戰 -->
@@ -391,11 +433,20 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .01ms
   <p style="font-size:.85em;color:var(--ink2);margin-bottom:0" id="coverNote"></p>
 </div></div>
 
+<div class="overlay" id="netOv"><div class="sheet">
+  <div id="netPet"></div>
+  <h3 id="netTitle"></h3>
+  <p id="netText"></p>
+  <div class="menu" id="netBtns"></div>
+</div></div>
+<div class="net-badge" id="netBadge">連線不穩，等待對手中……</div>
+
 <div class="overlay" id="resultOv"><div class="sheet">
   <div class="result-pets" id="resultPets"></div>
   <div class="result-title" id="resultTitle"></div>
   <p style="text-align:center;margin:4px 0" id="resultSay"></p>
   <div class="stats" id="resultStats"></div>
+  <p class="net-note" id="netNote" style="text-align:center;margin:6px 0 0"></p>
   <div class="row" id="resultBtns"></div>
 </div></div>
 
@@ -1724,7 +1775,8 @@ const App = (() => {
   let save = loadSave();
   function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* 無痕模式等情況存不了，略過 */ } }
 
-  const wait = ms => new Promise(r => setTimeout(r, save.settings.calm ? ms * 0.45 : ms));
+  // 等一下；等的期間如果這一局已經結束或換了一局（例如離開、對手斷線），就不再繼續
+  const wait = ms => { const g = G; return new Promise(r => setTimeout(() => { if (G === g) r(); }, save.settings.calm ? ms * 0.45 : ms)); };
   const sfx = (n, a) => Sound.sfx(n, a);
 
   // ---------- 畫面切換 ----------
@@ -1738,6 +1790,8 @@ const App = (() => {
     if (id === 'rules') buildRules();
     if (id === 'settings') buildSettings();
     if (id !== 'game') { Sound.play('title'); hideCoach(); }
+    if (Net.on && !['online', 'pick', 'game', 'rules', 'settings'].includes(id)) netLeave();
+    if (id === 'online') onlineUI(Net.on ? 'keep' : 'menu');
   }
 
   // ================================================================
@@ -1759,7 +1813,7 @@ const App = (() => {
   let PK = null;   // { opts, side, lineups, cur, info }
   function startPick(opts) {
     G = null;
-    PK = { opts, side: 0, lineups: [null, null], cur: [], info: null };
+    PK = { opts, side: opts.mode === 'online' ? Net.me : 0, lineups: [null, null], cur: [], info: null };
     if (opts.mode === 'pvp') return pickCover(0);
     openPick();
   }
@@ -1769,13 +1823,14 @@ const App = (() => {
       : `藍方選好了（內容保密）。<br>請把手機交給<b>橘方</b>選動物。`, () => openPick());
   }
   function openPick() {
-    const side = PK.side;
-    const prev = (PK.opts.prevLineup && PK.opts.prevLineup[side]) || (side === 0 ? save.lineup : null) || BASE_LINEUP;
+    const side = PK.side, o0 = PK.opts;
+    const prev = (PK.opts.prevLineup && PK.opts.prevLineup[side]) || (side === 0 || o0.mode === 'online' ? save.lineup : null) || BASE_LINEUP;
     PK.cur = prev.filter(unlocked).slice(0, 3);
     PK.info = PK.cur[0] || 'shiba';
     const o = PK.opts;
     $('pickTitle').textContent = o.mode === 'pvp' ? `${TEAM_TXT[side]}選出場動物` : '選擇出場動物';
     $('pickLead').innerHTML = o.mode === 'pvp' ? '選 3 隻。對手看不到你選了什麼，開局才會揭曉。'
+      : o.mode === 'online' ? `你是<b>${TEAM_TXT[side]}</b>。選 3 隻，對手也在另一台裝置上偷偷挑選，開局才會揭曉。`
       : `對手：<b>${CAP_INFO[o.cap].short}</b>。選 3 隻，牠也在偷偷挑選，開局才會揭曉。`;
     show('pick', o.mode === 'campaign' ? 'stages' : o.mode === 'free' ? 'free' : 'title');
     renderPick();
@@ -1813,15 +1868,33 @@ const App = (() => {
     if (!unlocked(sp)) info += `<br><span style="color:var(--bad)">打贏闖關的「${CAP_INFO[UNLOCK[sp]].short}」就能解鎖。</span>`;
     else if (PK.cur.length === 3 && !PK.cur.includes(sp)) info += '<br><span style="color:var(--ink2)">隊伍已滿，先點一隻已選的動物拿掉。</span>';
     $('pickInfo').innerHTML = info;
-    $('pickGo').disabled = PK.cur.length !== 3;
-    $('pickGo').textContent = PK.cur.length === 3 ? (PK.opts.mode === 'pvp' && side === 0 ? '選好了，換橘方' : '出發！') : `還要再選 ${3 - PK.cur.length} 隻`;
+    $('pickGo').disabled = PK.cur.length !== 3 || !!PK.sent;
+    if (PK.sent) $('pickGo').textContent = '已送出，等對手選好……';
+    else $('pickGo').textContent = PK.cur.length === 3 ? (PK.opts.mode === 'pvp' && side === 0 ? '選好了，換橘方' : '出發！') : `還要再選 ${3 - PK.cur.length} 隻`;
   }
   function onPickGo() {
     if (!PK || PK.cur.length !== 3) return;
     sfx('confirm');
     const side = PK.side;
     PK.lineups[side] = PK.cur.slice();
-    if (side === 0 && PK.opts.mode !== 'pvp') { save.lineup = PK.cur.slice(); writeSave(); }
+    if ((side === 0 || PK.opts.mode === 'online') && PK.opts.mode !== 'pvp') { save.lineup = PK.cur.slice(); writeSave(); }
+    if (PK.opts.mode === 'online') {
+      const mine = PK.cur.slice(), me = Net.me, pk = PK;
+      pk.sent = true;
+      renderPick();
+      netWaitMsg('選好了！', '等對手選好出場動物', true);
+      netCommit(netPickKey(), mine, d => {
+        if (PK !== pk) return;
+        const ok = Array.isArray(d) && d.length === 3 && new Set(d).size === 3 && d.every(x => typeof x === 'string' && Object.prototype.hasOwnProperty.call(SPECIES, x));
+        if (!ok) return netLost('對手的出場動物資料不正確（可能兩邊版本不同），對戰中止。');
+        const lineups = [null, null];
+        lineups[me] = mine; lineups[1 - me] = d.slice();
+        PK = null;
+        $('netOv').classList.remove('on');
+        startGame({ mode: 'online', lineups, me });
+      });
+      return;
+    }
     if (PK.opts.mode === 'pvp' && side === 0) { PK.side = 1; return pickCover(1); }
     if (PK.opts.mode !== 'pvp') PK.lineups[1] = AI.capLineup(PK.opts.cap);
     const o = { ...PK.opts, lineups: PK.lineups };
@@ -1835,7 +1908,7 @@ const App = (() => {
       mode: opts.mode, cap: opts.cap || null, diff: opts.diff || 'normal', lineups: opts.lineups,
       s, prev: null, lastMoves: null, lastEvents: null,
       plan: [null, null], mv: [null, null], trap: [null, null], sel: null, peek: null,
-      inputSide: 0, viewSide: 0, phase: 'idle',
+      inputSide: opts.me || 0, viewSide: opts.me || 0, phase: 'idle', me: opts.me || 0,
       ai: null, model: AI.newModel(), log: [],
       delivered: [[], []],
       stats: { reads: 0, truths: 0, tells: 0 },
@@ -1843,17 +1916,22 @@ const App = (() => {
     };
     buildBoard();
     show('game');
-    Sound.play(G.mode === 'pvp' ? 'mikan' : G.cap);
+    Sound.play(G.mode === 'pvp' || G.mode === 'online' ? 'mikan' : G.cap);
     setupCaptainRow();
     render();
     $('replayBtn').disabled = true;
-    if (G.mode !== 'pvp') {
+    if (G.mode === 'online') {
+      setSay('對手已就位', '');
+      coach(`陣容揭曉！對手帶了<b>${lineupTxt(G.lineups[1 - G.me])}</b>。你是<b>${TEAM_TXT[G.me]}</b>，你的地盤是下面兩排。`);
+    }
+    else if (G.mode !== 'pvp') {
       setSay(CAP_INFO[G.cap].intro, null);
       if (!G.tutorial) coach(`陣容揭曉！${CAP_INFO[G.cap].short}帶了<b>${lineupTxt(G.lineups[1])}</b>。`);
       if (G.tutorial) coach('歡迎！你是<b>藍方</b>（下面、圓形項圈）。對面那罐是阿福的<b>小魚乾罐</b>，偷 1 份叼回<b>你的地盤</b>（下面兩排淺藍色）就得 1 分，先得 <b>2 分</b>就贏！');
     }
     else coach(`陣容揭曉！藍方帶了<b>${lineupTxt(G.lineups[0])}</b>；橘方帶了<b>${lineupTxt(G.lineups[1])}</b>。`);
-    setTimeout(startTurn, G.mode === 'pvp' ? 100 : 900);
+    const g0 = G;
+    setTimeout(() => { if (G === g0) startTurn(); }, G.mode === 'pvp' ? 100 : G.mode === 'online' ? 300 : 900);
   }
 
   // ---------- 棋盤 ----------
@@ -1952,14 +2030,17 @@ const App = (() => {
     }
   }
 
-  function owner(side) {
-    if (G.mode === 'pvp') return TEAM_TXT[side] + '的';
-    return side === 0 ? '你的' : CAP_INFO[G.cap].short + '的';
+  // 這一方在畫面上的稱呼
+  function who(side) {
+    if (G.mode === 'pvp') return TEAM_TXT[side];
+    if (G.mode === 'online') return side === G.me ? '你' : '對手';
+    return side === 0 ? '你' : CAP_INFO[G.cap].short;
   }
+  function owner(side) { return who(side) + '的'; }
 
   function renderScore() {
     const team = side => {
-      const name = G.mode === 'pvp' ? TEAM_TXT[side] : (side === 0 ? '你' : CAP_INFO[G.cap].short);
+      const name = who(side);
       let slots = '';
       for (let i = 0; i < CONFIG.stealToWin; i++) {
         const k = G.delivered[side][i];
@@ -1967,12 +2048,16 @@ const App = (() => {
       }
       return `${Art.teamMark(side)}<span>${name}</span><span class="slots">${slots}</span>`;
     };
-    $('teamO').innerHTML = team(1);
-    $('teamB').innerHTML = team(0);
+    // 上面放對面那一方（棋盤翻轉時也跟著換）
+    const top = 1 - G.viewSide;
+    $('teamO').innerHTML = team(top);
+    $('teamB').innerHTML = team(1 - top);
+    $('teamO').className = 'team ' + (top === 1 ? 'o' : 'b');
+    $('teamB').className = 'team ' + (top === 1 ? 'b' : 'o');
     const t = G.s.turn;
     const over = t > CONFIG.maxTurns;
     $('turnInfo').innerHTML = (over ? `延長賽 第 ${t - CONFIG.maxTurns} 回合` : `第 ${Math.min(t, CONFIG.maxTurns)} 回合 / ${CONFIG.maxTurns}`) +
-      `<small>${G.mode === 'pvp' ? '兩人同機對戰' : Art.CAP_PAL[G.cap] ? `對手：${CAP_INFO[G.cap].short}（${DIFF_TXT[G.diff]}）` : ''}</small>`;
+      `<small>${G.mode === 'pvp' ? '兩人同機對戰' : G.mode === 'online' ? `連線對戰（你是${TEAM_TXT[G.me]}）` : Art.CAP_PAL[G.cap] ? `對手：${CAP_INFO[G.cap].short}（${DIFF_TXT[G.diff]}）` : ''}</small>`;
   }
 
   function render() {
@@ -1988,7 +2073,13 @@ const App = (() => {
 
   // ---------- 隊長列 ----------
   function setupCaptainRow() {
-    if (G.mode === 'pvp') {
+    if (G.mode === 'online') {
+      const op = 1 - G.me;
+      $('portrait').innerHTML = Art.pet(op === 0 ? 'dog' : 'cat', op);
+      $('portrait').style.borderColor = op === 0 ? 'var(--blue)' : 'var(--orange)';
+      $('portrait').style.background = op === 0 ? 'var(--blue-l)' : 'var(--orange-l)';
+      $('capName').textContent = `對手（${TEAM_TXT[op]}）`;
+    } else if (G.mode === 'pvp') {
       $('portrait').style.borderColor = 'var(--blue)';
       $('portrait').style.background = 'var(--blue-l)';
     } else {
@@ -2025,6 +2116,14 @@ const App = (() => {
     if (G.mode === 'pvp') {
       G.inputSide = G.s.turn % 2 === 1 ? 0 : 1;
       showCover(G.inputSide, true);
+      return;
+    }
+    if (G.mode === 'online') {
+      if (Net.lost) return;
+      G.inputSide = G.viewSide = G.me;
+      G.phase = 'input';
+      render();
+      onlineSay();
       return;
     }
     G.phase = 'think';
@@ -2232,9 +2331,27 @@ const App = (() => {
     if (!G || G.phase !== 'input') return;
     const side = G.inputSide;
     if (!ready(side)) return;
-    G.plan[side] = { moves: G.mv[side], trap: G.trap[side] != null ? G.trap[side] : -1 };
+    G.plan[side] = { moves: G.mv[side].map(m => ({ pid: m.pid, to: m.to })), trap: G.trap[side] != null ? G.trap[side] : -1 };
     sfx('confirm');
     hideCoach();
+    if (G.mode === 'online') {
+      const g = G, key = netTurnKey();
+      G.phase = 'netwait';
+      G.sel = null; G.peek = null;
+      render();
+      onlineSay();
+      netCommit(key, G.plan[side], d => {
+        if (G !== g || g.phase !== 'netwait') return;
+        const op = 1 - g.me;
+        const act = { moves: Array.isArray(d && d.moves) ? d.moves.map(m => ({ pid: m.pid | 0, to: m.to | 0 })) : [], trap: d && Number.isInteger(d.trap) ? d.trap : -1 };
+        let ok = false;
+        try { ok = Engine.isLegal(g.s, op, act); } catch (e) { ok = false; }
+        if (!ok) return netLost('對手送來的指令不合規則（可能兩邊版本不同），對戰中止。');
+        g.plan[op] = act;
+        reveal();
+      });
+      return;
+    }
     if (G.mode === 'pvp') {
       const other = 1 - side;
       if (!G.plan[other]) {
@@ -2340,11 +2457,12 @@ const App = (() => {
     renderCells(); renderPieces(shown); renderTreats(shown); renderTraps([]); renderScore(); updateButtons();
     $('status').innerHTML = '<b>揭曉！</b>';
     if (G.mode === 'pvp') { $('portrait').innerHTML = Art.pet('mouse'); setSay('揭曉！', ''); }
+    if (G.mode === 'online') { setSay('揭曉！', ''); $('captainRow').classList.remove('thinking'); }
     sfx('reveal');
     for (let side = 0; side < 2; side++) {
       const a = moves[side];
       for (const m of a.moves) drawArrow(prev.pieces[m.pid].r * W + prev.pieces[m.pid].c, m.to, side, true);
-      if (!a.moves.length) { const home = Engine.HOME[side]; fx(home * W + 1, `${G.mode === 'pvp' ? TEAM_TXT[side] : side === 0 ? '你' : CAP_INFO[G.cap].short}等待`, side === 0 ? '#1D5FA6' : '#B5531A'); }
+      if (!a.moves.length) { const home = Engine.HOME[side]; fx(home * W + 1, `${who(side)}等待`, side === 0 ? '#1D5FA6' : '#B5531A'); }
     }
     // 雙方的陷阱一起亮出來
     renderTraps([0, 1].map(sd => ({ cell: moves[sd].trap, side: sd, cls: 'reveal' })));
@@ -2357,11 +2475,12 @@ const App = (() => {
       // 記錄零食種類
       afterTurn(prev, r.state, r.events, moves);
     }
-    G.viewSide = G.mode === 'pvp' ? keepView : 0;
+    G.viewSide = G.mode === 'pvp' ? keepView : G.mode === 'online' ? G.me : 0;
     if (r.state.over && !replay) { G.phase = 'over'; render(); await wait(500); return finish(); }
     if (replay) {
       G.phase = 'input'; render();
       if (G.ai) showTell(G.ai.tell);
+      else if (G.mode === 'online') onlineSay();
       else { $('portrait').innerHTML = Art.pet(G.inputSide === 0 ? 'dog' : 'cat', G.inputSide); setSay(`輪到${TEAM_TXT[G.inputSide]}出手`, ''); }
       return;
     }
@@ -2466,6 +2585,7 @@ const App = (() => {
     if (events.some(e => e.t === 'trap' && prev.pieces[e.pid].side === 1)) G.stats.reads++;
     G.log.unshift(entry);
     G.prev = prev; G.s = next; G.lastMoves = moves; G.lastEvents = events;
+    if (G.mode === 'online') netSync(prev.turn, next);
     // 教學提示
     if (G.tutorial) {
       if (events.some(e => e.t === 'scare') && !G.tipScare) { G.tipScare = true; coach('<b>狗嚇跑貓、貓嚇跑老鼠、老鼠嚇跑狗</b>。被嚇跑的動物會回家<b>休息一回合</b>，叼著的零食也會掉回罐子裡。'); }
@@ -2476,14 +2596,14 @@ const App = (() => {
 
   const DIRS = { '-1,0': '上', '1,0': '下', '0,-1': '左', '0,1': '右', '-1,-1': '左上', '-1,1': '右上', '1,-1': '左下', '1,1': '右下' };
   function describe(s, side, a) {
-    const who = G.mode === 'pvp' ? TEAM_TXT[side] : (side === 0 ? '你' : CAP_INFO[G.cap].short);
+    const nm = who(side);
     const trap = a.trap >= 0 ? `；陷阱放在${cellName(a.trap)}` : '';
-    if (!a.moves.length) return `${who}：原地等待${trap}`;
+    if (!a.moves.length) return `${nm}：原地等待${trap}`;
     const m = a.moves[0], p = s.pieces[m.pid];
     const dr = ((m.to / W) | 0) - p.r, dc = (m.to % W) - p.c;
     const n = Math.max(Math.abs(dr), Math.abs(dc));
     const dir = Math.abs(dr) === Math.abs(dc) || dr === 0 || dc === 0 ? DIRS[`${Math.sign(dr)},${Math.sign(dc)}`] + (n > 1 ? ` ${n} 格` : '') : `跳到${cellName(m.to)}`;
-    return `${who}：${NAMES[p.sp]}${dir.startsWith('跳') ? '' : '往'}${dir}${trap}`;
+    return `${nm}：${NAMES[p.sp]}${dir.startsWith('跳') ? '' : '往'}${dir}${trap}`;
   }
   function resultText(s, e) {
     const P = s.pieces;
@@ -2505,6 +2625,10 @@ const App = (() => {
     if (G.mode === 'pvp') {
       title = w == null ? '和局' : `${TEAM_TXT[w]}獲勝！`;
       cls = 'win'; say = '';
+    } else if (G.mode === 'online') {
+      title = w == null ? '和局' : w === G.me ? '你贏了！' : '你輸了……';
+      cls = w === G.me ? 'win' : w == null ? '' : 'lose';
+      say = '';
     } else {
       title = w === 0 ? '你贏了！' : w === 1 ? '你輸了……' : '和局';
       cls = w === 0 ? 'win' : w === 1 ? 'lose' : '';
@@ -2512,17 +2636,18 @@ const App = (() => {
       $('portrait').innerHTML = Art.portrait(G.cap, w === 1 ? 'happy' : 'sad', 'C');
     }
     if (s.byScares) say = '延長賽後仍平手，由嚇跑對手次數較多的一方獲勝。' + (say ? '<br>' + say : '');
-    sfx(G.mode === 'pvp' || w === 0 ? 'win' : 'lose');
+    sfx(G.mode === 'pvp' || w === G.me ? 'win' : 'lose');
     $('resultTitle').textContent = title;
     $('resultTitle').className = 'result-title ' + cls;
     $('resultSay').innerHTML = say;
-    $('resultPets').innerHTML = G.mode === 'pvp'
+    $('resultPets').innerHTML = G.mode === 'pvp' || G.mode === 'online'
       ? Art.pet('dog', 0, { eyes: w === 0 ? 'closed' : 'open', mouth: w === 0 ? 'tongue' : 'o' }) + Art.pet('cat', 1, { eyes: w === 1 ? 'closed' : 'open', mouth: w === 1 ? 'tongue' : 'o' })
       : Art.pet('dog', 0, { eyes: w === 0 ? 'closed' : 'open', mouth: w === 0 ? 'tongue' : 'o' }) + Art.portrait(G.cap, w === 1 ? 'happy' : 'sad', 'C');
-    const nm = side => G.mode === 'pvp' ? TEAM_TXT[side] : side === 0 ? '你' : CAP_INFO[G.cap].short;
+    const nm = who;
     let st = `<div>偷回零食<br><b>${nm(0)} ${s.score[0]}：${s.score[1]} ${nm(1)}</b></div><div>嚇跑對手<br><b>${nm(0)} ${s.scares[0]}：${s.scares[1]} ${nm(1)}</b></div><div>回合數<br><b>${s.turn - 1}</b></div>`;
-    if (G.mode !== 'pvp') st += `<div>對手線索說真話<br><b>${G.stats.truths} / ${G.stats.tells} 次</b></div>`;
+    if (G.mode !== 'pvp' && G.mode !== 'online') st += `<div>對手線索說真話<br><b>${G.stats.truths} / ${G.stats.tells} 次</b></div>`;
     $('resultStats').innerHTML = st;
+    $('netNote').textContent = '';
     const btns = $('resultBtns');
     btns.innerHTML = '';
     const add = (txt, cls2, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls2; b.textContent = txt; b.onclick = () => { sfx('click'); $('resultOv').classList.remove('on'); fn(); }; btns.appendChild(b); };
@@ -2541,6 +2666,14 @@ const App = (() => {
         add('回到選關', '', () => show('stages'));
         add('再挑戰', 'primary', () => newGame({ mode: 'campaign', cap: G.cap, ...again }));
       }
+    } else if (G.mode === 'online') {
+      add('離開房間', '', () => { netLeave(); show('title'); });
+      const b = document.createElement('button');
+      b.className = 'btn primary'; b.id = 'againBtn';
+      b.textContent = '再來一局';
+      b.onclick = () => { sfx('click'); netAgain(); };
+      btns.appendChild(b);
+      netResultNote();
     } else {
       add('回到標題', '', () => show('title'));
       add('再來一局', 'primary', () => newGame({ mode: G.mode, cap: G.cap, diff: G.diff, ...again }));
@@ -2555,7 +2688,7 @@ const App = (() => {
   function openLog() {
     if (!G) return;
     const list = $('logList');
-    $('logHint').style.display = G.mode === 'pvp' ? 'none' : '';
+    $('logHint').style.display = G.mode === 'pvp' || G.mode === 'online' ? 'none' : '';
     list.innerHTML = G.log.length ? G.log.map(e => {
       let tell = '';
       if (e.tell) {
@@ -2692,6 +2825,389 @@ const App = (() => {
   }
 
   // ================================================================
+  // 連線對戰（PeerJS：兩台裝置直接相連，配對伺服器只用來找到對方）
+  // 防偷看：每次出手先送「封存碼」（指令＋亂數的 SHA-256），
+  //         雙方都封存後才送出內容，收到後比對封存碼。
+  // 規則判定沒有隨機，雙方各自結算；每回合再比對一次棋盤是否一致。
+  // ================================================================
+  const NET_CFG = Object.assign({
+    lib: 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js',
+    qr: 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.js',
+    prefix: 'maohai-snacks-',
+    peer: {},          // 測試時可改用自己的配對伺服器 { host, port, path, secure }
+  }, window.MAOHAI_NET || {});
+  const PROTO = 1;     // 連線資料格式的版本；規則或格式改了就加 1
+  const NO_RTC = '這個瀏覽器或頁面不能連線。如果是在 Claude 的預覽視窗裡打開的，請改用網址版（GitHub Pages）的遊戲。';
+
+  // ---------- SHA-256（自己算，不依賴 https） ----------
+  const SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function sha256(str) {
+    const src = new TextEncoder().encode(str), L = src.length, n = ((L + 9 + 63) >> 6) << 6;
+    const m = new Uint8Array(n); m.set(src); m[L] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(n - 8, Math.floor(L / 0x20000000)); dv.setUint32(n - 4, (L * 8) >>> 0);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const w = new Int32Array(64), ror = (x, k) => (x >>> k) | (x << (32 - k));
+    for (let i = 0; i < n; i += 64) {
+      for (let t = 0; t < 16; t++) w[t] = dv.getInt32(i + t * 4);
+      for (let t = 16; t < 64; t++) {
+        const a = w[t - 15], b = w[t - 2];
+        w[t] = (w[t - 16] + (ror(a, 7) ^ ror(a, 18) ^ (a >>> 3)) + w[t - 7] + (ror(b, 17) ^ ror(b, 19) ^ (b >>> 10))) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[t] + w[t]) | 0;
+        const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((x, k) => { H[k] = (H[k] + x) | 0; });
+    }
+    return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  function randHex(nBytes) {
+    const a = new Uint8Array(nBytes);
+    try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < nBytes; i++) a[i] = Math.random() * 256 | 0; }
+    return Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  // ---------- 狀態 ----------
+  const Net = {
+    tok: 0, on: false, role: '', me: 0, code: '', peer: null, conn: null, open: false, started: false,
+    lost: false, lostMsg: '', box: {}, sync: {}, want: [false, false], game: 0, lastRx: 0, beat: 0, joinTimer: 0,
+  };
+  const netTurnKey = () => `t${Net.game}-${G ? G.s.turn : 0}`;
+  const netPickKey = () => `p${Net.game}`;
+
+  function netSupported() {
+    try {
+      if (typeof RTCPeerConnection === 'undefined') return false;
+      const pc = new RTCPeerConnection(); pc.close();
+      return true;
+    } catch (e) { return false; }
+  }
+  const scriptP = {};
+  function loadScript(src) {
+    if (!scriptP[src]) scriptP[src] = new Promise((ok, no) => {
+      const el = document.createElement('script');
+      el.src = src; el.async = true;
+      el.onload = ok;
+      el.onerror = () => { delete scriptP[src]; el.remove(); no(new Error('load ' + src)); };
+      document.head.appendChild(el);
+    });
+    return scriptP[src];
+  }
+  const PeerCls = () => window.Peer || (window.peerjs && window.peerjs.Peer);
+  async function getPeer() { if (!PeerCls()) await loadScript(NET_CFG.lib); return PeerCls(); }
+
+  // ---------- 連線畫面 ----------
+  function netLink() {
+    if (!/^https?:$/.test(location.protocol) || !Net.code) return '';
+    return location.href.split('#')[0] + '#join-' + Net.code;
+  }
+  function onlineUI(st, msg) {
+    if (st === 'keep') return;
+    const main = $('onMain'), room = $('onRoom'), out = $('onMsg');
+    out.className = 'on-msg';
+    if (st === 'menu' || st === 'err') {
+      main.hidden = false; room.hidden = true;
+      out.textContent = msg || '';
+      return;
+    }
+    main.hidden = true; room.hidden = false; out.textContent = '';
+    if (st === 'busy') {
+      $('onRoomHead').textContent = ''; $('onRoomCode').textContent = ''; $('onQR').innerHTML = ''; $('onShare').hidden = true;
+      $('onState').innerHTML = `<span class="dots">${msg}</span>`;
+    }
+    if (st === 'room') {
+      $('onRoomHead').textContent = '你的房號';
+      $('onRoomCode').textContent = Net.code;
+      $('onState').innerHTML = '<span class="dots">把房號告訴朋友，等對方加入</span>';
+      const link = netLink();
+      $('onShare').hidden = !link;
+      $('onQR').innerHTML = '';
+      if (link) loadScript(NET_CFG.qr).then(() => {
+        if (!Net.on || netLink() !== link) return;
+        const q = window.qrcode(0, 'M'); q.addData(link); q.make();
+        $('onQR').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: '邀請連結的 QR 碼' });
+      }).catch(() => { /* 沒有 QR 碼也能用房號加入 */ });
+    }
+    if (st === 'joined') { $('onQR').innerHTML = ''; $('onShare').hidden = true; $('onState').innerHTML = '<b style="color:var(--good)">朋友加入了！</b>準備選出場動物'; }
+  }
+  function netShare() {
+    const link = netLink(); if (!link) return;
+    const out = $('onMsg');
+    const copied = () => { out.className = 'on-msg ok'; out.textContent = '已複製邀請連結，貼給朋友就可以了。'; };
+    const manual = () => { out.className = 'on-msg ok'; out.textContent = '邀請連結：' + link; };
+    if (navigator.share) return navigator.share({ title: '毛孩搶零食', text: `來玩毛孩搶零食！房號 ${Net.code}`, url: link }).catch(() => { /* 取消分享 */ });
+    try { navigator.clipboard.writeText(link).then(copied, manual); } catch (e) { manual(); }
+  }
+
+  // ---------- 開房／加入 ----------
+  async function netHost() {
+    if (!netSupported()) return onlineUI('err', NO_RTC);
+    netReset();
+    Object.assign(Net, { on: true, role: 'host', me: 0 });
+    const tok = Net.tok;
+    onlineUI('busy', '正在開房間');
+    let Peer;
+    try { Peer = await getPeer(); } catch (e) { if (tok === Net.tok) { netReset(); onlineUI('err', '連線元件下載失敗，請確認網路後再試一次。'); } return; }
+    if (tok !== Net.tok) return;
+    let tries = 0;
+    const open = () => {
+      const code = String(100000 + Math.floor(Math.random() * 900000));
+      let P;
+      try { P = new Peer(NET_CFG.prefix + code, { debug: 0, ...NET_CFG.peer }); } catch (e) { netReset(); return onlineUI('err', NO_RTC); }
+      Net.peer = P;
+      P.on('open', () => { if (tok === Net.tok) { Net.code = code; onlineUI('room'); } });
+      P.on('connection', c => {
+        if (tok !== Net.tok) return;
+        if (Net.conn) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { /* 略過 */ } setTimeout(() => c.close(), 800); }); return; }
+        netSetup(c);
+        // 對方一直連不進來（例如網路擋住），就放掉，讓別人可以加入
+        setTimeout(() => { if (tok === Net.tok && Net.conn === c && !Net.open) { try { c.close(); } catch (e) { /* 略過 */ } Net.conn = null; } }, 20000);
+      });
+      P.on('error', e => {
+        if (tok !== Net.tok) return;
+        if (e.type === 'unavailable-id' && ++tries < 5) { P.destroy(); return open(); }
+        netPeerErr(e);
+      });
+      P.on('disconnected', () => {
+        // 和配對伺服器斷了：還沒開始對戰就試著重連（對戰中不需要配對伺服器）
+        if (tok === Net.tok && !Net.open) setTimeout(() => { try { if (tok === Net.tok && !P.destroyed && P.disconnected) P.reconnect(); } catch (e) { /* 略過 */ } }, 1500);
+      });
+    };
+    open();
+  }
+  async function netJoin(raw) {
+    const code = String(raw || '').replace(/\D/g, '');
+    if (code.length !== 6) return onlineUI('err', '房號是 6 位數字，請再確認一次。');
+    if (!netSupported()) return onlineUI('err', NO_RTC);
+    netReset();
+    Object.assign(Net, { on: true, role: 'guest', me: 1, code });
+    const tok = Net.tok;
+    onlineUI('busy', `正在連到房間 ${code}`);
+    let Peer;
+    try { Peer = await getPeer(); } catch (e) { if (tok === Net.tok) { netReset(); onlineUI('err', '連線元件下載失敗，請確認網路後再試一次。'); } return; }
+    if (tok !== Net.tok) return;
+    let P;
+    try { P = new Peer({ debug: 0, ...NET_CFG.peer }); } catch (e) { netReset(); return onlineUI('err', NO_RTC); }
+    Net.peer = P;
+    P.on('open', () => {
+      if (tok !== Net.tok) return;
+      netSetup(P.connect(NET_CFG.prefix + code, { reliable: true, serialization: 'json' }));
+      Net.joinTimer = setTimeout(() => { if (tok === Net.tok && !Net.open) netLost('連不上這個房間。請確認房號正確，而且房主還停在等待畫面。'); }, 20000);
+    });
+    P.on('error', e => { if (tok === Net.tok) netPeerErr(e); });
+  }
+  function netPeerErr(e) {
+    const t = e && e.type;
+    if (Net.open && t !== 'peer-unavailable') return;   // 已經直接相連了，配對伺服器的問題不影響對戰
+    const msg = t === 'peer-unavailable' ? '找不到這個房間。請確認房號正確，而且房主還停在等待畫面。'
+      : t === 'browser-incompatible' ? NO_RTC
+      : ['network', 'server-error', 'socket-error', 'socket-closed'].includes(t) ? '連不上配對伺服器，請確認網路後再試一次。如果是在 Claude 的預覽視窗裡打開的，那裡不能連線，請改用網址版的遊戲。'
+      : `連線出了問題（${t || '未知'}），請再試一次。`;
+    netLost(msg);
+  }
+  function netSetup(c) {
+    const tok = Net.tok;
+    Net.conn = c;
+    c.on('open', () => {
+      if (tok !== Net.tok) return;
+      Net.open = true; Net.lastRx = Date.now();
+      clearTimeout(Net.joinTimer);
+      netSend({ t: 'hi', v: PROTO });
+      clearInterval(Net.beat);
+      Net.beat = setInterval(netBeat, 3000);
+      if (Net.role === 'host') onlineUI('joined');
+      else onlineUI('busy', '連上了！準備選出場動物');
+    });
+    c.on('data', m => { if (tok === Net.tok && Net.conn === c) netRecv(m); });
+    c.on('close', () => { if (tok === Net.tok && Net.conn === c && Net.open) netLost('和對手的連線中斷了。'); });
+    c.on('error', () => { if (tok === Net.tok && Net.conn === c && Net.open) netLost('和對手的連線出了問題。'); });
+  }
+  function netSend(m) { try { if (Net.conn && Net.open) Net.conn.send(m); } catch (e) { /* 送不出去就等心跳偵測 */ } }
+  function netBadge(on) { $('netBadge').classList.toggle('on', !!on); }
+  function netBeat() {
+    if (!Net.open || Net.lost) return;
+    netSend({ t: 'ping' });
+    const gap = Date.now() - Net.lastRx;
+    netBadge(gap > 9000);
+    if (gap > 45000) netLost('和對手的連線中斷了（對方太久沒有回應）。');
+  }
+
+  // ---------- 收訊 ----------
+  function netBox(k) { return Net.box[k] || (Net.box[k] = {}); }
+  function netRecv(m) {
+    Net.lastRx = Date.now(); netBadge(false);
+    if (!m || typeof m !== 'object' || Net.lost) return;
+    switch (m.t) {
+      case 'ping': return;
+      case 'hi':
+        if (m.v !== PROTO) return netLost('雙方的遊戲版本不同，請兩邊都重新整理網頁再試一次。');
+        if (Net.started) return;
+        Net.started = true;
+        sfx('confirm');
+        setTimeout(() => { if (Net.on && !Net.lost) startPick({ mode: 'online' }); }, 900);
+        return;
+      case 'full': return netLost('這個房間已經有人在玩了，請朋友開一個新房間。');
+      case 'bye': return netLost('對手離開了房間。');
+      case 'c': {
+        if (typeof m.k !== 'string' || typeof m.h !== 'string') return;
+        const b = netBox(m.k);
+        if (b.theirH) return;
+        b.theirH = m.h;
+        netTry(m.k);
+        onTheirCommit(m.k);
+        return;
+      }
+      case 'r': {
+        const b = Net.box[m.k];
+        if (!b || !b.theirH || b.theirD !== undefined || typeof m.j !== 'string' || typeof m.s !== 'string') return;
+        if (sha256(m.j + '|' + m.s) !== b.theirH) return netLost('對手打開的指令和封存的不一樣，對戰中止。');
+        try { b.theirD = JSON.parse(m.j); } catch (e) { return netLost('對手送來的資料壞掉了，對戰中止。'); }
+        netTry(m.k);
+        return;
+      }
+      case 'sync': {
+        if (typeof m.k !== 'string') return;
+        const r = Net.sync[m.k] || (Net.sync[m.k] = {});
+        r.theirs = m.h;
+        netSyncCheck(m.k);
+        return;
+      }
+      case 'again':
+        Net.want[1 - Net.me] = true;
+        netResultNote();
+        netAgainCheck();
+        return;
+    }
+  }
+
+  // ---------- 封存＋打開 ----------
+  function netCommit(k, d, cb) {
+    const j = JSON.stringify(d), salt = randHex(16);
+    const b = netBox(k);
+    b.mine = { j, s: salt }; b.cb = cb;
+    netSend({ t: 'c', k, h: sha256(j + '|' + salt) });
+    netTry(k);
+  }
+  function netTry(k) {
+    const b = Net.box[k];
+    if (!b) return;
+    // 雙方都封存了，才把自己的內容送出去
+    if (b.mine && b.theirH && !b.sent) { b.sent = true; netSend({ t: 'r', k, j: b.mine.j, s: b.mine.s }); }
+    if (b.sent && b.theirD !== undefined && !b.done) { b.done = true; const cb = b.cb, d = b.theirD; setTimeout(() => { if (!Net.lost && cb) cb(d); }, 0); }
+  }
+  function onTheirCommit(k) {
+    if (G && G.mode === 'online' && k === netTurnKey() && G.phase === 'input') { onlineSay(); sfx('twitch'); }
+    if (PK && PK.opts.mode === 'online' && !PK.sent && k === netPickKey()) $('pickLead').innerHTML += '<br><b style="color:var(--good)">對手已經選好了！</b>';
+  }
+  function netSync(turn, st) {
+    const k = `${Net.game}-${turn}`, h = sha256(JSON.stringify(st));
+    const r = Net.sync[k] || (Net.sync[k] = {});
+    r.mine = h;
+    netSend({ t: 'sync', k, h });
+    netSyncCheck(k);
+  }
+  function netSyncCheck(k) {
+    const r = Net.sync[k];
+    if (r && r.mine && r.theirs && r.mine !== r.theirs) netLost('雙方的棋盤對不上（可能兩邊遊戲版本不同），對戰中止。');
+  }
+
+  // ---------- 對戰中的提示 ----------
+  function onlineSay() {
+    if (!G || G.mode !== 'online') return;
+    const b = Net.box[netTurnKey()], theirs = !!(b && b.theirH);
+    if (G.phase === 'netwait') {
+      $('captainRow').classList.toggle('thinking', !theirs);
+      setSay(theirs ? '對手也出手了！' : '對手還在想', '');
+      const mine = G.plan[G.me] ? describe(G.s, G.me, G.plan[G.me]) : '';
+      $('status').innerHTML = (theirs ? '<b>揭曉中……</b>' : '你的指令已封存，等對手出手<span class="dots"></span>') + (mine ? `<br><small>${mine}</small>` : '');
+    } else {
+      $('captainRow').classList.remove('thinking');
+      setSay(theirs ? '對手已經出手了！' : '對手正在想……',
+        theirs ? '<span class="tag" style="background:#E9F6EE;color:var(--good)">對手的指令已封存，輪到你決定了</span>' : '');
+    }
+  }
+
+  // ---------- 浮層 ----------
+  function netShowOv(title, html, btns) {
+    $('netPet').innerHTML = Art.pet(Net.me === 0 ? 'dog' : 'cat', Net.me);
+    $('netTitle').textContent = title;
+    $('netText').innerHTML = html;
+    const box = $('netBtns');
+    box.innerHTML = '';
+    for (const [txt, cls, fn] of btns) {
+      const b = document.createElement('button');
+      b.className = 'btn ' + cls; b.textContent = txt;
+      b.onclick = () => { sfx('click'); $('netOv').classList.remove('on'); fn(); };
+      box.appendChild(b);
+    }
+    $('netOv').classList.add('on');
+  }
+  function netWaitMsg(title, text) {
+    netShowOv(title, `<span class="dots">${text}</span>`, [['離開房間', '', () => { netLeave(); G = null; PK = null; show('title'); }]]);
+  }
+
+  // ---------- 斷線／離開 ----------
+  function netReset() {
+    Net.tok++;
+    clearInterval(Net.beat); clearTimeout(Net.joinTimer);
+    const P = Net.peer, c = Net.conn;
+    Object.assign(Net, { on: false, role: '', peer: null, conn: null, open: false, started: false, lost: false, lostMsg: '', box: {}, sync: {}, want: [false, false], game: 0, code: '' });
+    netBadge(false);
+    setTimeout(() => { try { if (c) c.close(); } catch (e) { /* 略過 */ } try { if (P) P.destroy(); } catch (e) { /* 略過 */ } }, 300);
+  }
+  function netLeave() {
+    if (Net.open && !Net.lost) netSend({ t: 'bye' });
+    netReset();
+    $('netOv').classList.remove('on');
+  }
+  function netLost(msg) {
+    if (!Net.on || Net.lost) return;
+    Net.lost = true; Net.lostMsg = msg;
+    clearInterval(Net.beat); netBadge(false);
+    if (!Net.started) { netReset(); if (screen !== 'online') show('online', 'title'); onlineUI('err', msg); sfx('cancel'); return; }
+    sfx('cancel');
+    if (G && G.mode === 'online' && G.s.over) { netResultNote(); return; }   // 已經分出勝負：結果畫面上註明就好
+    if (G && G.mode === 'online') G.phase = 'over';
+    $('captainRow').classList.remove('thinking');
+    netShowOv('連線中斷', msg, [['回到標題', 'primary', () => { netReset(); G = null; PK = null; show('title'); }]]);
+  }
+
+  // ---------- 再來一局 ----------
+  function netAgain() {
+    if (!Net.on || Net.lost) return;
+    Net.want[Net.me] = true;
+    netSend({ t: 'again' });
+    netResultNote();
+    netAgainCheck();
+  }
+  function netAgainCheck() {
+    if (!Net.want[0] || !Net.want[1] || !G || !G.s.over) return;
+    Net.want = [false, false];
+    Net.game++;
+    const prev = G.lineups;
+    $('resultOv').classList.remove('on');
+    $('netOv').classList.remove('on');
+    G = null;
+    startPick({ mode: 'online', prevLineup: prev });
+  }
+  function netResultNote() {
+    const b = $('againBtn'), note = $('netNote');
+    if (!b) return;
+    if (Net.lost || !Net.on) { b.disabled = true; note.textContent = Net.lostMsg || '對手已經離開了。'; }
+    else if (Net.want[Net.me]) { b.disabled = true; b.textContent = '等對手答應……'; note.textContent = '已邀請對手再來一局。'; }
+    else if (Net.want[1 - Net.me]) { b.textContent = '好，再來一局'; note.textContent = '對手想再來一局！'; }
+    else note.textContent = '';
+  }
+
+
+  // ================================================================
   // 初始化
   // ================================================================
   function init() {
@@ -2704,7 +3220,29 @@ const App = (() => {
       if (go === 'free') buildFree();
       show(go, 'title');
     });
-    document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { sfx('click'); const to = backTo[screen] || 'title'; show(to); if (to === 'game' && G) { Sound.play(G.mode === 'pvp' ? 'mikan' : G.cap); render(); } });
+    document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { sfx('click'); const to = backTo[screen] || 'title'; show(to); if (to === 'game' && G) { Sound.play(G.mode === 'pvp' || G.mode === 'online' ? 'mikan' : G.cap); render(); } });
+    $('onHost').onclick = () => { sfx('confirm'); netHost(); };
+    $('onJoin').onclick = () => { sfx('confirm'); netJoin($('onCode').value); };
+    $('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') { sfx('confirm'); netJoin($('onCode').value); } });
+    $('onCode').addEventListener('input', () => { const v = $('onCode').value.replace(/\D/g, '').slice(0, 6); if (v !== $('onCode').value) $('onCode').value = v; });
+    $('onCancel').onclick = () => { sfx('cancel'); netLeave(); onlineUI('menu'); };
+    $('onShare').onclick = () => { sfx('click'); netShare(); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) Net.lastRx = Date.now(); });
+    // 邀請連結：網址最後是 #join-123456 就直接加入
+    const joinHash = () => {
+      const jm = /^#join-(\d{6})$/.exec(location.hash);
+      if (!jm) return;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 改不了網址也沒關係 */ }
+      if (G && G.mode === 'online' && !G.s.over) return;   // 正在連線對戰中就不理它
+      G = null; PK = null;
+      $('resultOv').classList.remove('on'); $('netOv').classList.remove('on'); $('cover').classList.remove('on');
+      show('online', 'title');
+      $('onCode').value = jm[1];
+      netJoin(jm[1]);
+    };
+    window.addEventListener('hashchange', joinHash);
+    window.addEventListener('pagehide', () => { if (Net.open && !Net.lost) netSend({ t: 'bye' }); });
+    joinHash();
     document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { sfx('click'); b.closest('.overlay').classList.remove('on'); });
     $('freeDiff').querySelectorAll('.btn').forEach(b => b.onclick = () => { freeDiff = b.dataset.d; sfx('select'); buildFree(); });
     $('freeStart').onclick = () => { sfx('confirm'); newGame({ mode: 'free', cap: freeCap, diff: freeDiff }); };
@@ -2712,13 +3250,13 @@ const App = (() => {
     $('goBtn').onclick = onGo;
     $('logBtn').onclick = () => { sfx('click'); openLog(); };
     $('replayBtn').onclick = () => { if (G && G.phase === 'input' && G.prev) { sfx('click'); reveal(true); } };
-    $('menuBtn').onclick = () => { sfx('click'); $('menuOv').classList.add('on'); };
+    $('menuBtn').onclick = () => { sfx('click'); $('restartBtn').hidden = !!(G && G.mode === 'online'); $('quitBtn').textContent = G && G.mode === 'online' ? '離開房間' : '回到標題'; $('menuOv').classList.add('on'); };
     $('helpBtn').onclick = () => { sfx('click'); show('rules', 'game'); };
     $('ovRules').onclick = () => { $('menuOv').classList.remove('on'); show('rules', 'game'); };
     $('ovSettings').onclick = () => { $('menuOv').classList.remove('on'); show('settings', 'game'); };
     $('restartBtn').onclick = () => { $('menuOv').classList.remove('on'); hideCoach(); const o = G; G = null; newGame({ mode: o.mode, cap: o.cap, diff: o.diff, lineups: o.lineups }); };
     $('pickGo').onclick = onPickGo;
-    $('quitBtn').onclick = () => { $('menuOv').classList.remove('on'); G = null; show('title'); };
+    $('quitBtn').onclick = () => { $('menuOv').classList.remove('on'); if (G && G.mode === 'online') netLeave(); G = null; show('title'); };
     $('coverBtn').onclick = onCoverBtn;
     $('coachBtn').onclick = () => { sfx('click'); nextCoach(); };
     // 第一次點擊後才能出聲（瀏覽器規定）
