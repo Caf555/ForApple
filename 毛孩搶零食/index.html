@@ -1,0 +1,3280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4E4">
+<title>毛孩搶零食</title>
+<meta name="claude:search" content="《毛孩搶零食》是一款預判對手的回合制小棋盤遊戲。雙方從 8 種動物中各挑 3 隻，每回合同時暗中走一步並放一個玩具陷阱，偷對方罐子裡的零食叼回自己地盤，並從對手隊長的小動作猜牠下一步。卡通寵物風格，有闖關、自由對戰、兩人同機與連線對戰（房號或邀請連結），音樂音效即時合成。類似同時行棋的心理戰棋類。">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #FFF4E4;
+  --paper: #FFFDF8;
+  --ink: #3B2F2A;
+  --ink2: #7A6A60;
+  --line: #E7D5BD;
+  --blue: #2F7DD1;
+  --blue-l: #D8E9FB;
+  --blue-d: #1D5FA6;
+  --orange: #E0702A;
+  --orange-l: #FDE3CF;
+  --orange-d: #B5531A;
+  --good: #2E9E5B;
+  --bad: #D64545;
+  --gold: #F2B53A;
+  --cellA: #F8EBD3;
+  --cellB: #F2E0C0;
+  --radius: 16px;
+  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  --fs: 16px;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs);
+  line-height: 1.5;
+  overscroll-behavior: none;
+  user-select: none; -webkit-user-select: none;
+}
+body.big { --fs: 18px; }
+button { font-family: inherit; font-size: 1em; color: inherit; }
+.screen { display: none; min-height: 100%; max-width: 520px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+.screen.on { display: flex; flex-direction: column; }
+
+/* 按鈕 */
+.btn {
+  border: none; border-radius: 14px; padding: 12px 18px; min-height: 50px;
+  background: var(--paper); color: var(--ink); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--line), 0 1px 0 rgba(0,0,0,.04) inset;
+  border: 2px solid var(--line);
+  transition: transform .08s, box-shadow .08s, opacity .2s;
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.btn.primary { background: var(--blue); color: #fff; border-color: var(--blue-d); box-shadow: 0 3px 0 var(--blue-d); }
+.btn.primary:active { box-shadow: 0 1px 0 var(--blue-d); }
+.btn.warm { background: var(--orange); color: #fff; border-color: var(--orange-d); box-shadow: 0 3px 0 var(--orange-d); }
+.btn.ghost { background: transparent; box-shadow: none; border-color: transparent; }
+.btn:disabled { opacity: .4; pointer-events: none; }
+.btn.icon { min-width: 46px; min-height: 46px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.btn svg { width: 24px; height: 24px; vertical-align: middle; }
+.btn:focus-visible, .cell:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 標題畫面 */
+#title { justify-content: center; align-items: stretch; gap: 12px; text-align: center; }
+.logo { margin: 8px auto 4px; width: 100%; max-width: 360px; }
+.logo h1 { font-size: 2.4em; margin: 0; letter-spacing: .08em; color: var(--orange-d); text-shadow: 0 3px 0 #F7D2B3; }
+.logo p { margin: 2px 0 0; color: var(--ink2); }
+.title-pets { display: flex; justify-content: center; gap: 4px; margin: 6px 0 10px; }
+.title-pets svg { width: 64px; height: 64px; animation: bob 2.4s ease-in-out infinite; }
+.title-pets svg:nth-child(2) { animation-delay: .3s; } .title-pets svg:nth-child(3) { animation-delay: .6s; } .title-pets svg:nth-child(4) { animation-delay: .9s; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.menu { display: flex; flex-direction: column; gap: 10px; }
+.menu .btn { font-size: 1.1em; }
+.menu-row { display: flex; gap: 10px; }
+.menu-row .btn { flex: 1; }
+.foot { color: var(--ink2); font-size: .8em; margin-top: 10px; }
+
+/* 連線對戰 */
+.join-row { display: flex; gap: 10px; }
+.join-row input { flex: 1; min-width: 0; font: inherit; font-size: 1.4em; font-weight: 700; letter-spacing: .25em; text-align: center; padding: 8px 10px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; }
+.join-row input:focus { outline: 3px solid var(--gold); outline-offset: 1px; }
+.on-msg { min-height: 1.5em; font-weight: 700; color: var(--bad); }
+.on-msg.ok { color: var(--good); }
+.room { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.room-code { font-size: 2.6em; font-weight: 800; letter-spacing: .18em; color: var(--blue-d); line-height: 1.1; }
+.room-qr { width: 180px; max-width: 60vw; background: #fff; border-radius: 12px; padding: 6px; }
+.room-qr:empty { display: none; }
+.room-qr svg { display: block; width: 100%; height: auto; }
+.on-state { margin: 0; color: var(--ink2); }
+.dots::after { content: ''; animation: dots 1.4s steps(4) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '．'; } 50% { content: '．．'; } 75% { content: '．．．'; } }
+.net-note { color: var(--ink2); font-size: .85em; }
+.net-badge { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; background: var(--bad); color: #fff; font-weight: 700; padding: 6px 14px; border-radius: 99px; display: none; font-size: .9em; }
+.net-badge.on { display: block; }
+#netOv .sheet { text-align: center; }
+
+/* 一般頁面 */
+.page-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.page-head h2 { margin: 0; font-size: 1.3em; flex: 1; }
+.card { background: var(--paper); border: 2px solid var(--line); border-radius: var(--radius); padding: 12px; }
+
+/* 選關 */
+.stage-list { display: flex; flex-direction: column; gap: 10px; }
+.stage { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; padding: 10px 12px; }
+.stage svg { width: 72px; height: 72px; flex: none; }
+.stage .meta { flex: 1; }
+.stage .meta b { font-size: 1.1em; }
+.stage .meta small { display: block; color: var(--ink2); font-weight: 400; }
+.stage .badge { font-size: .8em; padding: 2px 8px; border-radius: 99px; background: #E9F6EE; color: var(--good); font-weight: 700; }
+.stage.locked { filter: grayscale(1); opacity: .55; }
+
+/* 自由對戰 */
+.pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lineup-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.lslot { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; min-height: 100px; }
+.lslot svg { width: 54px; height: 54px; }
+.lslot small { color: var(--ink2); font-weight: 400; font-size: .8em; }
+.lslot.empty .ph { width: 54px; height: 54px; border: 3px dashed var(--line); border-radius: 50%; }
+.sp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sp { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; position: relative; font-size: .9em; min-height: 0; }
+.sp svg { width: 50px; height: 50px; }
+.sp .grp { font-size: .72em; font-weight: 700; color: var(--ink2); }
+.sp.sel { border-color: var(--blue); background: var(--blue-l); box-shadow: 0 3px 0 var(--blue); }
+.sp.o.sel { border-color: var(--orange); background: var(--orange-l); box-shadow: 0 3px 0 var(--orange); }
+.sp.o .no { background: var(--orange); }
+.sp .no { position: absolute; top: 3px; left: 4px; background: var(--blue); color: #fff; border-radius: 99px; width: 20px; height: 20px; font-size: .78em; line-height: 20px; text-align: center; }
+.sp.locked svg { filter: grayscale(1); opacity: .45; }
+.sp.locked .lock { position: absolute; top: 3px; right: 4px; font-size: .7em; background: #8A8079; color: #fff; border-radius: 6px; padding: 0 4px; }
+.sp-info { min-height: 5.6em; margin: 10px 0; }
+.sp-info b { color: var(--blue-d); }
+.pick-lead { color: var(--ink2); margin: 0 0 8px; }
+.unlock-new { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-weight: 800; color: var(--good); }
+.unlock-new svg { width: 48px; height: 48px; }
+.pick { display: flex; flex-direction: column; align-items: center; padding: 8px; }
+.pick svg { width: 60px; height: 60px; }
+.pick.sel, .seg .btn.sel { border-color: var(--blue); background: var(--blue-l); box-shadow: 0 3px 0 var(--blue); }
+.seg { display: flex; gap: 8px; }
+.seg .btn { flex: 1; }
+.label { font-weight: 700; margin: 14px 0 6px; }
+
+/* 對戰畫面 */
+#game { padding-top: max(8px, env(safe-area-inset-top)); gap: 8px; }
+.topbar { display: flex; align-items: center; gap: 6px; }
+.turninfo { flex: 1; text-align: center; font-weight: 700; }
+.turninfo small { display: block; font-weight: 400; color: var(--ink2); font-size: .78em; line-height: 1.2; }
+.scorebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.team { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; font-weight: 700; font-size: .95em; }
+.team.b { background: var(--blue-l); color: var(--blue-d); }
+.team.o { background: var(--orange-l); color: var(--orange-d); }
+.slots { display: inline-flex; gap: 3px; }
+.slot { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed currentColor; opacity: .5; display: inline-flex; }
+.slot.full { border-style: solid; opacity: 1; background: #fff; }
+.slot svg { width: 100%; height: 100%; }
+.team .mark { width: 14px; height: 14px; }
+
+.captain { display: flex; gap: 10px; align-items: center; min-height: 92px; }
+.portrait { width: 88px; height: 88px; flex: none; border-radius: 50%; background: var(--orange-l); border: 3px solid var(--orange); overflow: hidden; position: relative; }
+.portrait svg { width: 100%; height: 100%; }
+.bubble { flex: 1; position: relative; background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 8px 12px; min-height: 64px; }
+.bubble::before { content: ""; position: absolute; left: -9px; top: 26px; border: 8px solid transparent; border-right-color: var(--line); border-left: 0; }
+.bubble .who { font-size: .8em; color: var(--ink2); }
+.bubble .say { font-weight: 700; }
+.bubble .tell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tag { display: inline-flex; align-items: center; gap: 4px; background: var(--orange-l); color: var(--orange-d); border-radius: 99px; padding: 2px 10px; font-weight: 700; font-size: .92em; }
+.tag svg { width: 18px; height: 18px; }
+.tag.look { background: #EFE7FF; color: #5B3FB0; }
+
+.board-wrap { position: relative; }
+.board {
+  position: relative; width: 100%; max-width: min(100%, calc(100svh - 345px)); min-width: 240px; margin: 0 auto; aspect-ratio: 1 / 1;
+  border-radius: 14px; overflow: hidden; border: 3px solid #D9BF98;
+  background: var(--cellA); touch-action: manipulation;
+}
+.cell { position: absolute; width: calc(100% / 5); height: 20%; border: none; padding: 0; background: transparent; cursor: pointer; }
+.cell.alt { background: var(--cellB); }
+.cell.home-b { background: #E3EEF9; } .cell.home-b.alt { background: #D9E8F7; }
+.cell.home-o { background: #FCE9DA; } .cell.home-o.alt { background: #F9E0CB; }
+.cell .dot { position: absolute; inset: 34%; border-radius: 50%; background: rgba(47,125,209,.55); pointer-events: none; }
+.cell.can .dot { display: block; }
+.cell .hint { position: absolute; right: 2px; top: 1px; font-size: 11px; font-weight: 800; pointer-events: none; padding: 0 3px; border-radius: 6px; line-height: 1.4; }
+.cell .hint.win { background: var(--good); color: #fff; }
+.cell .hint.lose { background: var(--bad); color: #fff; }
+.cell .hint.block { background: #8A8079; color: #fff; }
+.cell .hint.risk { background: #F5C04A; color: #4A3300; }
+.cell.target { box-shadow: inset 0 0 0 4px var(--blue); }
+.home-label { position: absolute; left: 4px; font-size: 10px; font-weight: 700; opacity: .55; pointer-events: none; z-index: 1; }
+
+.piece, .treat, .jar, .trapmark { position: absolute; width: calc(100% / 5); height: 20%; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.piece { z-index: 3; transition: left .38s cubic-bezier(.3,.7,.3,1), top .38s cubic-bezier(.3,.7,.3,1); }
+.piece svg { width: 92%; height: 92%; overflow: visible; filter: drop-shadow(0 2px 0 rgba(0,0,0,.12)); }
+.piece.sel svg { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 4px var(--blue)); transform: scale(1.08); }
+.piece.selectable svg { animation: breathe 1.6s ease-in-out infinite; }
+.piece.sleep svg { opacity: .7; }
+.piece.twitch svg { animation: twitch .25s linear 6; }
+@keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes twitch { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+.treat { z-index: 2; }
+.treat svg { width: 74%; height: 74%; }
+.jar { z-index: 2; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.jar svg { width: 88%; height: 88%; }
+.jar .n { position: absolute; right: 6%; bottom: 4%; font-size: 12px; font-weight: 800; background: var(--gold); border-radius: 8px; padding: 0 5px; }
+.trapmark { z-index: 2; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.trapmark svg { width: 52%; height: 52%; }
+.trapmark.mine svg { animation: breathe 1.6s ease-in-out infinite; }
+.trapmark.reveal { z-index: 5; }
+.cell .tdot { position: absolute; inset: 36%; border-radius: 50%; border: 3px dashed #D9A21B; pointer-events: none; display: none; }
+.cell.trap-ok .tdot { display: block; }
+.treat .n { position: absolute; right: 8%; bottom: 6%; font-size: 11px; font-weight: 800; background: var(--gold); border-radius: 8px; padding: 0 4px; }
+.arrow-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.fx { position: absolute; z-index: 6; pointer-events: none; font-weight: 900; font-size: 18px; color: var(--bad); text-shadow: 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff; white-space: nowrap; transform: translate(-50%, -50%); }
+
+.status { min-height: 46px; font-size: .95em; padding: 4px 4px 0; color: var(--ink); }
+.status b { color: var(--blue-d); }
+.actions { display: flex; gap: 10px; }
+.actions .btn { flex: 1; font-size: 1.08em; }
+.actions .btn.wait.sel { background: #EEE6DA; border-color: #A8927C; box-shadow: 0 3px 0 #A8927C; }
+.tools { display: flex; gap: 8px; justify-content: center; }
+.tools .btn { min-height: 40px; padding: 6px 12px; font-size: .9em; font-weight: 600; }
+
+/* 浮層 */
+.overlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: rgba(59,47,42,.45); padding: 16px; }
+.overlay.on { display: flex; }
+.sheet { background: var(--paper); border-radius: 20px; padding: 18px; width: 100%; max-width: 460px; max-height: 88vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+.sheet h3 { margin: 0 0 10px; font-size: 1.25em; }
+.sheet .row { display: flex; gap: 10px; margin-top: 14px; }
+.sheet .row .btn { flex: 1; }
+#cover { background: #3B2F2A; }
+#cover .sheet { text-align: center; }
+#cover .big-team { font-size: 1.6em; font-weight: 900; margin: 6px 0; }
+#coverPet svg { width: 120px; height: 120px; }
+#coverTeam .mark { width: 26px; height: 26px; vertical-align: -3px; }
+.result-pets { display: flex; justify-content: center; gap: 6px; }
+.result-pets svg { width: 90px; height: 90px; }
+.result-title { text-align: center; font-size: 1.8em; font-weight: 900; margin: 4px 0; }
+.result-title.win { color: var(--good); } .result-title.lose { color: var(--bad); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.stats div { background: var(--bg); border-radius: 10px; padding: 6px 10px; font-size: .92em; }
+.stats b { font-size: 1.15em; }
+
+.log-list { display: flex; flex-direction: column; gap: 8px; }
+.log-item { border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: .92em; }
+.log-item .t { font-weight: 800; color: var(--ink2); }
+.log-item .truth { font-size: .85em; font-weight: 700; }
+.log-item .truth.y { color: var(--good); } .log-item .truth.n { color: var(--bad); }
+
+.coach { display: none; }
+.coach.on { display: block; animation: pop .25s ease-out; }
+.coach .in { background: #2F5D8A; color: #fff; border-radius: 16px; padding: 10px 12px; box-shadow: 0 6px 16px rgba(0,0,0,.18); display: flex; gap: 10px; align-items: flex-start; }
+.coach svg { width: 44px; height: 44px; flex: none; }
+.coach p { margin: 0; flex: 1; font-size: .95em; }
+.coach .btn { min-height: 40px; padding: 6px 12px; flex: none; align-self: flex-end; }
+@keyframes pop { from { transform: scale(.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 規則 */
+.rules section { margin-bottom: 16px; }
+.rules h3 { margin: 0 0 6px; font-size: 1.1em; color: var(--orange-d); }
+.rules p { margin: 4px 0; }
+.mv { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; margin: 8px 0; }
+.mini { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); gap: 2px; width: 96px; height: 96px; }
+.mini i { background: var(--cellA); border-radius: 3px; position: relative; }
+.mini i.d::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: var(--blue); }
+.mini i.j::after { content: ""; position: absolute; inset: 26%; border-radius: 50%; border: 3px solid var(--orange); }
+.mini i svg { width: 100%; height: 100%; }
+.cycle { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; font-weight: 800; }
+.cycle svg { width: 46px; height: 46px; }
+
+/* 設定 */
+.set-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.set-row span { flex: 1; }
+.set-row input[type=range] { width: 46%; accent-color: var(--blue); }
+.switch { width: 56px; height: 32px; border-radius: 99px; border: none; background: #CFC3B5; position: relative; cursor: pointer; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .15s; }
+.switch.on { background: var(--good); }
+.switch.on::after { left: 27px; }
+
+body.calm *, body.calm *::before, body.calm *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+@media (prefers-reduced-motion: reduce) { .title-pets svg, .piece.selectable svg { animation: none; } }
+@media (min-height: 760px) { #game { gap: 10px; } .portrait { width: 96px; height: 96px; } }
+@media (max-height: 700px) { #game { gap: 6px; } .portrait { width: 70px; height: 70px; } .captain { min-height: 74px; } .bubble { padding: 6px 10px; min-height: 0; } .tag { font-size: .85em; } .btn { min-height: 46px; } .tools .btn { min-height: 36px; } }
+#status:has(+ .coach.on) { display: none; }
+
+/* 隊長小動作動畫 */
+.portrait .tail { transform-origin: 82px 78px; }
+.g-attack .tail { animation: wag .18s ease-in-out infinite alternate; }
+.g-attack .head { transform: translateY(5px); }
+.g-treat .tongue { animation: lick .5s ease-in-out infinite alternate; transform-origin: 50px 66px; }
+.g-guard .head { transform: translateY(6px) scale(.94); transform-origin: 50px 60px; }
+.g-wait .head { animation: yawnHead 1.8s ease-in-out infinite; transform-origin: 50px 70px; }
+.head { transition: transform .3s; }
+@keyframes wag { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes lick { from { transform: scaleY(.7); } to { transform: scaleY(1.15); } }
+@keyframes yawnHead { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+.thinking .bubble .say::after { content: "…"; animation: dots 1s steps(3) infinite; }
+@keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
+</style>
+</head>
+<body>
+
+<!-- 標題 -->
+<section id="title" class="screen on">
+  <div class="logo">
+    <div class="title-pets" id="titlePets"></div>
+    <h1>毛孩搶零食</h1>
+    <p>猜猜牠下一步要去哪？</p>
+  </div>
+  <div class="menu">
+    <button class="btn primary" data-go="stages">闖關挑戰</button>
+    <button class="btn" data-go="free">自由對戰</button>
+    <button class="btn" data-go="pvp">兩人同機對戰</button>
+    <button class="btn" data-go="online">連線對戰</button>
+    <div class="menu-row">
+      <button class="btn" data-go="rules">遊戲規則</button>
+      <button class="btn" data-go="settings">設定</button>
+    </div>
+  </div>
+  <div class="foot">點一下畫面就會有聲音。建議戴耳機或開喇叭。</div>
+</section>
+
+<!-- 選關 -->
+<section id="stages" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>闖關挑戰</h2></div>
+  <div class="stage-list" id="stageList"></div>
+</section>
+
+<!-- 自由對戰 -->
+<section id="free" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>自由對戰</h2></div>
+  <div class="label">選擇對手</div>
+  <div class="pick-grid" id="freeCaps"></div>
+  <div class="label">難度</div>
+  <div class="seg" id="freeDiff">
+    <button class="btn" data-d="easy">簡單</button>
+    <button class="btn sel" data-d="normal">普通</button>
+    <button class="btn" data-d="hard">困難</button>
+  </div>
+  <p id="freeDesc" style="color:var(--ink2);min-height:3em"></p>
+  <button class="btn primary" id="freeStart">開始對戰</button>
+</section>
+
+<!-- 連線對戰 -->
+<section id="online" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>連線對戰</h2></div>
+  <div id="onMain">
+    <p class="pick-lead">和朋友各用自己的手機或電腦對戰。一個人開房間，把房號（或邀請連結）給對方；另一個人輸入房號加入。</p>
+    <button class="btn primary" id="onHost" style="width:100%">開一個房間</button>
+    <div class="label">加入朋友的房間</div>
+    <div class="join-row"><input id="onCode" inputmode="numeric" maxlength="6" placeholder="6 位數房號" autocomplete="off" aria-label="房號"><button class="btn" id="onJoin">加入</button></div>
+  </div>
+  <div id="onRoom" class="card room" hidden>
+    <div id="onRoomHead" style="font-weight:700"></div>
+    <div class="room-code" id="onRoomCode"></div>
+    <div class="room-qr" id="onQR"></div>
+    <button class="btn" id="onShare" hidden>分享邀請連結</button>
+    <p class="on-state" id="onState"></p>
+    <button class="btn" id="onCancel">取消</button>
+  </div>
+  <p class="on-msg" id="onMsg" aria-live="polite"></p>
+  <p class="net-note">需要網路，兩邊要打開同一個版本的遊戲。連線是兩台裝置直接相連，房號只用來找到對方，建議只和認識的人玩。每回合雙方的指令會先「封存」再一起打開，誰都沒辦法偷看。</p>
+</section>
+
+<!-- 對戰 -->
+<section id="game" class="screen">
+  <div class="topbar">
+    <button class="btn icon ghost" id="menuBtn" aria-label="選單"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <div class="turninfo" id="turnInfo">第 1 回合</div>
+    <button class="btn icon ghost" id="helpBtn" aria-label="規則"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.7v.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.3" fill="currentColor"/></svg></button>
+  </div>
+  <div class="scorebar">
+    <div class="team o" id="teamO"></div>
+    <div class="team b" id="teamB"></div>
+  </div>
+  <div class="captain" id="captainRow">
+    <div class="portrait" id="portrait"></div>
+    <div class="bubble"><div class="who" id="capName"></div><div class="say" id="capSay"></div><div class="tell" id="capTell"></div></div>
+  </div>
+  <div class="board-wrap"><div class="board" id="board" role="grid" aria-label="棋盤"></div></div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="coach" id="coach"><div class="in"><div id="coachPet"></div><p id="coachText"></p><button class="btn" id="coachBtn">知道了</button></div></div>
+  <div class="actions">
+    <button class="btn wait" id="waitBtn">原地等待</button>
+    <button class="btn primary" id="goBtn" disabled>確認出動</button>
+  </div>
+  <div class="tools">
+    <button class="btn" id="logBtn">戰報紀錄</button>
+    <button class="btn" id="replayBtn" disabled>重播上一回合</button>
+  </div>
+</section>
+
+<!-- 選出場動物 -->
+<section id="pick" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2 id="pickTitle">選擇出場動物</h2></div>
+  <p class="pick-lead" id="pickLead"></p>
+  <div class="lineup-slots" id="pickSlots"></div>
+  <div class="label">點一下加入隊伍，再點一下拿掉（同一種只能選一隻）</div>
+  <div class="sp-grid" id="pickGrid"></div>
+  <div class="card sp-info" id="pickInfo"></div>
+  <button class="btn primary" id="pickGo" style="width:100%">出發！</button>
+</section>
+
+<!-- 規則 -->
+<section id="rules" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>遊戲規則</h2></div>
+  <div class="rules card" id="rulesBody"></div>
+</section>
+
+<!-- 設定 -->
+<section id="settings" class="screen">
+  <div class="page-head"><button class="btn icon ghost" data-back aria-label="返回">‹</button><h2>設定</h2></div>
+  <div class="card" id="settingsBody"></div>
+</section>
+
+<!-- 浮層：選單、交接、結果、戰報 -->
+<div class="overlay" id="menuOv"><div class="sheet">
+  <h3>暫停</h3>
+  <div class="menu">
+    <button class="btn primary" data-close>繼續</button>
+    <button class="btn" id="restartBtn">重新開始這一局</button>
+    <button class="btn" id="ovRules">遊戲規則</button>
+    <button class="btn" id="ovSettings">設定</button>
+    <button class="btn" id="quitBtn">回到標題</button>
+  </div>
+</div></div>
+
+<div class="overlay" id="cover"><div class="sheet">
+  <div id="coverPet"></div>
+  <div class="big-team" id="coverTeam"></div>
+  <p id="coverText"></p>
+  <button class="btn primary" id="coverBtn" style="width:100%">我準備好了</button>
+  <p style="font-size:.85em;color:var(--ink2);margin-bottom:0" id="coverNote"></p>
+</div></div>
+
+<div class="overlay" id="netOv"><div class="sheet">
+  <div id="netPet"></div>
+  <h3 id="netTitle"></h3>
+  <p id="netText"></p>
+  <div class="menu" id="netBtns"></div>
+</div></div>
+<div class="net-badge" id="netBadge">連線不穩，等待對手中……</div>
+
+<div class="overlay" id="resultOv"><div class="sheet">
+  <div class="result-pets" id="resultPets"></div>
+  <div class="result-title" id="resultTitle"></div>
+  <p style="text-align:center;margin:4px 0" id="resultSay"></p>
+  <div class="stats" id="resultStats"></div>
+  <p class="net-note" id="netNote" style="text-align:center;margin:6px 0 0"></p>
+  <div class="row" id="resultBtns"></div>
+</div></div>
+
+<div class="overlay" id="logOv"><div class="sheet">
+  <h3>戰報紀錄</h3>
+  <p style="margin-top:0;color:var(--ink2);font-size:.9em" id="logHint">每回合對手的線索、實際走法，以及線索是真是假。找出牠的規律吧！</p>
+  <div class="log-list" id="logList"></div>
+  <div class="row"><button class="btn primary" data-close>關閉</button></div>
+</div></div>
+
+
+<script>
+/*ENGINE-START*/
+// ================================================================
+// 規則設定區：平衡調整時改這裡的數字
+// ================================================================
+const CONFIG = {
+  W: 5, H: 5,            // 棋盤寬、高
+  mode: 'C',             // A：每回合動 1 隻；B：每回合動 2 隻；C：動 1 隻＋放 1 個玩具陷阱
+  stealToWin: 2,         // 偷回幾份零食就贏
+  jarSnacks: 3,          // 每個罐子裡有幾份零食
+  maxTurns: 36,          // 回合上限
+  overtime: 6,           // 平手時的延長賽回合數
+  restTurns: 1,          // 被嚇跑後休息幾回合
+  trapEffect: 'stun',    // stun：踩到陷阱原地分心一回合；home：直接回家
+  trapNoRepeat: true,    // 不能連續兩回合放同一格
+  carryDeliverTo: 'half', // row：叼回自家那一排任一格就算；half：叼回自家這半邊（最後兩排）；jar：要送到自己的罐子
+  guardJar: false,       // false：自己的動物不能站在自家罐子上（不能一直蹲著守）
+  carryRule: 'species',  // 叼著零食時：species 依動物資料；step1 只能走 1 格（任何方向）；free 不受限
+  scoreOn: 'deliver',    // deliver：叼回家才得分；steal：碰到對方罐子就得分，並一溜煙跑回家
+  slots: [[4, 1], [4, 3], [3, 2]],   // 藍方三隻動物的開局位置（橘方點對稱）
+  jar: [4, 2],                       // 藍方罐子位置（橘方點對稱）
+  lineup: [['shiba', 'cat', 'mouse'], ['shiba', 'cat', 'mouse']],
+};
+
+// 動物資料：group 陣營（dog 嚇 cat、cat 嚇 small、small 嚇 dog；wall 推不動；spiky 誰進牠的格子都被刺回家）
+// moves：[方向, 最少格, 最多格, 方式, 叼零食時可用]
+//   方向 O 上下左右、D 斜向、K 八方向、N 日字；方式 slide 一路走（被擋就停）、jump 直接跳到、squeeze 鑽過一隻
+const SPECIES = {
+  shiba:    { name: '柴犬', group: 'dog', moves: [['K', 1, 1, 'slide', 1], ['K', 2, 2, 'slide', 0]] },
+  husky:    { name: '哈士奇', group: 'dog', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 3, 'slide', 0]] },
+  cat:      { name: '貓', group: 'cat', moves: [['K', 1, 1, 'slide', 1], ['D', 2, 2, 'jump', 0]] },
+  siamese:  { name: '暹羅貓', group: 'cat', moves: [['K', 1, 1, 'slide', 1], ['N', 1, 1, 'jump', 0]] },
+  mouse:    { name: '老鼠', group: 'small', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 2, 'squeeze', 0]] },
+  rabbit:   { name: '兔子', group: 'small', moves: [['K', 1, 1, 'slide', 1], ['O', 2, 2, 'jump', 0]] },
+  turtle:   { name: '烏龜', group: 'wall', moves: [['K', 1, 1, 'slide', 1]] },
+  hedgehog: { name: '刺蝟', group: 'spiky', moves: [['O', 1, 1, 'slide', 1]] },
+};
+
+const Engine = (() => {
+  const W = CONFIG.W, H = CONFIG.H, CELLS = W * H;
+  const HOME = [H - 1, 0];
+  const DIRS = {
+    O: [[1, 0], [-1, 0], [0, 1], [0, -1]],
+    D: [[1, 1], [1, -1], [-1, 1], [-1, -1]],
+    N: [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]],
+  };
+  DIRS.K = DIRS.O.concat(DIRS.D);
+  const inside = (r, c) => r >= 0 && r < H && c >= 0 && c < W;
+  const mirror = ([r, c]) => [H - 1 - r, W - 1 - c];
+  const JAR = [CONFIG.jar[0] * W + CONFIG.jar[1], (H - 1 - CONFIG.jar[0]) * W + (W - 1 - CONFIG.jar[1])];
+  const CYCLE = { dog: 'cat', cat: 'small', small: 'dog' };
+
+  // 陣營相剋：1 = a 嚇跑 b；-1 = b 嚇跑 a；0 = 都不行
+  function beats(a, b) {
+    const ga = SPECIES[a].group, gb = SPECIES[b].group;
+    if (CYCLE[ga] === gb) return 1;
+    if (CYCLE[gb] === ga) return -1;
+    return 0;
+  }
+
+  function newGame(lineup) {
+    lineup = lineup || CONFIG.lineup;
+    const pieces = [];
+    for (let side = 0; side < 2; side++) {
+      lineup[side].forEach((sp, i) => {
+        const [r, c] = side === 0 ? CONFIG.slots[i] : mirror(CONFIG.slots[i]);
+        pieces.push({ id: pieces.length, side, sp, r, c, sr: r, sc: c, carry: false, sleep: 0 });
+      });
+    }
+    return { pieces, jars: [CONFIG.jarSnacks, CONFIG.jarSnacks], score: [0, 0], scares: [0, 0], traps: [-1, -1], lastTrap: [-1, -1], turn: 1, over: false, winner: null };
+  }
+  function clone(s) {
+    return { pieces: s.pieces.map(p => ({ ...p })), jars: s.jars.slice(), score: s.score.slice(), scares: s.scares.slice(), traps: s.traps.slice(), lastTrap: s.lastTrap.slice(), turn: s.turn, over: s.over, winner: s.winner };
+  }
+  function grid(s) {
+    const g = new Int8Array(CELLS).fill(-1);
+    for (const p of s.pieces) if (p.r >= 0) g[p.r * W + p.c] = p.id;
+    return g;
+  }
+
+  // 一隻動物能走到的格子
+  function targets(s, p, g, ignoreSleep) {
+    const res = [];
+    if (p.r < 0 || (p.sleep > 0 && !ignoreSleep)) return res;
+    const spec = SPECIES[p.sp];
+    const ok = (r, c) => {
+      if (!inside(r, c)) return false;
+      const o = g[r * W + c];
+      if (o >= 0 && s.pieces[o].side === p.side) return false;
+      if ((spec.noJar || !CONFIG.guardJar) && r * W + c === JAR[p.side]) return false;
+      return true;
+    };
+    const add = cell => { if (!res.includes(cell)) res.push(cell); };
+    for (const [dk, dmin, dmax, kind, carryOk] of spec.moves) {
+      let top = dmax;
+      if (p.carry) {
+        if (CONFIG.carryRule === 'step1') { if (dmin > 1 || kind !== 'slide') continue; top = 1; }
+        else if (CONFIG.carryRule !== 'free' && !carryOk) continue;
+      }
+      for (const [dr, dc] of DIRS[dk]) {
+        if (kind === 'slide') {
+          for (let d = 1; d <= top; d++) {
+            const r = p.r + dr * d, c = p.c + dc * d;
+            if (!inside(r, c)) break;
+            if (d >= dmin && ok(r, c)) add(r * W + c);
+            if (g[r * W + c] >= 0) break;
+          }
+        } else if (kind === 'jump') {
+          const r = p.r + dr * dmax, c = p.c + dc * dmax;
+          if (ok(r, c)) add(r * W + c);
+        } else if (kind === 'squeeze') {
+          const r1 = p.r + dr, c1 = p.c + dc, r = p.r + dr * 2, c = p.c + dc * 2;
+          if (inside(r1, c1) && g[r1 * W + c1] >= 0 && ok(r, c)) add(r * W + c);
+        }
+      }
+    }
+    return res;
+  }
+
+  // 自己半場可放陷阱的格子
+  function trapCells(s, side, g) {
+    g = g || grid(s);
+    const out = [];
+    for (let cell = 0; cell < CELLS; cell++) {
+      const r = (cell / W) | 0;
+      const mine = side === 0 ? r > (H - 1) / 2 : r < (H - 1) / 2;
+      if (!mine || g[cell] >= 0 || cell === JAR[side]) continue;
+      if (CONFIG.trapNoRepeat && cell === s.lastTrap[side]) continue;
+      out.push(cell);
+    }
+    return out;
+  }
+
+  const WAIT = { moves: [], trap: -1 };
+
+  // 單一動物的走法（含等待），A、C 模式用
+  function singleMoves(s, side, g) {
+    g = g || grid(s);
+    const out = [[]];
+    if (s.over) return out;
+    for (const p of s.pieces) if (p.side === side) for (const to of targets(s, p, g)) out.push([{ pid: p.id, to }]);
+    return out;
+  }
+
+  // 所有合法指令
+  function legalActions(s, side, g) {
+    g = g || grid(s);
+    const singles = singleMoves(s, side, g);
+    if (CONFIG.mode === 'A') return singles.map(m => ({ moves: m, trap: -1 }));
+    if (CONFIG.mode === 'B') {
+      const out = singles.map(m => ({ moves: m, trap: -1 }));
+      for (let i = 1; i < singles.length; i++) for (let j = i + 1; j < singles.length; j++) {
+        const a = singles[i][0], b = singles[j][0];
+        if (a.pid >= b.pid || a.to === b.to) continue;
+        out.push({ moves: [a, b], trap: -1 });
+      }
+      return out;
+    }
+    const tc = trapCells(s, side, g);
+    const out = [];
+    for (const m of singles) { if (!tc.length) out.push({ moves: m, trap: -1 }); for (const t of tc) out.push({ moves: m, trap: t }); }
+    return out;
+  }
+  function isLegal(s, side, a) {
+    const key = x => JSON.stringify([x.moves.map(m => [m.pid, m.to]).sort(), x.trap]);
+    const k = key(a);
+    return legalActions(s, side).some(x => key(x) === k);
+  }
+
+  function placeHome(s, p) {
+    const g = grid(s);
+    const pref = p.sr * W + p.sc;
+    if (g[pref] < 0 && !((SPECIES[p.sp].noJar || !CONFIG.guardJar) && pref === JAR[p.side])) { p.r = p.sr; p.c = p.sc; return; }
+    const dir = p.side === 0 ? -1 : 1;
+    for (let k = 0; k < H; k++) {
+      const r = HOME[p.side] + dir * k;
+      let best = -1, bd = 99;
+      for (let c = 0; c < W; c++) {
+        const cell = r * W + c;
+        if (g[cell] >= 0 || ((SPECIES[p.sp].noJar || !CONFIG.guardJar) && cell === JAR[p.side])) continue;
+        const d = Math.abs(c - p.sc);
+        if (d < bd) { bd = d; best = c; }
+      }
+      if (best >= 0) { p.r = r; p.c = best; return; }
+    }
+  }
+
+  // 揭曉：acts[0] 藍方、acts[1] 橘方 = { moves:[{pid,to}], trap }
+  function resolve(s0, acts, wantEvents) {
+    const s = clone(s0);
+    const P = s.pieces;
+    const ev = wantEvents ? [] : null;
+    s.traps = [acts[0] ? acts[0].trap : -1, acts[1] ? acts[1].trap : -1];
+    const movers = [];
+    for (let side = 0; side < 2; side++) for (const m of (acts[side] ? acts[side].moves : [])) {
+      const p = P[m.pid];
+      movers.push({ side, p, from: p.r * W + p.c, to: m.to, res: null });
+    }
+    const scared = [];
+    const setCell = (p, cell) => { p.r = (cell / W) | 0; p.c = cell % W; };
+    const doMove = M => { M.res = 'move'; setCell(M.p, M.to); if (ev) ev.push({ t: 'move', pid: M.p.id, from: M.from, to: M.to }); };
+    const doBlock = (M, by) => { M.res = 'block'; if (ev) ev.push({ t: 'bump', pid: M.p.id, from: M.from, to: M.to, by }); };
+    const doScare = (p, at, by, M) => { if (M) M.res = 'scared'; scared.push({ p, at, by }); p.r = -1; p.c = -1; };
+    const grp = p => SPECIES[p.sp].group;
+
+    // 1. 兩隻都在移動：搶同一格或擦身而過
+    for (let i = 0; i < movers.length; i++) for (let j = i + 1; j < movers.length; j++) {
+      const X = movers[i], Y = movers[j];
+      if (X.res || Y.res || X.side === Y.side) continue;
+      const same = X.to === Y.to, swap = X.to === Y.from && Y.to === X.from;
+      if (!same && !swap) continue;
+      const gx = grp(X.p), gy = grp(Y.p);
+      if (gx === 'wall' || gy === 'wall') {
+        if (same && (gx === 'wall') !== (gy === 'wall')) { const T = gx === 'wall' ? X : Y, O = T === X ? Y : X; doBlock(O, T.p.id); doMove(T); }
+        else { doBlock(X, Y.p.id); doBlock(Y, X.p.id); }
+        continue;
+      }
+      if (gx === 'spiky' || gy === 'spiky') {
+        if (gx === 'spiky' && gy === 'spiky') { doBlock(X, Y.p.id); doBlock(Y, X.p.id); continue; }
+        const S = gx === 'spiky' ? X : Y, O = S === X ? Y : X;
+        doScare(O.p, same ? O.to : O.from, S.p.id, O); doMove(S);
+        continue;
+      }
+      const b = beats(X.p.sp, Y.p.sp);
+      if (b === 0) { doBlock(X, Y.p.id); doBlock(Y, X.p.id); continue; }
+      const Wn = b > 0 ? X : Y, L = b > 0 ? Y : X;
+      doScare(L.p, same ? L.to : L.from, Wn.p.id, L); doMove(Wn);
+    }
+
+    // 2. 其餘移動，依「誰先離開」的順序處理
+    let pending = movers.filter(M => !M.res);
+    let guard = 0;
+    while (pending.length && guard++ < 10) {
+      let progressed = false;
+      for (const M of pending) {
+        const dep = pending.find(Y => Y !== M && Y.from === M.to);
+        if (dep) continue;
+        settle(M);
+        progressed = true;
+      }
+      pending = pending.filter(M => !M.res);
+      if (!progressed) { for (const M of pending) doMove(M); pending = []; } // 繞一圈互換：大家都走得到
+    }
+    function settle(M) {
+      const O = P.find(q => q !== M.p && q.r >= 0 && q.r * W + q.c === M.to);
+      if (!O) { doMove(M); return; }
+      if (O.side === M.p.side) { doBlock(M, O.id); return; }
+      const ga = grp(M.p), gd = grp(O);
+      if (gd === 'spiky' && ga !== 'wall' && ga !== 'spiky') { doScare(M.p, M.to, O.id, M); return; }
+      if (ga === 'wall' || gd === 'wall' || ga === 'spiky') { doBlock(M, O.id); return; }
+      const b = beats(M.p.sp, O.sp);
+      if (b > 0) { doScare(O, M.to, M.p.id, null); doMove(M); }
+      else if (b < 0) doScare(M.p, M.to, O.id, M);
+      else doBlock(M, O.id);
+    }
+
+    // 3. 陷阱
+    const trapped = [];
+    for (const M of movers) {
+      if (M.res !== 'move') continue;
+      const enemyTrap = s.traps[1 - M.side];
+      if (enemyTrap >= 0 && M.to === enemyTrap) {
+        trapped.push(M.p);
+        if (ev) ev.push({ t: 'trap', pid: M.p.id, cell: M.to });
+        if (CONFIG.trapEffect === 'home') { M.res = 'trapped'; doScare(M.p, M.to, -1, null); }
+      }
+    }
+
+    // 4. 被嚇跑：零食回罐、回家、休息
+    for (const sc of scared) {
+      const p = sc.p;
+      if (p.carry) { p.carry = false; s.jars[1 - p.side]++; if (ev) ev.push({ t: 'drop', pid: p.id, cell: sc.at }); }
+      placeHome(s, p);
+      p.sleep = CONFIG.restTurns;
+      if (sc.by >= 0) s.scares[1 - p.side]++;
+      if (ev) ev.push({ t: 'scare', pid: p.id, by: sc.by, at: sc.at, home: p.r * W + p.c });
+    }
+    for (const p of P) if (!scared.some(x => x.p === p) && !trapped.includes(p) && p.sleep > 0) p.sleep--;
+    if (CONFIG.trapEffect === 'stun') for (const p of trapped) p.sleep = 1;
+
+    // 5. 偷零食、送回家
+    for (const M of movers) {
+      if (M.res !== 'move' || M.p.r < 0) continue;
+      const p = M.p, cell = p.r * W + p.c;
+      if (!p.carry && cell === JAR[1 - p.side] && s.jars[1 - p.side] > 0) {
+        s.jars[1 - p.side]--;
+        if (CONFIG.scoreOn === 'steal') {
+          s.score[p.side]++; placeHome(s, p);
+          if (ev) ev.push({ t: 'steal', pid: p.id, cell, home: p.r * W + p.c, side: p.side });
+          continue;
+        }
+        p.carry = true;
+        if (ev) ev.push({ t: 'steal', pid: p.id, cell });
+      }
+      const home = CONFIG.carryDeliverTo === 'jar' ? cell === JAR[p.side] : CONFIG.carryDeliverTo === 'half' ? (p.side === 0 ? p.r >= H - 2 : p.r <= 1) : p.r === HOME[p.side];
+      if (p.carry && home && !trapped.includes(p)) {
+        p.carry = false; s.score[p.side]++;
+        if (ev) ev.push({ t: 'deliver', pid: p.id, side: p.side });
+      }
+    }
+    s.lastTrap = s.traps.slice();
+
+    // 6. 勝負
+    const WIN = CONFIG.stealToWin;
+    if (s.score[0] >= WIN || s.score[1] >= WIN) {
+      s.over = true;
+      s.winner = s.score[0] === s.score[1] ? null : (s.score[0] > s.score[1] ? 0 : 1);
+    } else if (s.turn >= CONFIG.maxTurns && (s.score[0] !== s.score[1] || s.turn >= CONFIG.maxTurns + CONFIG.overtime)) {
+      s.over = true;
+      if (s.score[0] !== s.score[1]) s.winner = s.score[0] > s.score[1] ? 0 : 1;
+      else if (s.scares[0] !== s.scares[1]) { s.winner = s.scares[0] > s.scares[1] ? 0 : 1; s.byScares = true; }
+      else s.winner = null;
+    }
+    s.turn++;
+    if (ev) return { state: s, events: ev };
+    return s;
+  }
+
+  // ---------- 距離表（空棋盤），評分用 ----------
+  const DIST = {};
+  (function () {
+    const g = new Int8Array(CELLS).fill(-1);
+    const fake = { pieces: [] };
+    for (const sp in SPECIES) {
+      DIST[sp] = [[], []];
+      for (let carry = 0; carry < 2; carry++) for (let from = 0; from < CELLS; from++) {
+        const d = new Array(CELLS).fill(99); d[from] = 0;
+        const q = [from];
+        while (q.length) {
+          const cur = q.shift();
+          const p = { sp, side: -1, r: (cur / W) | 0, c: cur % W, carry: !!carry, sleep: 0 };
+          for (const t of targets(fake, p, g)) if (d[t] > d[cur] + 1) { d[t] = d[cur] + 1; q.push(t); }
+        }
+        DIST[sp][carry].push(d);
+      }
+    }
+  })();
+
+  const EVAL = { score: 600, carry: 220, carryProg: 45, sleep: 30, threat: 140, danger: 30, dangerCarry: 160, guard: 40 };
+
+  function evaluate(s, side, w) {
+    w = w || EVAL;
+    if (s.over) return s.winner === side ? 10000 : s.winner === 1 - side ? -10000 : 0;
+    const g = grid(s);
+    const reach = [new Array(CELLS), new Array(CELLS)];
+    for (const p of s.pieces) if (p.r >= 0 && p.sleep === 0) for (const t of targets(s, p, g)) (reach[p.side][t] || (reach[p.side][t] = [])).push(p.sp);
+    let v = 0;
+    for (let sd = 0; sd < 2; sd++) {
+      const sign = sd === side ? 1 : -1;
+      let x = s.score[sd] * w.score;
+      const enemyJar = JAR[1 - sd];
+      const guardOn = g[enemyJar] >= 0 && s.pieces[g[enemyJar]].side === 1 - sd ? s.pieces[g[enemyJar]] : null;
+      let bestThreat = 0;
+      for (const p of s.pieces) {
+        if (p.side !== sd || p.r < 0) continue;
+        const cell = p.r * W + p.c;
+        if (p.carry) {
+          let d = 99;
+          const dist = DIST[p.sp][1][cell];
+          for (let c = 0; c < W; c++) { d = Math.min(d, dist[HOME[sd] * W + c]); if (CONFIG.carryDeliverTo === 'half') d = Math.min(d, dist[(sd === 0 ? H - 2 : 1) * W + c]); }
+          x += w.carry + Math.max(0, 6 - d) * w.carryProg;
+        } else if (s.jars[1 - sd] > 0) {
+          // 對對方罐子的威脅：越近越大；罐子上的守衛剋我就打折
+          let d = DIST[p.sp][0][cell][enemyJar] + p.sleep;
+          if (guardOn) { const b = beats(p.sp, guardOn.sp); const gg = SPECIES[guardOn.sp].group; if (b <= 0 || gg === 'wall' || gg === 'spiky') d += 2; }
+          bestThreat = Math.max(bestThreat, w.threat / (1 + d));
+        }
+        if (p.sleep > 0) x -= w.sleep;
+        const th = reach[1 - sd][cell];
+        const pg = SPECIES[p.sp].group;
+        if (th && pg !== 'wall' && pg !== 'spiky' && th.some(t => beats(t, p.sp) > 0)) x -= p.carry ? w.dangerCarry : w.danger;
+      }
+      x += bestThreat;
+      // 有自己人守罐子
+      const myJar = JAR[sd];
+      if (g[myJar] >= 0 && s.pieces[g[myJar]].side === sd) x += w.guard;
+      v += sign * x;
+    }
+    return v;
+  }
+
+  // 出手類別（給隊長的小動作用）：以主要那一隻的走法判斷
+  function category(s, side, act, g) {
+    g = g || grid(s);
+    if (!act.moves.length) return 'wait';
+    let best = 'guard';
+    const rank = { attack: 3, treat: 2, guard: 1 };
+    for (const m of act.moves) {
+      const p = s.pieces[m.pid];
+      let c = 'guard';
+      const o = g[m.to];
+      if (o >= 0 && s.pieces[o].side !== side) c = 'attack';
+      else if (p.carry || m.to === JAR[1 - side] || DIST[p.sp][0][m.to][JAR[1 - side]] < DIST[p.sp][0][p.r * W + p.c][JAR[1 - side]]) c = 'treat';
+      if (rank[c] > rank[best]) best = c;
+    }
+    return best;
+  }
+
+  return { W, H, CELLS, HOME, JAR, DIRS, beats, newGame, clone, grid, targets, trapCells, singleMoves, legalActions, isLegal, resolve, evaluate, category, EVAL, DIST, WAIT };
+})();
+
+// ================================================================
+// 電腦對手
+// ================================================================
+const CATS = ['attack', 'treat', 'guard', 'wait'];
+
+// 隊長個性：depth 推理層數、temp 手滑程度、learn 記你習慣、honesty 線索說真話、ear 耳朵洩漏是哪一隻
+const CAPTAINS = {
+  fu: {   // 柴犬阿福：衝動、愛往前衝
+    name: '柴犬阿福', lineups: [['husky', 'shiba', 'rabbit']], depth: 1, temp: 70, learn: 0, honesty: 0.92, ear: 0.5,
+    bias: { attack: 45, forward: 14, wait: -400, treat: 0 }, evalW: { danger: 10, dangerCarry: 80 },
+  },
+  mikan: { // 橘貓大人：貪吃，一心想偷零食
+    name: '橘貓大人', lineups: [['siamese', 'cat', 'rabbit']], depth: 1, temp: 47, learn: 0.25, honesty: 0.78, ear: 0.25,
+    bias: { attack: 0, forward: 0, wait: 10, treat: 45 }, evalW: { threat: 190, carry: 260 },
+  },
+  kame: { // 老烏龜：耐心、會記你的習慣
+    name: '老烏龜', lineups: [['hedgehog', 'turtle', 'cat']], depth: 2, temp: 9, learn: 0.6, honesty: 0.6, ear: 0,
+    bias: { attack: -5, forward: -3, wait: 5, treat: 0 }, evalW: { danger: 38, dangerCarry: 190 },
+  },
+  nezu: { // 鼠小偷：先老實再騙人
+    name: '鼠小偷', lineups: [['husky', 'siamese', 'mouse'], ['shiba', 'cat', 'rabbit'], ['hedgehog', 'cat', 'mouse']], depth: 3, temp: 95, learn: 0.5, honesty: 0.95, ear: 0, deceive: true,
+    bias: { attack: 0, forward: 0, wait: 0, treat: 5 }, evalW: {},
+  },
+};
+
+const DIFFICULTY = {
+  easy:   { depthCap: 1, tempMul: 2.2, learnAdd: -1 },
+  normal: { depthCap: 3, tempMul: 1, learnAdd: 0 },
+  hard:   { depthCap: 3, tempMul: 0.55, learnAdd: 0.25, depthAdd: 1 },
+};
+
+const AI = (() => {
+  const { W } = Engine;
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function softmax(vals, T) {
+    let mx = -Infinity; for (const v of vals) if (v > mx) mx = v;
+    const e = vals.map(v => Math.exp((v - mx) / Math.max(T, 0.01)));
+    const sum = e.reduce((a, b) => a + b, 0);
+    return e.map(x => x / sum);
+  }
+  function pick(dist, rng) { let r = rng(), acc = 0; for (let i = 0; i < dist.length; i++) { acc += dist[i]; if (r <= acc) return i; } return dist.length - 1; }
+  const MODEL_T = 40;
+  const dest = m => m.length ? m[0].to : -1;
+  const sameMoves = (a, b) => a.length === b.length && a.every(m => b.some(x => x.pid === m.pid && x.to === m.to));
+
+  // 依推理層數預測（列 = 我，欄 = 對手）
+  function levels(M, level) {
+    const nI = M.length, nJ = M[0].length;
+    let p = new Array(nI).fill(1 / nI), q = new Array(nJ).fill(1 / nJ);
+    for (let k = 1; k <= level; k++) {
+      const qv = []; for (let j = 0; j < nJ; j++) { let v = 0; for (let i = 0; i < nI; i++) v -= p[i] * M[i][j]; qv.push(v); }
+      const pv = []; for (let i = 0; i < nI; i++) { let v = 0; for (let j = 0; j < nJ; j++) v += q[j] * M[i][j]; pv.push(v); }
+      q = softmax(qv, MODEL_T); p = softmax(pv, MODEL_T);
+    }
+    return { p, q };
+  }
+
+  // 算出「我走 i、對手走 j、陷阱有沒有抓到」各種情況的分數
+  function analyze(s, side, w) {
+    const g = Engine.grid(s);
+    const mine = Engine.singleMoves(s, side, g), theirs = Engine.singleMoves(s, 1 - side, g);
+    const myT = Engine.trapCells(s, side, g), opT = Engine.trapCells(s, 1 - side, g);
+    // R[i][j][k]：k 的 bit0 = 我的陷阱抓到他、bit1 = 他的陷阱抓到我
+    const R = mine.map(a => theirs.map(b => {
+      const out = [];
+      const myCatch = myT.includes(dest(b)), opCatch = opT.includes(dest(a));
+      for (let k = 0; k < 4; k++) {
+        let kk = k;
+        if (!myCatch) kk &= ~1;
+        if (!opCatch) kk &= ~2;
+        if (kk !== k) { out.push(out[kk]); continue; }
+        const ma = { moves: a, trap: k & 1 ? dest(b) : -1 }, mb = { moves: b, trap: k & 2 ? dest(a) : -1 };
+        out.push(Engine.evaluate(Engine.resolve(s, side === 0 ? [ma, mb] : [mb, ma]), side, w));
+      }
+      return out;
+    }));
+    const eff = (i, j, rho, sig) => { const r = R[i][j]; return (1 - rho) * ((1 - sig) * r[0] + sig * r[1]) + rho * ((1 - sig) * r[2] + sig * r[3]); };
+    const rhoU = i => opT.includes(dest(mine[i])) ? 1 / opT.length : 0;
+    const sigU = j => myT.includes(dest(theirs[j])) ? 1 / myT.length : 0;
+    const M0 = mine.map((_, i) => theirs.map((_, j) => eff(i, j, rhoU(i), sigU(j))));
+    return { s, side, g, mine, theirs, myT, opT, eff, M0 };
+  }
+
+  // 對手會把陷阱放在「他猜我會落腳」的地方：p 是對手眼中我各走法的機率
+  function trapGuess(ctx, p) {
+    const mass = {};
+    p.forEach((pp, i) => { const d = dest(ctx.mine[i]); if (ctx.opT.includes(d)) mass[d] = (mass[d] || 0) + pp; });
+    let tot = 0; for (const c of ctx.opT) tot += Math.pow((mass[c] || 0) + 0.02, 2);
+    return i => { const d = dest(ctx.mine[i]); return ctx.opT.includes(d) ? Math.pow((mass[d] || 0) + 0.02, 2) / tot : 0; };
+  }
+  function predict(ctx, depth) {
+    const L = levels(ctx.M0, Math.max(1, depth - 1));
+    const q = depth <= 1 ? new Array(ctx.theirs.length).fill(1 / ctx.theirs.length) : L.q;
+    return { q, rhoOf: trapGuess(ctx, L.p) };
+  }
+
+  // 每個走法搭配最好的陷阱，回傳所有候選與分數
+  function candidates(ctx, q, rhoOf, bias) {
+    const { mine, theirs, myT, eff } = ctx;
+    const cand = [];
+    mine.forEach((a, i) => {
+      const rho = rhoOf(i);
+      let base = bias ? bias[i] : 0;
+      for (let j = 0; j < theirs.length; j++) base += q[j] * eff(i, j, rho, 0);
+      const gain = {};
+      for (let j = 0; j < theirs.length; j++) { const d = dest(theirs[j]); if (myT.includes(d)) gain[d] = (gain[d] || 0) + q[j] * (eff(i, j, rho, 1) - eff(i, j, rho, 0)); }
+      for (const t of myT) cand.push({ i, trap: t, v: base + (gain[t] || 0) });
+      if (!myT.length) cand.push({ i, trap: -1, v: base });
+    });
+    return cand;
+  }
+
+  // 自動對打用：o = { depth, temp, rng, oracle（直接知道對手的出手）, w }
+  function think(s, side, o) {
+    o = { depth: 2, temp: 30, rng: Math.random, ...o };
+    const ctx = analyze(s, side, o.w);
+    let q, rhoOf;
+    if (o.oracle) {
+      q = ctx.theirs.map(b => sameMoves(b, o.oracle.moves) ? 1 : 0);
+      rhoOf = i => dest(ctx.mine[i]) === o.oracle.trap ? 1 : 0;
+    } else ({ q, rhoOf } = predict(ctx, o.depth));
+    const cand = candidates(ctx, q, rhoOf);
+    const vals = cand.map(c => c.v);
+    const k = o.oracle ? vals.indexOf(Math.max(...vals)) : pick(softmax(vals, o.temp), o.rng);
+    const act = { moves: ctx.mine[cand[k].i], trap: cand[k].trap };
+    return { act, cat: Engine.category(s, side, act, ctx.g) };
+  }
+
+  // ---------- 線索（小動作＋眼睛方向） ----------
+  // 視線方向：目的地在棋盤的左（0–1 欄）、中、右（最後兩欄）
+  function lookOf(act) {
+    const d = act && act.moves && act.moves.length ? act.moves[0].to : -1;
+    if (d < 0) return null;
+    const c = d % W;
+    return c <= 1 ? 'L' : c >= W - 2 ? 'R' : 'C';
+  }
+  const LOOKS = ['L', 'C', 'R'];
+  const TELLS = [];
+  for (const c of CATS) if (c === 'wait') TELLS.push({ cat: c, look: null }); else for (const l of LOOKS) TELLS.push({ cat: c, look: l });
+  function fits(tag, tell) { return tag.cat === tell.cat && (tell.look == null || tag.look === tell.look); }
+  function tagsOf(ctx) {
+    return ctx.mine.map(m => {
+      const act = { moves: m, trap: -1 };
+      return { cat: Engine.category(ctx.s, ctx.side, act, ctx.g), look: lookOf(act), pid: m.length ? m[0].pid : -1 };
+    });
+  }
+  // 對手若相信線索，他會怎麼走、陷阱會放哪
+  function oppIfBelieve(ctx, tags, tell) {
+    const idx = [];
+    tags.forEach((t, i) => { if (fits(t, tell)) idx.push(i); });
+    if (!idx.length) return null;
+    const qv = [];
+    for (let j = 0; j < ctx.theirs.length; j++) { let v = 0; for (const i of idx) v -= ctx.M0[i][j] / idx.length; qv.push(v); }
+    const p = ctx.mine.map((_, i) => idx.includes(i) ? 1 / idx.length : 0);
+    return { q: softmax(qv, MODEL_T), rhoOf: trapGuess(ctx, p) };
+  }
+
+  // ---------- 記住對手的習慣 ----------
+  function newModel() { return { n: 0, type: {}, cat: { attack: 0, treat: 0, guard: 0, wait: 0 }, trustN: 0, trustHit: 0 }; }
+  const typeOf = (s, m) => m.length ? s.pieces[m[0].pid].sp : 'wait';
+  function observe(model, s, side, act, tellInfo) {
+    model.n++;
+    const t = typeOf(s, act.moves);
+    model.type[t] = (model.type[t] || 0) + 1;
+    model.cat[Engine.category(s, side, act)]++;
+    if (tellInfo) { model.trustN++; if (tellInfo.followed) model.trustHit++; }
+  }
+  function habitDist(model, ctx) {
+    const s = ctx.s, side = 1 - ctx.side;
+    const keys = ctx.theirs.map(m => [typeOf(s, m), Engine.category(s, side, { moves: m, trap: -1 }, ctx.g)]);
+    const mult = {};
+    for (const [t, c] of keys) mult[t + c] = (mult[t + c] || 0) + 1;
+    const w = keys.map(([t, c]) => (((model.type[t] || 0) + 1) / (model.n + 5)) * ((model.cat[c] + 1) / (model.n + 4)) / mult[t + c]);
+    const sum = w.reduce((a, b) => a + b, 0);
+    return w.map(x => x / sum);
+  }
+  function biasOf(s, side, m, cat, bias) {
+    let b = bias[cat] || 0;
+    if (m.length) {
+      const p = s.pieces[m[0].pid];
+      if (!p.carry) b += (((m[0].to / W) | 0) - p.r) * (side === 0 ? -1 : 1) * (bias.forward || 0);
+    }
+    return b;
+  }
+
+  // 隊長出手：opts = { captain, difficulty, model, rng }；回傳 { act, tell, cat }
+  function thinkCap(s, side, opts) {
+    const cap = CAPTAINS[opts.captain];
+    const dif = DIFFICULTY[opts.difficulty || 'normal'];
+    const rng = opts.rng || Math.random;
+    const ctx = analyze(s, side, { ...Engine.EVAL, ...cap.evalW });
+    const tags = tagsOf(ctx);
+    const bias = ctx.mine.map((m, i) => biasOf(s, side, m, tags[i].cat, cap.bias));
+    const depth = Math.min(dif.depthCap, cap.depth + (dif.depthAdd || 0));
+    let { q, rhoOf } = predict(ctx, depth);
+    const model = opts.model;
+    const learn = Math.max(0, Math.min(1, cap.learn + dif.learnAdd));
+    if (model && learn > 0 && model.n > 0) {
+      const h = habitDist(model, ctx);
+      const lam = learn * model.n / (model.n + 6);
+      q = q.map((x, j) => (1 - lam) * x + lam * h[j]);
+    }
+    const T = cap.temp * dif.tempMul;
+    const choose = (qq, rho) => { const cand = candidates(ctx, qq, rho, bias); const k = pick(softmax(cand.map(c => c.v), T), rng); return cand[k]; };
+    const make = (c, tell) => ({ act: { moves: ctx.mine[c.i], trap: c.trap }, tell, cat: tags[c.i].cat });
+
+    // 鼠小偷：前幾回合說真話建立信任，之後挑最能騙到你的假動作
+    if (cap.deceive && depth >= 3 && s.turn > 6) {
+      const trust = model ? (model.trustHit + 1) / (model.trustN + 2) : 0.5;
+      let best = null;
+      for (const tell of TELLS) {
+        const F = oppIfBelieve(ctx, tags, tell);
+        if (!F) continue;
+        const qq = q.map((x, j) => (1 - trust) * x + trust * F.q[j]);
+        const rho = i => (1 - trust) * rhoOf(i) + trust * F.rhoOf(i);
+        const c = choose(qq, rho);
+        if (!best || c.v > best.c.v) best = { c, tell };
+      }
+      if (best) return make(best.c, { cat: best.tell.cat, look: best.tell.look, ear: -1 });
+    }
+
+    const c = choose(q, rhoOf);
+    const truth = tags[c.i];
+    let tell = { cat: truth.cat, look: truth.look, ear: -1 };
+    if (rng() > cap.honesty) {
+      const others = TELLS.filter(t => !(t.cat === truth.cat && t.look === truth.look));
+      const f = others[(rng() * others.length) | 0];
+      tell = { cat: f.cat, look: f.look, ear: -1 };
+    } else if (truth.pid >= 0 && rng() < cap.ear) tell.ear = truth.pid;
+    return make(c, tell);
+  }
+
+  // 玩家這回合是不是照著線索在應對（給電腦記錄「你多相信線索」）
+  function judgeFollowed(s, aiSide, tell, playerAct) {
+    const ctx = analyze(s, aiSide);
+    const F = oppIfBelieve(ctx, tagsOf(ctx), tell);
+    if (!F) return false;
+    const qB = levels(ctx.M0, 1).q;
+    const j = ctx.theirs.findIndex(m => sameMoves(m, playerAct.moves));
+    return j >= 0 && F.q[j] > qB[j];
+  }
+
+  // 隊長這局帶哪三隻（陣容順序 = 罐子左、罐子右、罐子前）
+  function capLineup(cap, rng) {
+    const L = CAPTAINS[cap].lineups;
+    return L[Math.floor((rng || Math.random)() * L.length)].slice();
+  }
+
+  return { think, thinkCap, capLineup, judgeFollowed, newModel, observe, lookOf, makeRng, softmax, pick, levels, CATS, TELLS };
+})();
+/*ENGINE-END*/
+
+// ================================================================
+// 美術：所有圖都用 SVG 程式繪製
+// ================================================================
+const Art = (() => {
+  const INK = '#3B2F2A';
+  const PAL = {
+    dog:    { fur: '#D9944A', light: '#FFF1DC', ear: '#B8732F' },
+    cat:    { fur: '#97A2AE', light: '#E9EDF1', ear: '#F4B8C0', stripe: '#6F7B87' },
+    mouse:  { fur: '#BDB9C7', light: '#EEECF2', ear: '#F7C1CC' },
+    turtle: { fur: '#8CC47E', light: '#C9E7BE', shell: '#5D9B52', plate: '#7DB66E', rim: '#447A3C' },
+    husky:  { fur: '#7F8B98', light: '#FFFFFF', ear: '#E9C4C4' },
+    siamese:{ fur: '#F4E7D4', light: '#FFF9F0', ear: '#F2C7C7', point: '#6B4E3D', eye: '#2F6FB5' },
+    rabbit: { fur: '#F6F1EA', light: '#FFFFFF', ear: '#F7BFCB' },
+    hedgehog: { fur: '#E9D2B0', light: '#FFF3E1', spike: '#8A5F3C', tip: '#5E3E25' },
+  };
+  const CAP_PAL = {
+    fu:    { type: 'dog', pal: { fur: '#E39A4C', light: '#FFF4E3', ear: '#C27434' } },
+    mikan: { type: 'cat', pal: { fur: '#F0A04E', light: '#FFF0DC', ear: '#F6B9B9', stripe: '#CF7526' } },
+    kame:  { type: 'turtle', pal: PAL.turtle },
+    nezu:  { type: 'mouse', pal: { fur: '#A9A4B8', light: '#E6E3EE', ear: '#F2B5C3' } },
+  };
+  const TEAM = [
+    { main: '#2F7DD1', light: '#D8E9FB', dark: '#1D5FA6' },
+    { main: '#E0702A', light: '#FDE3CF', dark: '#B5531A' },
+  ];
+
+  function eyes(o) {
+    const ink = o.ink || INK, shine = o.shine || '#fff';
+    const dx = o.look === 'L' ? -3 : o.look === 'R' ? 3 : 0;
+    const y = o.eyeY || 50, xs = [50 - (o.eyeGap || 11), 50 + (o.eyeGap || 11)];
+    if (o.eyes === 'closed') {
+      return xs.map(x => `<path d="M${x - 5} ${y} q5 4 10 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
+    }
+    let s = '';
+    for (const x of xs) {
+      if (o.eyes === 'narrow') {
+        s += `<ellipse cx="${x + dx}" cy="${y + 1}" rx="4" ry="3" fill="${ink}"/>`;
+      } else {
+        s += `<ellipse cx="${x + dx}" cy="${y}" rx="4" ry="5" fill="${ink}"/><circle cx="${x + dx + 1.4}" cy="${y - 1.8}" r="1.5" fill="${shine}"/>`;
+      }
+    }
+    if (o.eyes === 'narrow') {
+      s += `<path d="M${xs[0] - 7} ${y - 8} l11 4" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${xs[1] + 7} ${y - 8} l-11 4" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
+    }
+    return s;
+  }
+
+  function mouth(o, y) {
+    y = y || 70;
+    switch (o.mouth) {
+      case 'tongue':
+        return `<path d="M43 ${y} q7 6 14 0" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/><ellipse class="tongue" cx="50" cy="${y + 5}" rx="4.5" ry="5.5" fill="#F07C8E" stroke="${INK}" stroke-width="1.5"/>`;
+      case 'yawn':
+        return `<ellipse cx="50" cy="${y + 2}" rx="6.5" ry="8" fill="#6B2E35" stroke="${INK}" stroke-width="2"/><ellipse cx="50" cy="${y + 6}" rx="4" ry="3" fill="#F07C8E"/>`;
+      case 'grr':
+        return `<path d="M41 ${y + 1} l3 -3 l3 3 l3 -3 l3 3 l3 -3 l3 3" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      case 'o':
+        return `<ellipse cx="50" cy="${y + 1}" rx="3" ry="3.5" fill="${INK}"/>`;
+      default:
+        return `<path d="M44 ${y} q3 3 6 0 q3 3 6 0" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;
+    }
+  }
+
+  // 臉：type 動物種類；o = { pal, look, eyes, mouth, ears, mask, beard }
+  function face(type, o) {
+    const p = o.pal || PAL[type];
+    let s = '';
+    if (type === 'dog' || type === 'husky') {
+      const ear = (x, flip) => {
+        const back = o.ears === 'back';
+        const tf = back ? `rotate(${flip ? 50 : -50} ${x} 38)` : '';
+        return `<g transform="${tf}"><path d="M${x - (flip ? -12 : 12)} 40 L${x - (flip ? -4 : 4)} 14 L${x + (flip ? -10 : 10)} 34 Z" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x - (flip ? -7 : 7)} 36 L${x - (flip ? -4 : 4)} 22 L${x + (flip ? -5 : 5)} 34 Z" fill="${p.ear}"/></g>`;
+      };
+      s += ear(30, false) + ear(70, true);
+      s += `<ellipse cx="50" cy="55" rx="29" ry="26" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<path d="M24 60 q8 -6 14 2 q6 10 12 10 q6 0 12 -10 q6 -8 14 -2 q-4 18 -26 20 q-22 -2 -26 -20 Z" fill="${p.light}"/>`;
+      if (type === 'husky') {
+        // 哈士奇：額頭白色菱形、眼睛上方白點、藍眼睛
+        s += `<path d="M50 31 l-7 16 q7 6 14 0 Z" fill="${p.light}"/>`;
+        s += `<ellipse cx="38" cy="42" rx="5" ry="3" fill="${p.light}"/><ellipse cx="62" cy="42" rx="5" ry="3" fill="${p.light}"/>`;
+      }
+      s += eyes({ ...o, eyeY: 50, ink: type === 'husky' && o.eyes !== 'closed' ? '#2F6FB5' : undefined });
+      s += `<ellipse cx="50" cy="62" rx="5.5" ry="4" fill="${INK}"/>`;
+      s += mouth(o, 69);
+    } else if (type === 'cat' || type === 'siamese') {
+      const back = o.ears === 'back';
+      const earFill = type === 'siamese' ? p.point : p.fur;
+      const earL = back ? 'M25 46 L14 30 L36 36 Z' : 'M24 44 L26 15 L44 32 Z';
+      const earR = back ? 'M75 46 L86 30 L64 36 Z' : 'M76 44 L74 15 L56 32 Z';
+      s += `<path d="${earL}" fill="${earFill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="${earR}" fill="${earFill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+      if (!back) s += `<path d="M28 38 L29 23 L38 32 Z" fill="${p.ear}"/><path d="M72 38 L71 23 L62 32 Z" fill="${p.ear}"/>`;
+      s += `<circle cx="50" cy="56" r="28" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      if (type === 'siamese') {
+        // 暹羅貓：深色臉、藍眼睛
+        s += `<ellipse cx="50" cy="62" rx="17" ry="14" fill="${p.point}" opacity=".9"/>`;
+        s += eyes({ ...o, eyeY: 52, ink: o.eyes === 'closed' ? '#FFF9F0' : p.eye });
+      } else {
+        s += `<path d="M44 30 l1 8 M50 29 v9 M56 30 l-1 8" stroke="${p.stripe}" stroke-width="3" stroke-linecap="round"/>`;
+        s += `<ellipse cx="50" cy="67" rx="13" ry="9" fill="${p.light}"/>`;
+        s += eyes({ ...o, eyeY: 52 });
+      }
+      s += `<path d="M47 61 h6 l-3 3.5 Z" fill="#E98A98" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
+      s += `<path d="M30 63 l-12 -2 M30 67 l-12 2 M70 63 l12 -2 M70 67 l12 2" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`;
+      s += mouth(o, 67);
+    } else if (type === 'mouse') {
+      const back = o.ears === 'back';
+      const ey = back ? 42 : 34, er = back ? 12 : 16;
+      s += `<circle cx="${back ? 24 : 26}" cy="${ey}" r="${er}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/><circle cx="${back ? 24 : 26}" cy="${ey}" r="${er - 6}" fill="${p.ear}"/>`;
+      s += `<circle cx="${back ? 76 : 74}" cy="${ey}" r="${er}" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/><circle cx="${back ? 76 : 74}" cy="${ey}" r="${er - 6}" fill="${p.ear}"/>`;
+      s += `<ellipse cx="50" cy="59" rx="24" ry="23" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="50" cy="68" rx="11" ry="8" fill="${p.light}"/>`;
+      if (o.mask) s += `<path d="M27 46 q23 -8 46 0 v9 q-23 -6 -46 0 Z" fill="#2E2A35"/>`;
+      s += eyes({ ...o, eyeY: 52, eyeGap: 10, ink: o.mask ? '#FFF6D8' : INK, shine: o.mask ? '#2E2A35' : '#fff' });
+      s += `<circle cx="50" cy="64" r="3.6" fill="#E98A98" stroke="${INK}" stroke-width="1.4"/>`;
+      s += `<path d="M34 66 l-14 -3 M34 70 l-14 2 M66 66 l14 -3 M66 70 l14 2" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`;
+      s += mouth(o, 70);
+    } else if (type === 'rabbit') {
+      const back = o.ears === 'back';
+      const ear = (x, rot) => `<g transform="rotate(${rot} ${x} 40)"><ellipse cx="${x}" cy="20" rx="8" ry="20" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/><ellipse cx="${x}" cy="22" rx="4" ry="14" fill="${p.ear}"/></g>`;
+      s += back ? ear(34, -70) + ear(66, 70) : ear(40, -10) + ear(60, 10);
+      s += `<ellipse cx="50" cy="58" rx="25" ry="23" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="34" cy="64" rx="5" ry="3" fill="#F7C7D0" opacity=".8"/><ellipse cx="66" cy="64" rx="5" ry="3" fill="#F7C7D0" opacity=".8"/>`;
+      s += eyes({ ...o, eyeY: 52, eyeGap: 10 });
+      s += `<path d="M47 61 h6 l-3 3 Z" fill="#E98A98" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
+      s += mouth(o, 66);
+      if (o.mouth !== 'yawn' && o.mouth !== 'o') s += `<rect x="47" y="69" width="6" height="5" rx="1" fill="#fff" stroke="${INK}" stroke-width="1.2"/>`;
+    } else if (type === 'hedgehog') {
+      // 刺蝟：頭頂一圈尖刺
+      let spikes = '';
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI * (1.05 + i * 0.09), r1 = 30, r2 = 44;
+        const x1 = 50 + Math.cos(a - 0.12) * r1, y1 = 56 + Math.sin(a - 0.12) * r1;
+        const x2 = 50 + Math.cos(a) * r2, y2 = 56 + Math.sin(a) * r2;
+        const x3 = 50 + Math.cos(a + 0.12) * r1, y3 = 56 + Math.sin(a + 0.12) * r1;
+        spikes += `${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x3.toFixed(1)},${y3.toFixed(1)} `;
+      }
+      s += `<polygon points="${spikes}" fill="${p.spike}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`;
+      s += `<ellipse cx="50" cy="48" rx="31" ry="18" fill="${p.spike}"/>`;
+      const back = o.ears === 'back';
+      if (!back) s += `<circle cx="30" cy="44" r="6" fill="${p.fur}" stroke="${INK}" stroke-width="2"/><circle cx="70" cy="44" r="6" fill="${p.fur}" stroke="${INK}" stroke-width="2"/>`;
+      s += `<ellipse cx="50" cy="60" rx="23" ry="19" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="50" cy="68" rx="10" ry="7" fill="${p.light}"/>`;
+      s += eyes({ ...o, eyeY: 56, eyeGap: 9 });
+      s += `<circle cx="50" cy="65" r="3.6" fill="${INK}"/>`;
+      s += mouth(o, 71);
+    } else { // turtle
+      s += `<ellipse cx="50" cy="51" rx="23" ry="22" fill="${p.fur}" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="50" cy="61" rx="13" ry="8" fill="${p.light}"/>`;
+      if (o.beard) s += `<path d="M42 68 q8 16 16 0 q-8 4 -16 0 Z" fill="#F4F1E8" stroke="${INK}" stroke-width="1.5"/>`;
+      s += eyes({ ...o, eyeY: 47, eyeGap: 10 });
+      if (o.brows) s += `<path d="M33 38 q6 -5 12 0 M55 38 q6 -5 12 0" fill="none" stroke="#F4F1E8" stroke-width="4" stroke-linecap="round"/>`;
+      s += mouth(o, 59);
+    }
+    return s;
+  }
+
+  function shell(p) {
+    return `<ellipse cx="50" cy="76" rx="40" ry="22" fill="${p.shell}" stroke="${INK}" stroke-width="2.5"/>` +
+      `<path d="M14 80 q36 12 72 0" fill="none" stroke="${p.rim}" stroke-width="3"/>` +
+      `<ellipse cx="50" cy="72" rx="10" ry="7" fill="${p.plate}"/><ellipse cx="30" cy="75" rx="8" ry="6" fill="${p.plate}"/><ellipse cx="70" cy="75" rx="8" ry="6" fill="${p.plate}"/>`;
+  }
+
+  // 零食
+  function treat(kind) {
+    if (kind === 'fish') return `<g><path d="M18 50 q20 -22 48 0 q-28 22 -48 0 Z" fill="#9FC3DD" stroke="${INK}" stroke-width="3"/><path d="M64 50 l18 -12 v24 Z" fill="#9FC3DD" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="30" cy="47" r="3.5" fill="${INK}"/><path d="M40 42 q4 8 0 16" fill="none" stroke="#6C93B0" stroke-width="2.5"/></g>`;
+    if (kind === 'cheese') return `<g><path d="M14 66 L78 34 L86 66 Z" fill="#F7CF4A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="58" r="5" fill="#E3AE22"/><circle cx="66" cy="52" r="4" fill="#E3AE22"/><circle cx="74" cy="62" r="3" fill="#E3AE22"/></g>`;
+    return `<g><path d="M30 42 a9 9 0 1 1 -2 -14 a9 9 0 1 1 14 6 l20 20 a9 9 0 1 1 14 6 a9 9 0 1 1 -2 14 a9 9 0 1 1 -14 -6 l-20 -20 a9 9 0 1 1 -10 -6 Z" fill="#FFF7E6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;
+  }
+  const treatSVG = kind => `<svg viewBox="0 0 100 100" aria-hidden="true">${treat(kind)}</svg>`;
+
+  // 棋子
+  function piece(type, side, o = {}) {
+    const t = TEAM[side];
+    let s = `<svg viewBox="0 0 100 100" aria-hidden="true">`;
+    s += `<circle cx="50" cy="52" r="46" fill="${t.light}" stroke="${t.main}" stroke-width="4" ${side === 1 ? 'stroke-dasharray="9 5"' : ''}/>`;
+    s += `<g transform="translate(8 6) scale(.84)">`;
+    if (type === 'turtle') s += shell(PAL.turtle);
+    s += face(type, { look: 'C', eyes: o.sleep ? 'closed' : 'open', mouth: 'smile' });
+    // 項圈
+    const cy = type === 'turtle' ? 72 : type === 'mouse' ? 80 : 80;
+    s += `<path d="M31 ${cy} q19 8 38 0" fill="none" stroke="${t.main}" stroke-width="6" stroke-linecap="round"/>`;
+    if (side === 0) s += `<circle cx="50" cy="${cy + 9}" r="6" fill="${t.main}" stroke="#fff" stroke-width="2"/>`;
+    else s += `<path d="M43 ${cy + 3} h14 l-7 12 Z" fill="${t.main}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`;
+    s += `</g>`;
+    if (o.carry) s += `<circle cx="76" cy="74" r="20" fill="#fff" stroke="${t.main}" stroke-width="3"/><g transform="translate(57 55) scale(.38)">${treat(o.carry)}</g>`;
+    if (o.sleep) s += `<text x="74" y="26" font-size="22" font-weight="900" fill="${t.dark}" font-family="sans-serif">z</text><text x="86" y="14" font-size="15" font-weight="900" fill="${t.dark}" font-family="sans-serif">z</text>`;
+    return s + `</svg>`;
+  }
+
+  // 隊長頭像：gesture = attack | treat | guard | wait | idle | happy | sad；look = L | C | R
+  function portrait(capId, gesture, look) {
+    const c = CAP_PAL[capId];
+    const p = c.pal;
+    const o = { pal: p, look: look || 'C', eyes: 'open', mouth: 'smile', ears: 'normal' };
+    if (gesture === 'attack') { o.eyes = 'narrow'; o.mouth = 'grr'; }
+    if (gesture === 'treat') { o.mouth = 'tongue'; }
+    if (gesture === 'guard') { o.ears = 'back'; o.mouth = 'o'; }
+    if (gesture === 'wait') { o.eyes = 'closed'; o.mouth = 'yawn'; }
+    if (gesture === 'happy') { o.eyes = 'closed'; o.mouth = 'tongue'; }
+    if (gesture === 'sad') { o.ears = 'back'; o.mouth = 'o'; }
+    if (capId === 'nezu') o.mask = true;
+    if (capId === 'kame') { o.brows = true; o.beard = true; }
+    let tail = '';
+    if (c.type === 'dog') tail = `<path class="tail" d="M80 82 q16 -6 10 -20 q-6 -8 -12 0 q4 2 4 6 q0 6 -8 8" fill="${p.fur}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    if (c.type === 'cat') tail = `<path class="tail" d="M78 88 q18 -4 14 -26 q-2 -8 -8 -10" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path class="tail" d="M78 88 q18 -4 14 -26 q-2 -8 -8 -10" fill="none" stroke="${p.fur}" stroke-width="5" stroke-linecap="round"/>`;
+    if (c.type === 'mouse') tail = `<path class="tail" d="M76 86 q22 0 16 -18 q-4 -10 6 -14" fill="none" stroke="#C98FA0" stroke-width="3" stroke-linecap="round"/>`;
+    if (c.type === 'turtle') tail = `<path class="tail" d="M84 84 l10 2 l-8 5 Z" fill="${p.fur}" stroke="${INK}" stroke-width="2"/>`;
+    let s = `<svg viewBox="0 0 100 100" class="g-${gesture}" aria-hidden="true"><g transform="translate(0 6)">${tail}`;
+    if (c.type === 'turtle') s += shell(p);
+    s += `<g class="head">${face(c.type, o)}</g>`;
+    if (c.type === 'turtle' && gesture === 'guard') s += `<path d="M12 70 q38 -16 76 0" fill="${p.shell}" stroke="${INK}" stroke-width="2.5"/>`;
+    s += `</g></svg>`;
+    return s;
+  }
+
+  // 一般頭像（標題、說明用）
+  function pet(type, side, o = {}) {
+    let s = `<svg viewBox="0 0 100 100" aria-hidden="true">`;
+    if (type === 'turtle') s += shell(PAL.turtle);
+    s += face(type, { look: o.look || 'C', eyes: o.eyes || 'open', mouth: o.mouth || 'smile', ears: o.ears });
+    if (side != null) {
+      const t = TEAM[side];
+      const cy = type === 'turtle' ? 72 : 80;
+      s += `<path d="M31 ${cy} q19 8 38 0" fill="none" stroke="${t.main}" stroke-width="6" stroke-linecap="round"/>`;
+      s += side === 0 ? `<circle cx="50" cy="${cy + 9}" r="6" fill="${t.main}" stroke="#fff" stroke-width="2"/>` : `<path d="M43 ${cy + 3} h14 l-7 12 Z" fill="${t.main}" stroke="#fff" stroke-width="2"/>`;
+    }
+    return s + `</svg>`;
+  }
+
+  // 線索圖示
+  const ICON = {
+    attack: `<svg viewBox="0 0 24 24"><path d="M5 19 L11 5 M10 20 L15 7 M15 20 L19 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>`,
+    treat: `<svg viewBox="0 0 100 100">${treat('bone')}</svg>`,
+    guard: `<svg viewBox="0 0 24 24"><path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>`,
+    wait: `<svg viewBox="0 0 24 24"><path d="M5 6 h7 l-7 8 h7 M14 4 h5 l-5 6 h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+    L: `<svg viewBox="0 0 24 24"><path d="M19 12 H5 M11 6 L5 12 L11 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    C: `<svg viewBox="0 0 24 24"><path d="M12 19 V5 M6 11 L12 5 L18 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    R: `<svg viewBox="0 0 24 24"><path d="M5 12 H19 M13 6 L19 12 L13 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    ear: `<svg viewBox="0 0 24 24"><path d="M6 20 L8 4 L18 14 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 4 l2 -2 M20 8 l3 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+  };
+
+  const teamMark = side => side === 0
+    ? `<svg class="mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="${TEAM[0].main}" stroke="#fff" stroke-width="2"/></svg>`
+    : `<svg class="mark" viewBox="0 0 20 20"><path d="M3 4 h14 l-7 13 Z" fill="${TEAM[1].main}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
+  // 零食罐：n 份零食、kind 零食種類
+  function jarSVG(side, n, kind) {
+    const t = TEAM[side];
+    let s = `<svg viewBox="0 0 100 100" aria-hidden="true">`;
+    s += `<rect x="22" y="14" width="56" height="12" rx="5" fill="${t.main}" stroke="${INK}" stroke-width="3"/>`;
+    s += `<path d="M26 26 h48 q8 0 8 10 v42 q0 10 -10 10 h-44 q-10 0 -10 -10 v-42 q0 -10 8 -10 Z" fill="#F4FAFF" fill-opacity=".85" stroke="${INK}" stroke-width="3"/>`;
+    const spots = [[50, 68], [36, 52], [62, 48]];
+    for (let i = 0; i < Math.min(n, 3); i++) s += `<g transform="translate(${spots[i][0] - 17} ${spots[i][1] - 17}) scale(.34)">${treat(kind)}</g>`;
+    s += `<path d="M30 34 v30" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>`;
+    return s + `</svg>`;
+  }
+  // 玩具陷阱：會叫的彈簧球
+  function toySVG(side) {
+    const c = side === 0 ? '#2F7DD1' : side === 1 ? '#E0702A' : '#D9A21B';
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 88 l-10 -8 l20 -6 l-20 -6 l20 -6 l-10 -6" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="50" cy="36" r="28" fill="#FFD54A" stroke="${INK}" stroke-width="4"/><path d="M24 30 q26 14 52 0" fill="none" stroke="${c}" stroke-width="8"/><circle cx="40" cy="24" r="5" fill="#fff" opacity=".8"/></svg>`;
+  }
+  return { piece, portrait, pet, treatSVG, jarSVG, toySVG, ICON, teamMark, CAP_PAL, TEAM };
+})();
+
+// ================================================================
+// 聲音：背景音樂與音效全部即時合成，不需要音訊檔
+// ================================================================
+const Sound = (() => {
+  let ctx = null, master, musicBus, sfxBus, reverbIn, noiseBuf;
+  let musicVol = 0.5, sfxVol = 0.8;
+  let current = null, timer = null, nextTime = 0, step = 0, wantTrack = null;
+
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 4;
+    master = ctx.createGain(); master.gain.value = 0.9;
+    master.connect(comp); comp.connect(ctx.destination);
+    musicBus = ctx.createGain(); musicBus.gain.value = musicVol * 0.55; musicBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol; sfxBus.connect(master);
+    // 小房間殘響，讓聲音比較溫暖
+    const conv = ctx.createConvolver();
+    const len = ctx.sampleRate * 1.4, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    conv.buffer = ir;
+    reverbIn = ctx.createGain(); reverbIn.gain.value = 0.22;
+    reverbIn.connect(conv); conv.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    if (wantTrack) play(wantTrack);
+  }
+
+  function setVolumes(m, s) {
+    musicVol = m; sfxVol = s;
+    if (!ctx) return;
+    musicBus.gain.setTargetAtTime(m * 0.55, ctx.currentTime, 0.1);
+    sfxBus.gain.setTargetAtTime(s, ctx.currentTime, 0.05);
+  }
+
+  // ---------- 基本發聲 ----------
+  function env(g, t, vol, a, d, hold) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    if (hold) g.gain.setValueAtTime(vol, t + a + hold);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + (hold || 0) + d);
+  }
+  function tone(o) {
+    const t = o.t ?? ctx.currentTime;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.f, t);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + (o.glide || o.d));
+    if (o.detune) osc.detune.value = o.detune;
+    let node = osc;
+    if (o.vib) {
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = o.vib[0]; lg.gain.value = o.vib[1];
+      lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t); lfo.stop(t + (o.a || 0.005) + (o.hold || 0) + o.d + 0.05);
+    }
+    if (o.lp) {
+      const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(o.lp, t); fl.Q.value = o.q || 0.7;
+      if (o.lp2) fl.frequency.exponentialRampToValueAtTime(o.lp2, t + o.d);
+      node.connect(fl); node = fl;
+    }
+    node.connect(g);
+    env(g, t, o.v || 0.2, o.a || 0.005, o.d, o.hold);
+    g.connect(o.dest || sfxBus);
+    if (o.rev) { const rg = ctx.createGain(); rg.gain.value = o.rev; g.connect(rg); rg.connect(reverbIn); }
+    osc.start(t); osc.stop(t + (o.a || 0.005) + (o.hold || 0) + o.d + 0.05);
+  }
+  function noise(o) {
+    const t = o.t ?? ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const fl = ctx.createBiquadFilter(); fl.type = o.ft || 'bandpass'; fl.frequency.setValueAtTime(o.f || 2000, t); fl.Q.value = o.q || 1;
+    if (o.f2) fl.frequency.exponentialRampToValueAtTime(o.f2, t + o.d);
+    const g = ctx.createGain();
+    src.connect(fl); fl.connect(g); g.connect(o.dest || sfxBus);
+    if (o.rev) { const rg = ctx.createGain(); rg.gain.value = o.rev; g.connect(rg); rg.connect(reverbIn); }
+    env(g, t, o.v || 0.2, o.a || 0.003, o.d, o.hold);
+    src.start(t, Math.random() * 0.5); src.stop(t + (o.a || 0.003) + (o.hold || 0) + o.d + 0.05);
+  }
+
+  // ---------- 樂器 ----------
+  const INST = {
+    marimba(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v: v, d: Math.min(0.5, dur + 0.15), dest, rev: 0.4 });
+      tone({ t, f: f * 4, v: v * 0.18, d: 0.07, dest });
+      tone({ t, f: f * 10, v: v * 0.05, d: 0.02, dest });
+    },
+    xylo(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v, d: 0.28, dest, rev: 0.35 });
+      tone({ t, f: f * 3, v: v * 0.25, d: 0.06, dest });
+    },
+    pluck(t, m, v, dur, dest) {
+      tone({ t, f: mtof(m), type: 'triangle', v, d: Math.min(0.6, dur + 0.2), lp: 3200, lp2: 700, dest, rev: 0.3 });
+      tone({ t, f: mtof(m) * 2, type: 'sine', v: v * 0.2, d: 0.1, dest });
+    },
+    pizz(t, m, v, dur, dest) {
+      tone({ t, f: mtof(m), type: 'triangle', v, d: 0.16, lp: 2400, lp2: 500, dest, rev: 0.45 });
+    },
+    epiano(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v, a: 0.01, d: Math.max(0.6, dur * 1.2), dest, rev: 0.5, vib: [4.5, 1.2] });
+      tone({ t, f: f * 2, v: v * 0.25, a: 0.005, d: 0.4, dest });
+    },
+    flute(t, m, v, dur, dest) {
+      const f = mtof(m);
+      tone({ t, f, v, a: 0.09, hold: Math.max(0, dur - 0.15), d: 0.35, dest, rev: 0.6, vib: [5, f * 0.006] });
+      tone({ t, f: f * 2, v: v * 0.12, a: 0.1, hold: Math.max(0, dur - 0.15), d: 0.3, dest });
+      noise({ t, f: f * 2, q: 3, v: v * 0.25, a: 0.04, d: 0.12, dest });
+    },
+    pad(t, m, v, dur, dest) {
+      const f = mtof(m);
+      for (const det of [-7, 7]) tone({ t, f, type: 'sawtooth', detune: det, v: v * 0.5, a: 0.35, hold: Math.max(0, dur - 0.4), d: 0.6, lp: 900, dest, rev: 0.6 });
+    },
+    bass(t, m, v, dur, dest) {
+      tone({ t, f: mtof(m), type: 'triangle', v, a: 0.006, hold: Math.max(0, dur * 0.6), d: 0.18, lp: 600, dest });
+      tone({ t, f: mtof(m), type: 'sine', v: v * 0.7, a: 0.006, hold: Math.max(0, dur * 0.6), d: 0.18, dest });
+    },
+    kick(t, v, dest) { tone({ t, f: 140, f2: 42, glide: 0.12, v, d: 0.22, dest }); },
+    snare(t, v, dest) { noise({ t, f: 1900, q: 0.8, v, d: 0.13, dest, rev: 0.3 }); tone({ t, f: 200, f2: 150, v: v * 0.5, d: 0.08, dest }); },
+    hat(t, v, dest) { noise({ t, ft: 'highpass', f: 7500, v, d: 0.035, dest }); },
+    shaker(t, v, dest) { noise({ t, f: 6000, q: 2, v, a: 0.015, d: 0.05, dest }); },
+    brush(t, v, dest) { noise({ t, f: 3500, q: 0.6, v, a: 0.03, d: 0.16, dest }); },
+    block(t, v, dest) { tone({ t, f: 1050, v, d: 0.05, dest, rev: 0.4 }); tone({ t, f: 2300, v: v * 0.3, d: 0.02, dest }); },
+    clap(t, v, dest) { for (let i = 0; i < 3; i++) noise({ t: t + i * 0.012, f: 1400, q: 1.2, v: v * 0.6, d: 0.06, dest }); noise({ t: t + 0.036, f: 1400, q: 1, v, d: 0.14, dest, rev: 0.4 }); },
+  };
+
+  // ---------- 和弦 ----------
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function chord(name) {
+    let i = 1, root = PC[name[0]];
+    if (name[1] === 'b') { root--; i++; } else if (name[1] === '#') { root++; i++; }
+    const q = name.slice(i);
+    const iv = q === 'm' ? [0, 3, 7] : q === '7' ? [0, 4, 7, 10] : q === 'm7' ? [0, 3, 7, 10] : q === 'maj7' ? [0, 4, 7, 11] : q === '6' ? [0, 4, 7, 9] : [0, 4, 7];
+    return { root: (root + 12) % 12, iv };
+  }
+
+  // 每小節 8 格（八分音符）；數字=音高、0=休止、-1=延長
+  const TRACKS = {
+    title: {
+      bpm: 116, swing: 0.5, lead: 'pluck', leadV: 0.16, comp: 'marimba', compV: 0.07,
+      chords: ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'C'],
+      mel: [
+        [67, -1, 64, -1, 65, 67, -1, 0], [71, -1, 69, 67, -1, 0, 62, -1], [69, -1, 72, -1, 71, 69, 67, -1], [65, -1, 67, -1, 69, -1, 0, 0],
+        [67, -1, 64, -1, 65, 67, -1, 72], [71, -1, 69, 67, -1, 0, 71, 72], [74, -1, 72, -1, 69, -1, 67, 65], [64, -1, 62, -1, 60, -1, 0, 0],
+      ],
+      drums: { kick: [0, 4], clap: [2, 6], shaker: [0, 1, 2, 3, 4, 5, 6, 7] }, bass: 'pop', compPat: 'arp',
+    },
+    fu: {
+      bpm: 138, swing: 0.5, lead: 'xylo', leadV: 0.17, comp: 'pluck', compV: 0.06,
+      chords: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C'],
+      mel: [
+        [72, -1, 69, 72, 77, -1, 72, -1], [76, -1, 72, 76, 79, -1, 76, -1], [77, 76, 74, 72, 74, -1, 69, -1], [70, -1, 72, -1, 74, -1, 0, 0],
+        [72, -1, 69, 72, 77, -1, 79, 81], [79, -1, 76, 72, 79, -1, 76, -1], [74, -1, 77, -1, 76, 74, 72, 70], [69, -1, 67, -1, 65, -1, 0, 0],
+      ],
+      drums: { kick: [0, 3, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] }, bass: 'bounce', compPat: 'offbeat',
+    },
+    mikan: {
+      bpm: 94, swing: 0.66, lead: 'epiano', leadV: 0.13, comp: 'epiano', compV: 0.055,
+      chords: ['Cm7', 'F7', 'Bbmaj7', 'Gm7', 'Cm7', 'F7', 'Bbmaj7', 'Gm7'],
+      mel: [
+        [0, 0, 70, -1, 67, -1, 63, -1], [65, -1, -1, -1, 0, 63, 65, 67], [69, -1, -1, -1, 70, -1, 69, -1], [65, -1, -1, -1, 0, 0, 0, 0],
+        [0, 0, 72, -1, 70, -1, 67, -1], [69, -1, 67, -1, 65, -1, 63, -1], [62, -1, 65, -1, 69, -1, 70, -1], [67, -1, -1, -1, 0, 0, 0, 0],
+      ],
+      drums: { brush: [2, 6], hat: [0, 2, 3, 4, 6, 7], kick: [0] }, bass: 'walk', compPat: 'comp',
+    },
+    kame: {
+      bpm: 72, swing: 0.5, lead: 'flute', leadV: 0.12, comp: 'pad', compV: 0.03,
+      chords: ['G', 'Em', 'C', 'D', 'G', 'C', 'D', 'G'],
+      mel: [
+        [71, -1, -1, 74, -1, -1, 71, 69], [67, -1, -1, -1, 64, -1, -1, -1], [64, -1, 67, -1, 69, -1, 71, -1], [69, -1, -1, -1, -1, -1, 0, 0],
+        [74, -1, -1, 76, -1, -1, 74, 71], [69, -1, -1, 71, -1, -1, 67, -1], [69, -1, 71, -1, 74, -1, 69, -1], [67, -1, -1, -1, -1, -1, 0, 0],
+      ],
+      drums: { block: [0, 4], shaker: [2, 6] }, bass: 'long', compPat: 'hold',
+    },
+    nezu: {
+      bpm: 112, swing: 0.5, lead: 'pizz', leadV: 0.2, comp: 'pizz', compV: 0.06,
+      chords: ['Dm', 'Gm', 'A7', 'Dm', 'Dm', 'Bb', 'A7', 'Dm'],
+      mel: [
+        [62, 0, 65, 0, 69, 0, 65, 0], [67, 0, 70, 0, 74, 0, 70, 0], [69, 0, 73, 0, 76, 0, 73, 72], [74, 0, 0, 69, 0, 0, 62, 0],
+        [62, 0, 64, 65, 0, 67, 69, 0], [70, 0, 69, 0, 67, 0, 65, 0], [64, 0, 67, 0, 73, 0, 76, 0], [74, 0, 69, 0, 62, 0, 0, 0],
+      ],
+      drums: { block: [1, 3, 5, 7], kick: [0, 4], hat: [2, 6] }, bass: 'sneak', compPat: 'offbeat',
+    },
+  };
+
+  function scheduleStep(tr, s, t, sd) {
+    const bars = tr.mel.length;
+    const bar = Math.floor(s / 8) % bars, pos = s % 8;
+    const ch = chord(tr.chords[bar % tr.chords.length]);
+    const dest = musicBus;
+    // 旋律
+    const row = tr.mel[bar];
+    const n = row[pos];
+    if (n > 0) {
+      let len = 1; while (pos + len < 8 && row[pos + len] === -1) len++;
+      INST[tr.lead](t, n, tr.leadV, len * sd, dest);
+    }
+    // 伴奏
+    const cv = tr.compV;
+    const chordNotes = ch.iv.map(x => 55 + ((ch.root + x - 7 + 24) % 12));
+    if (tr.compPat === 'arp' && [1, 2, 5, 7].includes(pos)) INST[tr.comp](t, chordNotes[[1, 2, 5, 7].indexOf(pos) % chordNotes.length] + 12, cv, sd, dest);
+    if (tr.compPat === 'offbeat' && pos % 2 === 1) for (const c of chordNotes.slice(0, 3)) INST[tr.comp](t, c + 12, cv * 0.6, sd, dest);
+    if (tr.compPat === 'comp' && (pos === 0 || pos === 3)) for (const c of chordNotes) INST[tr.comp](t, c + 12, cv, pos === 0 ? sd * 3 : sd, dest);
+    if (tr.compPat === 'hold' && pos === 0) for (const c of chordNotes.slice(0, 3)) INST[tr.comp](t, c, cv, sd * 8, dest);
+    // 低音
+    const root = 36 + ch.root;
+    const next = chord(tr.chords[(bar + 1) % tr.chords.length]);
+    if (tr.bass === 'pop' && [0, 3, 4, 6].includes(pos)) INST.bass(t, pos === 4 ? root + 7 : root, 0.22, sd, dest);
+    if (tr.bass === 'bounce' && pos % 2 === 0) INST.bass(t, pos === 2 || pos === 6 ? root + 12 : root, 0.2, sd * 0.8, dest);
+    if (tr.bass === 'walk' && pos % 2 === 0) {
+      const q = [root, root + ch.iv[1], root + 7, 36 + next.root - 1][pos / 2];
+      INST.bass(t, q, 0.24, sd * 1.6, dest);
+    }
+    if (tr.bass === 'long' && (pos === 0 || pos === 4)) INST.bass(t, pos === 0 ? root : root + 7, 0.16, sd * 3.5, dest);
+    if (tr.bass === 'sneak' && pos % 2 === 0) INST.bass(t, pos === 6 ? 36 + next.root - 1 : root + (pos === 4 ? 7 : 0), 0.2, sd * 0.5, dest);
+    // 鼓
+    for (const k in tr.drums) if (tr.drums[k].includes(pos)) {
+      const v = { kick: 0.32, snare: 0.12, hat: 0.05, shaker: 0.045, brush: 0.07, block: 0.07, clap: 0.1 }[k];
+      INST[k](t, v * (pos % 2 ? 0.8 : 1), dest);
+    }
+  }
+
+  function tick() {
+    if (!ctx || !current) return;
+    const tr = TRACKS[current];
+    const sd = 60 / tr.bpm / 2;
+    while (nextTime < ctx.currentTime + 0.25) {
+      const pos = step % 8;
+      const swingDelay = pos % 2 ? (tr.swing - 0.5) * 2 * sd : 0;
+      scheduleStep(tr, step, nextTime + swingDelay, sd);
+      nextTime += sd; step++;
+    }
+  }
+
+  function play(name) {
+    wantTrack = name;
+    if (!ctx) return;
+    if (current === name) return;
+    current = name; step = 0;
+    nextTime = ctx.currentTime + 0.12;
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
+    musicBus.gain.linearRampToValueAtTime(musicVol * 0.55, ctx.currentTime + 0.8);
+    if (!timer) timer = setInterval(tick, 50);
+  }
+  function stop() {
+    wantTrack = null; current = null;
+    if (ctx) musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
+  }
+  // 暫時壓低音樂（例如勝負音效時）
+  function duck(sec) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    musicBus.gain.cancelScheduledValues(t);
+    musicBus.gain.setTargetAtTime(musicVol * 0.12, t, 0.05);
+    musicBus.gain.setTargetAtTime(musicVol * 0.55, t + sec, 0.4);
+  }
+
+  // ---------- 音效 ----------
+  const SFX = {
+    click() { tone({ f: 900, v: 0.08, d: 0.04 }); },
+    select() { tone({ f: 620, f2: 940, glide: 0.06, v: 0.14, d: 0.1, rev: 0.2 }); },
+    place() { INST.block(ctx.currentTime, 0.14, sfxBus); },
+    cancel() { tone({ f: 500, f2: 330, v: 0.1, d: 0.1 }); },
+    confirm() { const t = ctx.currentTime; INST.marimba(t, 72, 0.22, 0.1, sfxBus); INST.marimba(t + 0.08, 79, 0.22, 0.2, sfxBus); },
+    tell() { const t = ctx.currentTime; tone({ t, f: 520, f2: 600, v: 0.08, d: 0.12, type: 'triangle' }); tone({ t: t + 0.12, f: 440, v: 0.07, d: 0.15, type: 'triangle' }); },
+    reveal() { noise({ f: 600, f2: 4000, q: 1.5, v: 0.12, a: 0.12, d: 0.2 }); tone({ f: 300, f2: 900, glide: 0.25, v: 0.06, d: 0.25, type: 'triangle' }); },
+    step(type) {
+      const t = ctx.currentTime;
+      if (type === 'dog') { for (let i = 0; i < 3; i++) tone({ t: t + i * 0.07, f: 180, f2: 110, v: 0.12, d: 0.06 }); }
+      else if (type === 'cat') { tone({ t, f: 1200, f2: 1600, v: 0.06, d: 0.05 }); tone({ t: t + 0.12, f: 1400, f2: 1900, v: 0.05, d: 0.05 }); }
+      else if (type === 'mouse') { for (let i = 0; i < 5; i++) tone({ t: t + i * 0.04, f: 1800 + i * 90, v: 0.05, d: 0.025, type: 'square', lp: 4000 }); }
+      else { tone({ t, f: 90, f2: 70, v: 0.22, d: 0.18 }); tone({ t: t + 0.22, f: 85, f2: 65, v: 0.18, d: 0.18 }); }
+    },
+    bump() { tone({ f: 220, f2: 120, v: 0.2, d: 0.18, type: 'triangle' }); noise({ f: 400, q: 1, v: 0.08, d: 0.06 }); },
+    bonk() { tone({ f: 120, f2: 60, v: 0.35, d: 0.25 }); INST.block(ctx.currentTime, 0.1, sfxBus); },
+    scare() {
+      const t = ctx.currentTime;
+      tone({ t, f: 300, f2: 1300, glide: 0.35, v: 0.14, d: 0.4, vib: [18, 60], type: 'triangle', rev: 0.3 });
+      noise({ t, f: 2500, q: 0.8, v: 0.06, d: 0.15 });
+    },
+    flee() { tone({ f: 900, f2: 300, glide: 0.4, v: 0.1, d: 0.42, vib: [12, 40] }); },
+    pick() { const t = ctx.currentTime; [76, 79, 84].forEach((m, i) => INST.xylo(t + i * 0.06, m, 0.16, 0.1, sfxBus)); },
+    drop() { const t = ctx.currentTime; [79, 74, 67].forEach((m, i) => INST.xylo(t + i * 0.06, m, 0.12, 0.1, sfxBus)); },
+    deliver() {
+      const t = ctx.currentTime;
+      [72, 76, 79, 84].forEach((m, i) => INST.marimba(t + i * 0.08, m, 0.22, 0.2, sfxBus));
+      tone({ t: t + 0.34, f: mtof(88), v: 0.1, d: 0.8, rev: 0.6 });
+      duck(1.2);
+    },
+    squeak() {
+      const t = ctx.currentTime;
+      tone({ t, f: 900, f2: 1700, glide: 0.08, v: 0.12, d: 0.12, vib: [30, 40], type: 'triangle' });
+      tone({ t: t + 0.14, f: 1500, f2: 800, glide: 0.12, v: 0.1, d: 0.16, vib: [30, 40], type: 'triangle' });
+    },
+    snore() { noise({ f: 500, q: 2, v: 0.05, a: 0.4, d: 0.4 }); },
+    twitch() { tone({ f: 1600, f2: 2200, v: 0.05, d: 0.04 }); },
+    cover() { noise({ f: 1200, f2: 300, q: 0.7, v: 0.1, a: 0.05, d: 0.25 }); },
+    win() {
+      const t = ctx.currentTime; duck(3);
+      [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => INST.marimba(t + i * 0.09, m, 0.22, 0.2, sfxBus));
+      [72, 76, 79].forEach(m => tone({ t: t + 0.7, f: mtof(m), type: 'triangle', v: 0.08, a: 0.02, hold: 0.6, d: 0.8, rev: 0.6 }));
+    },
+    lose() {
+      const t = ctx.currentTime; duck(3);
+      [67, 66, 65, 64].forEach((m, i) => tone({ t: t + i * 0.32, f: mtof(m - 12), f2: i === 3 ? mtof(m - 13) : undefined, glide: 0.5, type: 'sawtooth', lp: 900, v: 0.1, a: 0.02, hold: i === 3 ? 0.4 : 0.2, d: 0.2, vib: i === 3 ? [6, 6] : undefined }));
+    },
+  };
+  function sfx(name, arg) { if (!ctx || sfxVol <= 0) return; try { SFX[name](arg); } catch (e) { console.warn('音效錯誤', name, e); } }
+  const _names = () => ({ sfx: Object.keys(SFX), music: Object.keys(TRACKS) });
+
+  function pause(h) { if (ctx) { if (h) ctx.suspend(); else ctx.resume(); } }
+  return { init, play, stop, sfx, setVolumes, duck, pause, _names };
+})();
+
+// ================================================================
+// 遊戲畫面與流程
+// ================================================================
+const App = (() => {
+  const $ = id => document.getElementById(id);
+  const W = Engine.W, H = Engine.H;
+  const NAMES = {};
+  for (const k in SPECIES) NAMES[k] = SPECIES[k].name;
+  // 動物對應的圖案
+  const ART = { shiba: 'dog', husky: 'husky', cat: 'cat', siamese: 'siamese', mouse: 'mouse', rabbit: 'rabbit', turtle: 'turtle', hedgehog: 'hedgehog' };
+  const STEP = { shiba: 'dog', husky: 'dog', cat: 'cat', siamese: 'cat', mouse: 'mouse', rabbit: 'mouse', turtle: 'turtle', hedgehog: 'mouse' };
+  const MOVE_TXT = {
+    shiba: '八個方向走 1 格，或往八個方向衝 2 格（斜的也可以，不能越過別的動物）。',
+    husky: '八個方向走 1 格，或上下左右直衝 2～3 格（不能越過別的動物）。',
+    cat: '八個方向走 1 格，或斜向撲擊 2 格（可以越過一隻動物）。',
+    siamese: '八個方向走 1 格，或走「日」字跳過去（像象棋的馬，可以越過動物）。',
+    mouse: '八個方向走 1 格，或上下左右鑽過一隻動物（走 2 格）。',
+    rabbit: '八個方向走 1 格，或上下左右跳 2 格（可以越過一隻動物）。',
+    turtle: '八個方向走 1 格。誰都推不動牠，牠也嚇不跑別人。',
+    hedgehog: '上下左右走 1 格。誰走進牠的格子、或和牠搶同一格，都會被刺回家；牠自己走進別人的格子會被擋回來。',
+  };
+  const CARRY_TXT = '叼著零食時只能走 1 格。';
+  const SP_ORDER = ['shiba', 'husky', 'cat', 'siamese', 'mouse', 'rabbit', 'turtle', 'hedgehog'];
+  const BASE_LINEUP = ['shiba', 'cat', 'mouse'];
+  const UNLOCK = { husky: 'fu', siamese: 'mikan', hedgehog: 'kame', rabbit: 'nezu' };   // 打贏哪位隊長解鎖
+  const GROUP_TXT = { dog: '狗系', cat: '貓系', small: '小動物系', wall: '特殊', spiky: '特殊' };
+  const SP_ROLE = {
+    shiba: '靈活型。斜角也能衝 2 格，突襲方向多。',
+    husky: '速攻型。一口氣衝 3 格，最快殺到對方罐子。',
+    cat: '撲擊型。斜向撲 2 格，專門嚇跑老鼠和兔子。',
+    siamese: '奇襲型。「日」字跳躍的路線很難猜。',
+    mouse: '鑽縫型。可以從動物之間鑽過去，專門嚇狗。',
+    rabbit: '跳躍型。直線跳 2 格，可以越過擋路的動物。',
+    turtle: '堅守型。推不動，最適合擋在罐子前面。',
+    hedgehog: '刺刺型。誰都嚇不跑牠，敵人一碰就被刺回家，但走得慢。',
+  };
+  const SLOT_TXT = ['罐子左邊', '罐子右邊', '罐子前面'];
+  const unlocked = sp => !UNLOCK[sp] || !!save.cleared[UNLOCK[sp]];
+  const lineupTxt = L => L.map(x => NAMES[x]).join('、');
+  // 走到對方站的格子：1 嚇跑牠、-1 自己被嚇跑、0 被擋回
+  function meet(a, d) {
+    const ga = SPECIES[a].group, gd = SPECIES[d].group;
+    if (gd === 'spiky' && ga !== 'wall' && ga !== 'spiky') return -1;
+    if (ga === 'wall' || gd === 'wall' || ga === 'spiky') return 0;
+    return Engine.beats(a, d);
+  }
+  const JAR_KIND = ['bone', 'fish'];   // 藍方罐子裝骨頭、橘方罐子裝小魚乾
+  const inMyHalf = (side, cell) => { const r = (cell / W) | 0; return side === 0 ? r >= H - 2 : r <= 1; };
+  // 以目前觀看方向描述格子（第 1 排是畫面最上面）
+  const cellName = cell => { const [r, c] = G ? disp(cell) : [(cell / W) | 0, cell % W]; return `第 ${r + 1} 排第 ${c + 1} 格`; };
+  const CAP_ORDER = ['fu', 'mikan', 'kame', 'nezu'];
+  const CAP_INFO = {
+    fu: { short: '阿福', desc: '衝動，愛往前衝、愛嚇人。線索幾乎都是真的。', intro: '汪！零食全部是我的，衝啊！', win: '汪汪！我贏了！再來再來！', lose: '嗚……你怎麼知道我要往哪裡衝？' },
+    mikan: { short: '橘貓', desc: '懶又貪吃，有零食就搶，沒好處就不動。偶爾會騙人。', intro: '喵……本大人只對零食有興趣。', win: '零食歸本大人了。', lose: '哼，這次就讓你。' },
+    kame: { short: '老烏龜', desc: '極有耐心，會記住你的習慣。線索有時真有時假。', intro: '慢慢來……年輕人，急什麼。', win: '呵呵，耐心才是王道。', lose: '好眼力……老夫服了。' },
+    nezu: { short: '鼠小偷', desc: '最狡猾。前幾回合很老實，之後專門演假動作騙你。', intro: '嘻嘻，我的尾巴不會說謊……大概吧。', win: '被騙了吧？嘻嘻嘻！', lose: '怎麼可能！你看穿我了？' },
+  };
+  const GESTURE = { attack: '甩尾巴、壓低身體', treat: '盯著零食、舔嘴巴', guard: '縮頭、耳朵往後', wait: '打哈欠' };
+  const MEANING = { attack: '想嚇跑你的動物', treat: '想偷零食或叼零食回家', guard: '想撤退或防守', wait: '想原地等待' };
+  const LOOK_TXT = { L: '眼睛瞄向左邊', C: '眼睛瞄向中間', R: '眼睛瞄向右邊' };
+  const DIFF_TXT = { easy: '簡單', normal: '普通', hard: '困難' };
+  const TEAM_TXT = ['藍方', '橘方'];
+
+  // ---------- 存檔 ----------
+  const SAVE_KEY = 'maohai-snacks-v2';
+  const DEFAULT_SAVE = { cleared: {}, tutorial: false, lineup: ['shiba', 'cat', 'mouse'], settings: { music: 0.5, sfx: 0.8, danger: true, calm: false, big: false } };
+  function loadSave() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (s) return { ...DEFAULT_SAVE, ...s, settings: { ...DEFAULT_SAVE.settings, ...s.settings } };
+    } catch (e) { /* 無法讀取存檔就用預設值 */ }
+    return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+  }
+  let save = loadSave();
+  function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* 無痕模式等情況存不了，略過 */ } }
+
+  // 等一下；等的期間如果這一局已經結束或換了一局（例如離開、對手斷線），就不再繼續
+  const wait = ms => { const g = G; return new Promise(r => setTimeout(() => { if (G === g) r(); }, save.settings.calm ? ms * 0.45 : ms)); };
+  const sfx = (n, a) => Sound.sfx(n, a);
+
+  // ---------- 畫面切換 ----------
+  let screen = 'title', backTo = {};
+  function show(id, from) {
+    document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
+    if (from) backTo[id] = from;
+    screen = id;
+    window.scrollTo(0, 0);
+    if (id === 'stages') buildStages();
+    if (id === 'rules') buildRules();
+    if (id === 'settings') buildSettings();
+    if (id !== 'game') { Sound.play('title'); hideCoach(); }
+    if (Net.on && !['online', 'pick', 'game', 'rules', 'settings'].includes(id)) netLeave();
+    if (id === 'online') onlineUI(Net.on ? 'keep' : 'menu');
+  }
+
+  // ================================================================
+  // 對戰狀態
+  // ================================================================
+  let G = null;
+
+  // 開新局：還沒選動物就先到選角畫面
+  function newGame(opts) {
+    if (!opts.lineups) {
+      const tutorial = opts.mode === 'campaign' && opts.cap === 'fu' && !save.tutorial;
+      if (tutorial) return newGame({ ...opts, lineups: [BASE_LINEUP.slice(), AI.capLineup('fu')] });
+      return startPick(opts);
+    }
+    startGame(opts);
+  }
+
+  // ---------- 選出場動物 ----------
+  let PK = null;   // { opts, side, lineups, cur, info }
+  function startPick(opts) {
+    G = null;
+    PK = { opts, side: opts.mode === 'online' ? Net.me : 0, lineups: [null, null], cur: [], info: null };
+    if (opts.mode === 'pvp') return pickCover(0);
+    openPick();
+  }
+  function pickCover(side) {
+    showCoverMsg(side, side === 0
+      ? `先由<b>藍方</b>偷偷選出場動物。<br>請把手機交給藍方，橘方先別看喔！`
+      : `藍方選好了（內容保密）。<br>請把手機交給<b>橘方</b>選動物。`, () => openPick());
+  }
+  function openPick() {
+    const side = PK.side, o0 = PK.opts;
+    const prev = (PK.opts.prevLineup && PK.opts.prevLineup[side]) || (side === 0 || o0.mode === 'online' ? save.lineup : null) || BASE_LINEUP;
+    PK.cur = prev.filter(unlocked).slice(0, 3);
+    PK.info = PK.cur[0] || 'shiba';
+    const o = PK.opts;
+    $('pickTitle').textContent = o.mode === 'pvp' ? `${TEAM_TXT[side]}選出場動物` : '選擇出場動物';
+    $('pickLead').innerHTML = o.mode === 'pvp' ? '選 3 隻。對手看不到你選了什麼，開局才會揭曉。'
+      : o.mode === 'online' ? `你是<b>${TEAM_TXT[side]}</b>。選 3 隻，對手也在另一台裝置上偷偷挑選，開局才會揭曉。`
+      : `對手：<b>${CAP_INFO[o.cap].short}</b>。選 3 隻，牠也在偷偷挑選，開局才會揭曉。`;
+    show('pick', o.mode === 'campaign' ? 'stages' : o.mode === 'free' ? 'free' : 'title');
+    renderPick();
+  }
+  function renderPick() {
+    const side = PK.side;
+    $('pickSlots').innerHTML = SLOT_TXT.map((t, i) => {
+      const sp = PK.cur[i];
+      return `<button class="btn lslot ${sp ? '' : 'empty'}" data-i="${i}">${sp ? Art.pet(ART[sp], side) : '<span class="ph"></span>'}<b>${sp ? NAMES[sp] : '空位'}</b><small>${i + 1}. ${t}</small></button>`;
+    }).join('');
+    $('pickSlots').querySelectorAll('.lslot').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i;
+      if (PK.cur[i]) { PK.info = PK.cur[i]; PK.cur.splice(i, 1); sfx('cancel'); renderPick(); }
+    });
+    const g = $('pickGrid');
+    g.innerHTML = '';
+    for (const sp of SP_ORDER) {
+      const ok = unlocked(sp), k = PK.cur.indexOf(sp);
+      const b = document.createElement('button');
+      b.className = 'btn sp' + (k >= 0 ? ' sel' : '') + (ok ? '' : ' locked') + (side === 1 ? ' o' : '');
+      b.innerHTML = `${k >= 0 ? `<span class="no">${k + 1}</span>` : ''}${ok ? '' : '<span class="lock">未解鎖</span>'}${Art.pet(ART[sp])}<b>${NAMES[sp]}</b><span class="grp">${GROUP_TXT[SPECIES[sp].group]}</span>`;
+      b.setAttribute('aria-label', `${NAMES[sp]}${ok ? (k >= 0 ? '，已選' : '') : '，未解鎖'}`);
+      b.onclick = () => {
+        PK.info = sp;
+        if (!ok) { sfx('cancel'); renderPick(); return; }
+        if (k >= 0) { PK.cur.splice(k, 1); sfx('cancel'); }
+        else if (PK.cur.length < 3) { PK.cur.push(sp); sfx('select'); }
+        else { sfx('cancel'); }
+        renderPick();
+      };
+      g.appendChild(b);
+    }
+    const sp = PK.info;
+    let info = `<b>${NAMES[sp]}</b>（${GROUP_TXT[SPECIES[sp].group]}）：${SP_ROLE[sp]}<br>${MOVE_TXT[sp]}${CARRY_TXT}`;
+    if (!unlocked(sp)) info += `<br><span style="color:var(--bad)">打贏闖關的「${CAP_INFO[UNLOCK[sp]].short}」就能解鎖。</span>`;
+    else if (PK.cur.length === 3 && !PK.cur.includes(sp)) info += '<br><span style="color:var(--ink2)">隊伍已滿，先點一隻已選的動物拿掉。</span>';
+    $('pickInfo').innerHTML = info;
+    $('pickGo').disabled = PK.cur.length !== 3 || !!PK.sent;
+    if (PK.sent) $('pickGo').textContent = '已送出，等對手選好……';
+    else $('pickGo').textContent = PK.cur.length === 3 ? (PK.opts.mode === 'pvp' && side === 0 ? '選好了，換橘方' : '出發！') : `還要再選 ${3 - PK.cur.length} 隻`;
+  }
+  function onPickGo() {
+    if (!PK || PK.cur.length !== 3) return;
+    sfx('confirm');
+    const side = PK.side;
+    PK.lineups[side] = PK.cur.slice();
+    if ((side === 0 || PK.opts.mode === 'online') && PK.opts.mode !== 'pvp') { save.lineup = PK.cur.slice(); writeSave(); }
+    if (PK.opts.mode === 'online') {
+      const mine = PK.cur.slice(), me = Net.me, pk = PK;
+      pk.sent = true;
+      renderPick();
+      netWaitMsg('選好了！', '等對手選好出場動物', true);
+      netCommit(netPickKey(), mine, d => {
+        if (PK !== pk) return;
+        const ok = Array.isArray(d) && d.length === 3 && new Set(d).size === 3 && d.every(x => typeof x === 'string' && Object.prototype.hasOwnProperty.call(SPECIES, x));
+        if (!ok) return netLost('對手的出場動物資料不正確（可能兩邊版本不同），對戰中止。');
+        const lineups = [null, null];
+        lineups[me] = mine; lineups[1 - me] = d.slice();
+        PK = null;
+        $('netOv').classList.remove('on');
+        startGame({ mode: 'online', lineups, me });
+      });
+      return;
+    }
+    if (PK.opts.mode === 'pvp' && side === 0) { PK.side = 1; return pickCover(1); }
+    if (PK.opts.mode !== 'pvp') PK.lineups[1] = AI.capLineup(PK.opts.cap);
+    const o = { ...PK.opts, lineups: PK.lineups };
+    PK = null;
+    startGame(o);
+  }
+
+  function startGame(opts) {
+    const s = Engine.newGame(opts.lineups);
+    G = {
+      mode: opts.mode, cap: opts.cap || null, diff: opts.diff || 'normal', lineups: opts.lineups,
+      s, prev: null, lastMoves: null, lastEvents: null,
+      plan: [null, null], mv: [null, null], trap: [null, null], sel: null, peek: null,
+      inputSide: opts.me || 0, viewSide: opts.me || 0, phase: 'idle', me: opts.me || 0,
+      ai: null, model: AI.newModel(), log: [],
+      delivered: [[], []],
+      stats: { reads: 0, truths: 0, tells: 0 },
+      tutorial: opts.mode === 'campaign' && opts.cap === 'fu' && !save.tutorial,
+    };
+    buildBoard();
+    show('game');
+    Sound.play(G.mode === 'pvp' || G.mode === 'online' ? 'mikan' : G.cap);
+    setupCaptainRow();
+    render();
+    $('replayBtn').disabled = true;
+    if (G.mode === 'online') {
+      setSay('對手已就位', '');
+      coach(`陣容揭曉！對手帶了<b>${lineupTxt(G.lineups[1 - G.me])}</b>。你是<b>${TEAM_TXT[G.me]}</b>，你的地盤是下面兩排。`);
+    }
+    else if (G.mode !== 'pvp') {
+      setSay(CAP_INFO[G.cap].intro, null);
+      if (!G.tutorial) coach(`陣容揭曉！${CAP_INFO[G.cap].short}帶了<b>${lineupTxt(G.lineups[1])}</b>。`);
+      if (G.tutorial) coach('歡迎！你是<b>藍方</b>（下面、圓形項圈）。對面那罐是阿福的<b>小魚乾罐</b>，偷 1 份叼回<b>你的地盤</b>（下面兩排淺藍色）就得 1 分，先得 <b>2 分</b>就贏！');
+    }
+    else coach(`陣容揭曉！藍方帶了<b>${lineupTxt(G.lineups[0])}</b>；橘方帶了<b>${lineupTxt(G.lineups[1])}</b>。`);
+    const g0 = G;
+    setTimeout(() => { if (G === g0) startTurn(); }, G.mode === 'pvp' ? 100 : G.mode === 'online' ? 300 : 900);
+  }
+
+  // ---------- 棋盤 ----------
+  let cellEls = [], pieceEls = {}, treatLayer = null, trapLayer = null, arrowLayer = null, fxLayer = null;
+  function disp(cell) {
+    const r = (cell / W) | 0, c = cell % W;
+    return G.viewSide === 0 ? [r, c] : [H - 1 - r, W - 1 - c];
+  }
+  const pos = cell => { const [r, c] = disp(cell); return { left: (c * 100 / W) + '%', top: (r * 100 / H) + '%' }; };
+  const center = cell => { const [r, c] = disp(cell); return { x: (c + 0.5) * 100, y: (r + 0.5) * 100 }; };
+
+  function buildBoard() {
+    const b = $('board');
+    b.innerHTML = '';
+    cellEls = [];
+    pieceEls = {};
+    for (let cell = 0; cell < W * H; cell++) {
+      const el = document.createElement('button');
+      el.className = 'cell';
+      el.innerHTML = '<span class="dot" style="display:none"></span><span class="tdot"></span><span class="hint" style="display:none"></span>';
+      el.addEventListener('click', () => onCell(cell));
+      b.appendChild(el);
+      cellEls.push(el);
+    }
+    treatLayer = document.createElement('div'); b.appendChild(treatLayer);
+    trapLayer = document.createElement('div'); b.appendChild(trapLayer);
+    arrowLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    arrowLayer.setAttribute('class', 'arrow-layer');
+    arrowLayer.setAttribute('viewBox', `0 0 ${W * 100} ${H * 100}`);
+    b.appendChild(arrowLayer);
+    for (const p of G.s.pieces) {
+      const el = document.createElement('div');
+      el.className = 'piece';
+      b.appendChild(el);
+      pieceEls[p.id] = el;
+    }
+    fxLayer = document.createElement('div'); b.appendChild(fxLayer);
+  }
+
+  function renderCells() {
+    for (let cell = 0; cell < W * H; cell++) {
+      const el = cellEls[cell];
+      const r = (cell / W) | 0, c = cell % W;
+      const p = pos(cell);
+      el.style.left = p.left; el.style.top = p.top;
+      let cls = 'cell' + ((r + c) % 2 ? ' alt' : '');
+      if (inMyHalf(0, cell)) cls += ' home-b';
+      if (inMyHalf(1, cell)) cls += ' home-o';
+      el.className = cls;
+      el.querySelector('.dot').style.display = 'none';
+      el.querySelector('.hint').style.display = 'none';
+      el.setAttribute('aria-label', cellLabel(cell));
+    }
+  }
+  function cellLabel(cell) {
+    const r = (cell / W) | 0, c = cell % W;
+    const p = G.s.pieces.find(q => q.r === r && q.c === c);
+    let t = `第 ${r + 1} 排第 ${c + 1} 格`;
+    if (p) t += `，${owner(p.side)}${NAMES[p.sp]}${p.carry ? '（叼著零食）' : ''}${p.sleep ? '（休息中）' : ''}`;
+    for (let sd = 0; sd < 2; sd++) if (Engine.JAR[sd] === cell) t += `，${owner(sd)}零食罐（剩 ${G.s.jars[sd]} 份）`;
+    return t;
+  }
+
+  function renderPieces(s, opts = {}) {
+    for (const p of s.pieces) {
+      const el = pieceEls[p.id];
+      if (!opts.keepPos) { const q = pos(p.r * W + p.c); el.style.left = q.left; el.style.top = q.top; }
+      const carryKind = p.carry ? JAR_KIND[1 - p.side] : null;
+      const key = `${p.sp}${p.side}${carryKind}${p.sleep}`;
+      if (el.dataset.key !== key) { el.innerHTML = Art.piece(ART[p.sp], p.side, { carry: carryKind, sleep: p.sleep > 0 }); el.dataset.key = key; }
+      el.classList.toggle('sleep', p.sleep > 0);
+      el.classList.remove('sel', 'selectable', 'twitch');
+    }
+  }
+  // 兩個零食罐
+  function renderTreats(s) {
+    treatLayer.innerHTML = '';
+    for (let sd = 0; sd < 2; sd++) {
+      const el = document.createElement('div');
+      el.className = 'jar';
+      const q = pos(Engine.JAR[sd]); el.style.left = q.left; el.style.top = q.top;
+      el.innerHTML = Art.jarSVG(sd, s.jars[sd], JAR_KIND[sd]) + `<span class="n">${s.jars[sd]}</span>`;
+      treatLayer.appendChild(el);
+    }
+  }
+  // 陷阱圖示：list = [{ cell, side, cls }]
+  function renderTraps(list) {
+    trapLayer.innerHTML = '';
+    for (const t of list) {
+      if (t.cell < 0) continue;
+      const el = document.createElement('div');
+      el.className = 'trapmark ' + (t.cls || '');
+      const q = pos(t.cell); el.style.left = q.left; el.style.top = q.top;
+      el.innerHTML = Art.toySVG(t.side);
+      trapLayer.appendChild(el);
+    }
+  }
+
+  // 這一方在畫面上的稱呼
+  function who(side) {
+    if (G.mode === 'pvp') return TEAM_TXT[side];
+    if (G.mode === 'online') return side === G.me ? '你' : '對手';
+    return side === 0 ? '你' : CAP_INFO[G.cap].short;
+  }
+  function owner(side) { return who(side) + '的'; }
+
+  function renderScore() {
+    const team = side => {
+      const name = who(side);
+      let slots = '';
+      for (let i = 0; i < CONFIG.stealToWin; i++) {
+        const k = G.delivered[side][i];
+        slots += `<span class="slot ${k ? 'full' : ''}">${k ? Art.treatSVG(k) : ''}</span>`;
+      }
+      return `${Art.teamMark(side)}<span>${name}</span><span class="slots">${slots}</span>`;
+    };
+    // 上面放對面那一方（棋盤翻轉時也跟著換）
+    const top = 1 - G.viewSide;
+    $('teamO').innerHTML = team(top);
+    $('teamB').innerHTML = team(1 - top);
+    $('teamO').className = 'team ' + (top === 1 ? 'o' : 'b');
+    $('teamB').className = 'team ' + (top === 1 ? 'b' : 'o');
+    const t = G.s.turn;
+    const over = t > CONFIG.maxTurns;
+    $('turnInfo').innerHTML = (over ? `延長賽 第 ${t - CONFIG.maxTurns} 回合` : `第 ${Math.min(t, CONFIG.maxTurns)} 回合 / ${CONFIG.maxTurns}`) +
+      `<small>${G.mode === 'pvp' ? '兩人同機對戰' : G.mode === 'online' ? `連線對戰（你是${TEAM_TXT[G.me]}）` : Art.CAP_PAL[G.cap] ? `對手：${CAP_INFO[G.cap].short}（${DIFF_TXT[G.diff]}）` : ''}</small>`;
+  }
+
+  function render() {
+    renderCells();
+    renderPieces(G.s);
+    renderTreats(G.s);
+    renderTraps([]);
+    renderScore();
+    clearArrows();
+    if (G.phase === 'input') renderInput();
+    updateButtons();
+  }
+
+  // ---------- 隊長列 ----------
+  function setupCaptainRow() {
+    if (G.mode === 'online') {
+      const op = 1 - G.me;
+      $('portrait').innerHTML = Art.pet(op === 0 ? 'dog' : 'cat', op);
+      $('portrait').style.borderColor = op === 0 ? 'var(--blue)' : 'var(--orange)';
+      $('portrait').style.background = op === 0 ? 'var(--blue-l)' : 'var(--orange-l)';
+      $('capName').textContent = `對手（${TEAM_TXT[op]}）`;
+    } else if (G.mode === 'pvp') {
+      $('portrait').style.borderColor = 'var(--blue)';
+      $('portrait').style.background = 'var(--blue-l)';
+    } else {
+      $('portrait').style.borderColor = '';
+      $('portrait').style.background = '';
+      $('portrait').innerHTML = Art.portrait(G.cap, 'idle', 'C');
+      $('capName').textContent = Art.CAP_PAL[G.cap] && ({ fu: '柴犬阿福', mikan: '橘貓大人', kame: '老烏龜', nezu: '鼠小偷' })[G.cap];
+    }
+  }
+  function setSay(text, tell) {
+    $('capSay').textContent = text || '';
+    $('capTell').innerHTML = tell || '';
+  }
+  function showTell(tell) {
+    const t = tell;
+    $('portrait').innerHTML = Art.portrait(G.cap, t.cat, t.look || 'C');
+    let h = `<span class="tag">${Art.ICON[t.cat]}${GESTURE[t.cat]}</span>`;
+    if (t.look) h += `<span class="tag look">${Art.ICON[t.look]}${LOOK_TXT[t.look]}</span>`;
+    if (t.ear >= 0) {
+      const p = G.s.pieces[t.ear];
+      h += `<span class="tag look" style="background:#E9F6EE;color:var(--good)">${Art.ICON.ear}牠的${NAMES[p.sp]}耳朵抖了一下</span>`;
+      const el = pieceEls[t.ear]; el.classList.add('twitch'); sfx('twitch');
+    }
+    setSay('', h);
+    sfx('tell');
+  }
+
+  // ================================================================
+  // 回合流程
+  // ================================================================
+  async function startTurn() {
+    if (!G || G.s.over) return;
+    G.plan = [null, null]; G.mv = [null, null]; G.trap = [null, null]; G.sel = null; G.peek = null; G.ai = null;
+    if (G.mode === 'pvp') {
+      G.inputSide = G.s.turn % 2 === 1 ? 0 : 1;
+      showCover(G.inputSide, true);
+      return;
+    }
+    if (G.mode === 'online') {
+      if (Net.lost) return;
+      G.inputSide = G.viewSide = G.me;
+      G.phase = 'input';
+      render();
+      onlineSay();
+      return;
+    }
+    G.phase = 'think';
+    G.inputSide = 0; G.viewSide = 0;
+    render();
+    $('captainRow').classList.add('thinking');
+    setSay('想一想', '');
+    $('status').innerHTML = `${CAP_INFO[G.cap].short}正在想下一步……`;
+    await wait(450);
+    if (!G) return;
+    const t0 = performance.now();
+    G.ai = AI.thinkCap(G.s, 1, { captain: G.cap, difficulty: G.diff, model: G.model });
+    const used = performance.now() - t0;
+    if (used < 300) await wait(300 - used);
+    $('captainRow').classList.remove('thinking');
+    G.plan[1] = G.ai.act;
+    G.phase = 'input';
+    render();
+    showTell(G.ai.tell);
+    if (G.tutorial) {
+      if (G.s.turn === 1) coach('每回合，你和阿福會<b>同時偷偷出手</b>：① 選一隻動物走一步；② 在你的地盤放一個<b>玩具陷阱</b>。先點你的一隻動物看看。');
+      if (G.s.turn === 2) coach('看上面阿福的<b>小動作</b>和<b>眼睛方向</b>：牠在暗示這回合想做什麼、要往哪一邊。阿福很老實，通常是真的！把陷阱放在牠<b>可能落腳</b>的地方吧。');
+      if (G.s.turn === 4) coach('看不出規律？按下面的「<b>戰報紀錄</b>」，可以看到每回合的線索是真是假。');
+    }
+  }
+
+  // ---------- 操作 ----------
+  function onCell(cell) {
+    if (!G || G.phase !== 'input') return;
+    const side = G.inputSide;
+    const r = (cell / W) | 0, c = cell % W;
+    const p = G.s.pieces.find(q => q.r === r && q.c === c);
+    const g = Engine.grid(G.s);
+    // 已選動物、點到可走的格子 → 定目的地
+    if (G.sel != null) {
+      const sp = G.s.pieces[G.sel];
+      if (Engine.targets(G.s, sp, g).includes(cell)) {
+        G.mv[side] = [{ pid: sp.id, to: cell }];
+        G.sel = null; G.peek = null;
+        sfx('place');
+        renderInput();
+        if (G.tutorial && !G.tipTrap) { G.tipTrap = true; coach('接著放<b>玩具陷阱</b>：點你地盤上有<b>黃色虛線圈</b>的一格。對手的動物這回合如果剛好走到那格，就會被玩具吸引、<b>分心一回合</b>（叼著零食也送不回家）。'); }
+        return;
+      }
+    }
+    if (!p && G.sel == null || !p && !Engine.targets(G.s, G.s.pieces[G.sel], g).includes(cell)) {
+      if (Engine.trapCells(G.s, side, g).includes(cell)) {
+        G.trap[side] = G.trap[side] === cell ? null : cell;
+        G.sel = null; G.peek = null;
+        sfx(G.trap[side] == null ? 'cancel' : 'squeak');
+        renderInput();
+        if (G.tutorial && G.trap[side] != null && G.mv[side] && !G.tipGo) { G.tipGo = true; coach('按「<b>確認出動</b>」，就會和阿福一起揭曉！還可以改：再點別的動物或格子就好。'); }
+        return;
+      }      // 不能放陷阱的格子：說明原因
+      const why = cell === Engine.JAR[side] ? '這格是<b>你的零食罐</b>，不能放陷阱。'
+        : cell === G.s.lastTrap[side] ? '上回合的陷阱放在這格，<b>不能連續兩回合放同一格</b>，這回合請換一格。'
+        : !inMyHalf(side, cell) ? '陷阱只能放在<b>你的地盤</b>（你這邊兩排有顏色的格子）。' : '';
+      if (why) { G.sel = null; G.peek = null; renderInput(true); $('status').innerHTML = why; sfx('cancel'); return; }
+    }
+    if (p && p.side === side) {
+      if (p.sleep > 0) { G.sel = null; G.peek = null; $('status').innerHTML = `這隻${NAMES[p.sp]}在<b>休息</b>，下回合才能動。`; sfx('cancel'); renderInput(true); return; }
+      G.sel = G.sel === p.id ? null : p.id;
+      G.peek = null;
+      sfx(G.sel == null ? 'cancel' : 'select');
+      renderInput();
+      if (G.tutorial && G.sel != null && !G.tipSel) { G.tipSel = true; coach('亮藍點是牠能走的格子。格子上的小標籤：<b>「嚇」</b>能嚇跑對手、<b>「危」</b>會被嚇跑、<b>「!」</b>對手可能來攔截、<b>「擋」</b>推不動。點一格當目的地。'); }
+      return;
+    }
+    if (p && p.side !== side) {
+      G.peek = G.peek === p.id ? null : p.id;
+      sfx('click');
+      renderInput();
+      return;
+    }
+    G.peek = null;
+    renderInput();
+  }
+
+  // 兩隻搶同一格：1 = a 贏
+  function contest(a, b) {
+    const ga = SPECIES[a].group, gb = SPECIES[b].group;
+    if (ga === 'wall' || gb === 'wall') return 0;
+    if (ga === 'spiky') return gb === 'spiky' ? 0 : 1;
+    if (gb === 'spiky') return -1;
+    return Engine.beats(a, b);
+  }
+  function enemyReach(s, side, g) {
+    // 對手每隻可動的動物能到的格子
+    const reach = {};
+    for (const e of s.pieces) {
+      if (e.side === side || e.sleep > 0) continue;
+      for (const t of Engine.targets(s, e, g)) (reach[t] || (reach[t] = [])).push(e);
+    }
+    return reach;
+  }
+
+  function setHint(cell, cls, txt) {
+    const h = cellEls[cell].querySelector('.hint');
+    h.className = 'hint ' + cls; h.textContent = txt; h.style.display = '';
+  }
+
+  function renderInput(keepStatus) {
+    renderCells();
+    renderPieces(G.s, { keepPos: false });
+    clearArrows();
+    const side = G.inputSide, s = G.s, g = Engine.grid(s);
+    const danger = save.settings.danger && G.diff !== 'hard';
+    const reach = enemyReach(s, side, g);
+    for (const p of s.pieces) {
+      if (p.side === side && p.sleep === 0) pieceEls[p.id].classList.add(G.sel == null && !G.mv[side] ? 'selectable' : 'x');
+    }
+    // 自己受威脅的動物
+    if (danger) for (const p of s.pieces) {
+      if (p.side !== side) continue;
+      const cell = p.r * W + p.c;
+      if ((reach[cell] || []).some(e => meet(e.sp, p.sp) > 0)) setHint(cell, 'risk', '!');
+    }
+    let status = '';
+    // 可以放陷阱的格子
+    const tcs = Engine.trapCells(s, side, g);
+    if (G.sel == null && G.peek == null) for (const t of tcs) if (G.trap[side] !== t) cellEls[t].classList.add('trap-ok');
+    // 上回合放過的格子：標上「上回」，提醒這回合不能再放
+    const last = s.lastTrap[side];
+    if (G.sel == null && G.peek == null && last >= 0 && g[last] < 0) setHint(last, 'block', '上回');
+    renderTraps(G.trap[side] != null ? [{ cell: G.trap[side], side, cls: 'mine' }] : []);
+    if (G.sel != null) {
+      const p = s.pieces[G.sel];
+      pieceEls[p.id].classList.add('sel');
+      for (const t of Engine.targets(s, p, g)) {
+        const el = cellEls[t];
+        el.querySelector('.dot').style.display = 'block';
+        const o = g[t];
+        if (o >= 0) {
+          const b = meet(p.sp, s.pieces[o].sp);
+          setHint(t, b > 0 ? 'win' : b < 0 ? 'lose' : 'block', b > 0 ? '嚇' : b < 0 ? '危' : '擋');
+        } else if (t === Engine.JAR[1 - side] && s.jars[1 - side] > 0 && !p.carry) setHint(t, 'win', '偷');
+        else if (danger && (reach[t] || []).some(e => contest(e.sp, p.sp) > 0)) setHint(t, 'risk', '!');
+        else el.querySelector('.hint').style.display = 'none';
+      }
+      status = `<b>${NAMES[p.sp]}</b>：${MOVE_TXT[p.sp]}${p.carry ? '<b>' + CARRY_TXT + '</b>' : ''}`;
+    }
+    if (G.peek != null) {
+      const e = s.pieces[G.peek];
+      for (const t of Engine.targets(s, e, g)) {
+        const d = cellEls[t].querySelector('.dot');
+        d.style.display = 'block'; d.style.background = 'rgba(224,112,42,.6)';
+      }
+      status = `對手的<b>${NAMES[e.sp]}</b>${e.sleep ? '（休息中，這回合不能動）' : '可以走到橘點的格子'}。${MOVE_TXT[e.sp]}${e.carry ? CARRY_TXT : ''}`;
+    }
+    const mv = G.mv[side], trap = G.trap[side];
+    if (!status && (mv || trap != null)) {
+      let a = '';
+      if (mv && mv.length) {
+        const m = mv[0], p = s.pieces[m.pid];
+        cellEls[m.to].classList.add('target');
+        drawArrow(p.r * W + p.c, m.to, side, false);
+        const o = g[m.to];
+        let extra = '';
+        if (o >= 0) {
+          const b = meet(p.sp, s.pieces[o].sp);
+          extra = b > 0 ? `如果牠沒逃走，會<b>嚇跑對手的${NAMES[s.pieces[o].sp]}</b>。` : b < 0 ? `小心！對手的${NAMES[s.pieces[o].sp]}會<b>嚇跑你</b>。` : '推不動，會退回原位。';
+        } else if (m.to === Engine.JAR[1 - side] && s.jars[1 - side] > 0 && !p.carry) extra = '會<b>偷到零食</b>！';
+        else if (p.carry && inMyHalf(side, m.to)) extra = '會<b>把零食送回家</b>！';
+        a = `${NAMES[p.sp]}走到這一格。${extra}`;
+      } else if (mv) a = '這回合<b>原地等待</b>。';
+      else a = '① 還沒決定走法：點你的一隻動物，或按「原地等待」。';
+      if (trap != null) a += ` 陷阱放在${cellName(trap)}。`;
+      else if (tcs.length) a += ' ② 再點你地盤上<b>黃色虛線圈</b>的一格，放<b>玩具陷阱</b>：猜對手會踩哪裡！';
+      if (mv && (trap != null || !tcs.length)) a += ' 按「<b>確認出動</b>」。';
+      status = a;
+    }
+    if (!status && !keepStatus) {
+      const lead = G.mode === 'pvp' ? `<b>${TEAM_TXT[side]}</b>出手：` : '';
+      status = lead + '① 點你的一隻動物決定走法（或按「原地等待」）② 在你的地盤放一個玩具陷阱。點對手的動物可以看牠能走到哪裡。';
+    }
+    if (status) $('status').innerHTML = status;
+    updateButtons();
+  }
+
+  function updateButtons() {
+    const inp = G && G.phase === 'input';
+    const sd = G ? G.inputSide : 0;
+    const mv = inp ? G.mv[sd] : null;
+    $('goBtn').disabled = !ready(sd);
+    $('waitBtn').disabled = !inp;
+    $('waitBtn').classList.toggle('sel', !!(mv && !mv.length));
+    $('replayBtn').disabled = !(inp && G.prev);
+    $('logBtn').disabled = !G || !G.log.length || (G.phase !== 'input' && G.phase !== 'over');
+  }
+
+  // 這一方的指令是否完整（走法＋陷阱）
+  function ready(side) {
+    if (!G || G.phase !== 'input' || !G.mv[side]) return false;
+    return G.trap[side] != null || !Engine.trapCells(G.s, side).length;
+  }
+  function onWait() {
+    if (!G || G.phase !== 'input') return;
+    const side = G.inputSide;
+    if (G.mv[side] && !G.mv[side].length) { G.mv[side] = null; sfx('cancel'); }
+    else { G.mv[side] = []; G.sel = null; sfx('place'); }
+    renderInput();
+  }
+
+  async function onGo() {
+    if (!G || G.phase !== 'input') return;
+    const side = G.inputSide;
+    if (!ready(side)) return;
+    G.plan[side] = { moves: G.mv[side].map(m => ({ pid: m.pid, to: m.to })), trap: G.trap[side] != null ? G.trap[side] : -1 };
+    sfx('confirm');
+    hideCoach();
+    if (G.mode === 'online') {
+      const g = G, key = netTurnKey();
+      G.phase = 'netwait';
+      G.sel = null; G.peek = null;
+      render();
+      onlineSay();
+      netCommit(key, G.plan[side], d => {
+        if (G !== g || g.phase !== 'netwait') return;
+        const op = 1 - g.me;
+        const act = { moves: Array.isArray(d && d.moves) ? d.moves.map(m => ({ pid: m.pid | 0, to: m.to | 0 })) : [], trap: d && Number.isInteger(d.trap) ? d.trap : -1 };
+        let ok = false;
+        try { ok = Engine.isLegal(g.s, op, act); } catch (e) { ok = false; }
+        if (!ok) return netLost('對手送來的指令不合規則（可能兩邊版本不同），對戰中止。');
+        g.plan[op] = act;
+        reveal();
+      });
+      return;
+    }
+    if (G.mode === 'pvp') {
+      const other = 1 - side;
+      if (!G.plan[other]) {
+        G.phase = 'cover';
+        G.sel = null; G.peek = null;
+        G.inputSide = other;
+        showCover(other, false);
+        return;
+      }
+    }
+    await reveal();
+  }
+
+  // ---------- 兩人同機：交接畫面 ----------
+  let coverArm = 0, coverCb = null;
+  // 一般用途的遮擋卡（選角用）
+  function showCoverMsg(side, html, cb) {
+    $('coverPet').innerHTML = Art.pet(side === 0 ? 'dog' : 'cat', side);
+    $('coverTeam').innerHTML = `${Art.teamMark(side)} ${TEAM_TXT[side]}`;
+    $('coverTeam').style.color = side === 0 ? 'var(--blue-d)' : 'var(--orange-d)';
+    $('coverText').innerHTML = html;
+    $('coverBtn').textContent = '我準備好了（點兩下）';
+    $('coverNote').textContent = '為了避免交接時誤觸，要連點兩下才會打開。';
+    coverArm = 0; coverCb = cb;
+    $('cover').classList.add('on');
+    sfx('cover');
+  }
+  function showCover(side, first) {
+    G.phase = 'cover';
+    $('coverPet').innerHTML = Art.pet(side === 0 ? 'dog' : 'cat', side);
+    $('coverTeam').innerHTML = `${Art.teamMark(side)} ${TEAM_TXT[side]}`;
+    $('coverTeam').style.color = side === 0 ? 'var(--blue-d)' : 'var(--orange-d)';
+    $('coverText').innerHTML = first
+      ? `第 ${G.s.turn} 回合，這回合由<b>${TEAM_TXT[side]}</b>先出手。<br>請把手機交給${TEAM_TXT[side]}，${TEAM_TXT[1 - side]}先別看喔！`
+      : `${TEAM_TXT[1 - side]}已經出手了（內容保密）。<br>請把手機交給<b>${TEAM_TXT[side]}</b>。`;
+    $('coverBtn').textContent = '我準備好了（點兩下）';
+    $('coverNote').textContent = '為了避免交接時誤觸，要連點兩下才會打開。';
+    coverArm = 0;
+    $('cover').classList.add('on');
+    sfx('cover');
+  }
+  function onCoverBtn() {
+    if (coverCb) {
+      const now = Date.now();
+      if (now - coverArm > 1500) { coverArm = now; $('coverBtn').textContent = '再點一下打開'; sfx('click'); return; }
+      $('cover').classList.remove('on');
+      const cb = coverCb; coverCb = null; sfx('select'); cb();
+      return;
+    }
+    if (!G || G.phase !== 'cover') return;
+    const now = Date.now();
+    if (now - coverArm > 1500) { coverArm = now; $('coverBtn').textContent = '再點一下打開'; sfx('click'); return; }
+    $('cover').classList.remove('on');
+    G.viewSide = G.inputSide;
+    G.phase = 'input';
+    $('portrait').innerHTML = Art.pet(G.inputSide === 0 ? 'dog' : 'cat', G.inputSide);
+    $('portrait').style.borderColor = G.inputSide === 0 ? 'var(--blue)' : 'var(--orange)';
+    $('portrait').style.background = G.inputSide === 0 ? 'var(--blue-l)' : 'var(--orange-l)';
+    $('capName').textContent = '兩人同機對戰';
+    setSay(`輪到${TEAM_TXT[G.inputSide]}出手`, `<span class="tag" style="background:${G.inputSide === 0 ? 'var(--blue-l)' : 'var(--orange-l)'};color:${G.inputSide === 0 ? 'var(--blue-d)' : 'var(--orange-d)'}">你的地盤在下面兩排</span>`);
+    render();
+    sfx('select');
+  }
+
+  // ================================================================
+  // 揭曉
+  // ================================================================
+  function clearArrows() { if (arrowLayer) arrowLayer.innerHTML = ''; }
+  function drawArrow(from, to, side, strong) {
+    const a = center(from), b = center(to);
+    const col = side === 0 ? '#2F7DD1' : '#E0702A';
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const sx = a.x + ux * 26, sy = a.y + uy * 26, ex = b.x - ux * 30, ey = b.y - uy * 30;
+    const hw = 14;
+    const head = `${ex + ux * 18},${ey + uy * 18} ${ex - uy * hw},${ey + ux * hw} ${ex + uy * hw},${ey - ux * hw}`;
+    arrowLayer.insertAdjacentHTML('beforeend',
+      `<g opacity="${strong ? 0.95 : 0.8}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#fff" stroke-width="18" stroke-linecap="round"/><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="10" stroke-linecap="round" ${side === 1 ? 'stroke-dasharray="18 10"' : ''}/><polygon points="${head}" fill="${col}" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></g>`);
+  }
+  function fx(cell, text, color) {
+    const c = center(cell);
+    const el = document.createElement('div');
+    el.className = 'fx';
+    el.textContent = text;
+    el.style.left = (c.x / W) + '%'; el.style.top = (c.y / H) + '%';
+    if (color) el.style.color = color;
+    fxLayer.appendChild(el);
+    el.animate([{ transform: 'translate(-50%,-30%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-80%) scale(1.15)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-130%) scale(1)', opacity: 0 }], { duration: save.settings.calm ? 600 : 1100, easing: 'ease-out' });
+    setTimeout(() => el.remove(), 1200);
+  }
+
+  async function reveal(replay) {
+    const prev = replay ? G.prev : G.s;
+    const moves = replay ? G.lastMoves : [G.plan[0], G.plan[1]];
+    const r = replay ? { state: G.s, events: G.lastEvents } : Engine.resolve(prev, moves, true);
+    G.phase = 'reveal';
+    G.sel = null; G.peek = null;
+    const keepView = G.viewSide;
+    if (G.mode === 'pvp') G.viewSide = 0;
+    hideCoach();
+    // 揭曉前的畫面
+    const shown = Engine.clone(prev);
+    renderCells(); renderPieces(shown); renderTreats(shown); renderTraps([]); renderScore(); updateButtons();
+    $('status').innerHTML = '<b>揭曉！</b>';
+    if (G.mode === 'pvp') { $('portrait').innerHTML = Art.pet('mouse'); setSay('揭曉！', ''); }
+    if (G.mode === 'online') { setSay('揭曉！', ''); $('captainRow').classList.remove('thinking'); }
+    sfx('reveal');
+    for (let side = 0; side < 2; side++) {
+      const a = moves[side];
+      for (const m of a.moves) drawArrow(prev.pieces[m.pid].r * W + prev.pieces[m.pid].c, m.to, side, true);
+      if (!a.moves.length) { const home = Engine.HOME[side]; fx(home * W + 1, `${who(side)}等待`, side === 0 ? '#1D5FA6' : '#B5531A'); }
+    }
+    // 雙方的陷阱一起亮出來
+    renderTraps([0, 1].map(sd => ({ cell: moves[sd].trap, side: sd, cls: 'reveal' })));
+    if (moves.some(a => a.trap >= 0)) setTimeout(() => sfx('place'), 300);
+    await wait(1000);
+    clearArrows();
+    await animate(prev, r.state, r.events, moves);
+    renderTraps([]);
+    if (!replay) {
+      // 記錄零食種類
+      afterTurn(prev, r.state, r.events, moves);
+    }
+    G.viewSide = G.mode === 'pvp' ? keepView : G.mode === 'online' ? G.me : 0;
+    if (r.state.over && !replay) { G.phase = 'over'; render(); await wait(500); return finish(); }
+    if (replay) {
+      G.phase = 'input'; render();
+      if (G.ai) showTell(G.ai.tell);
+      else if (G.mode === 'online') onlineSay();
+      else { $('portrait').innerHTML = Art.pet(G.inputSide === 0 ? 'dog' : 'cat', G.inputSide); setSay(`輪到${TEAM_TXT[G.inputSide]}出手`, ''); }
+      return;
+    }
+    startTurn();
+  }
+
+  async function animate(prev, next, events, moves) {
+    const evBy = (t, pid) => events.find(e => e.t === t && e.pid === pid);
+    // 第一段：移動、撞牆
+    let anyMove = false;
+    const isWall = id => id >= 0 && SPECIES[prev.pieces[id].sp].group === 'wall';
+    for (let side = 0; side < 2; side++) for (const m of moves[side].moves) {
+      const p = prev.pieces[m.pid], el = pieceEls[p.id];
+      const from = p.r * W + p.c;
+      const mv = evBy('move', p.id), bump = evBy('bump', p.id), sc = evBy('scare', p.id);
+      if (mv) { const q = pos(mv.to); el.style.left = q.left; el.style.top = q.top; sfx('step', STEP[p.sp]); anyMove = true; }
+      else if (bump) {
+        const [r1, c1] = disp(from), [r2, c2] = disp(bump.to);
+        el.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${(c2 - c1) * 45}%, ${(r2 - r1) * 45}%)` }, { transform: 'translate(0,0)' }], { duration: 520, easing: 'ease-in-out' });
+        setTimeout(() => sfx(isWall(bump.by) ? 'bonk' : 'bump'), 240);
+        setTimeout(() => fx(bump.to, isWall(bump.by) ? '咚！' : '碰！', '#7A6A60'), 240);
+        anyMove = true;
+      } else if (sc && sc.at !== from) {
+        const q = pos(sc.at); el.style.left = q.left; el.style.top = q.top; sfx('step', STEP[p.sp]); anyMove = true;
+      }
+    }
+    if (anyMove) await wait(560);
+    // 踩到玩具陷阱
+    const traps = events.filter(e => e.t === 'trap');
+    if (traps.length) {
+      for (const e of traps) {
+        fx(e.cell, '踩到玩具！', '#B07A00');
+        sfx('squeak');
+        pieceEls[e.pid].animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-12deg) scale(1.08)' }, { transform: 'rotate(12deg)' }, { transform: 'rotate(0)' }], { duration: 520 });
+      }
+      await wait(750);
+    }
+    // 第二段：嚇跑
+    const scares = events.filter(e => e.t === 'scare');
+    if (scares.length) {
+      for (const e of scares) {
+        const el = pieceEls[e.pid];
+        fx(e.at, '嚇！');
+        sfx('scare');
+        el.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: 'translate(0,-40%) rotate(-14deg)' }, { transform: 'translate(0,0) rotate(10deg)' }, { transform: 'translate(0,0) rotate(0)' }], { duration: 480 });
+      }
+      await wait(520);
+      for (const e of scares) {
+        const el = pieceEls[e.pid];
+        const q = pos(e.home);
+        el.style.transition = 'left .6s ease-in, top .6s ease-in';
+        el.style.left = q.left; el.style.top = q.top;
+        setTimeout(() => { el.style.transition = ''; }, 650);
+        sfx('flee');
+      }
+      if (events.some(e => e.t === 'drop')) sfx('drop');
+      renderTreatsMid(prev, next, events);
+      await wait(680);
+    }
+    // 第三段：偷到、送達
+    for (const e of events.filter(e => e.t === 'steal')) {
+      fx(e.cell, '偷到了！', '#B5531A');
+      sfx('pick');
+    }
+    renderTreats(next);
+    renderPieces(next, { keepPos: true });
+    const delivers = events.filter(e => e.t === 'deliver');
+    if (events.some(e => e.t === 'steal')) await wait(450);
+    for (const e of delivers) {
+      const p = next.pieces[e.pid];
+      fx(p.r * W + p.c, '送達！', '#2E9E5B');
+      sfx('deliver');
+    }
+    if (delivers.length) await wait(700);
+    renderPieces(next);
+  }
+  function renderTreatsMid(prev, next, events) {
+    const s = Engine.clone(prev);
+    for (const e of events) if (e.t === 'drop') s.jars[1 - prev.pieces[e.pid].side]++;
+    renderTreats(s);
+  }
+
+  function afterTurn(prev, next, events, moves) {
+    for (const e of events) {
+      if (e.t === 'deliver') G.delivered[e.side].push(JAR_KIND[1 - e.side]);
+    }
+    // 戰報
+    const entry = { turn: prev.turn, tell: G.ai ? G.ai.tell : null, lines: [], results: [], truth: null };
+    for (let side = 0; side < 2; side++) entry.lines.push(describe(prev, side, moves[side]));
+    entry.results = events.map(e => resultText(prev, e)).filter(Boolean);
+    if (!entry.results.length) entry.results.push('雙方各走各的，沒有碰面，也沒人踩到陷阱。');
+    if (G.ai) {
+      const truthCat = G.ai.cat, truthLook = AI.lookOf(moves[1]);
+      entry.truth = G.ai.tell.cat === truthCat && (G.ai.tell.look == null || G.ai.tell.look === truthLook);
+      G.stats.tells++; if (entry.truth) G.stats.truths++;
+      // 讓電腦記住你的習慣、你多相信線索
+      let followed = false;
+      try { followed = AI.judgeFollowed(prev, 1, G.ai.tell, moves[0]); } catch (e) { /* 判斷失敗就當作沒跟 */ }
+      AI.observe(G.model, prev, 0, moves[0], { followed });
+    }
+    if (events.some(e => e.t === 'scare' && e.by >= 0 && prev.pieces[e.by].side === 0)) G.stats.reads++;
+    if (events.some(e => e.t === 'trap' && prev.pieces[e.pid].side === 1)) G.stats.reads++;
+    G.log.unshift(entry);
+    G.prev = prev; G.s = next; G.lastMoves = moves; G.lastEvents = events;
+    if (G.mode === 'online') netSync(prev.turn, next);
+    // 教學提示
+    if (G.tutorial) {
+      if (events.some(e => e.t === 'scare') && !G.tipScare) { G.tipScare = true; coach('<b>狗嚇跑貓、貓嚇跑老鼠、老鼠嚇跑狗</b>。被嚇跑的動物會回家<b>休息一回合</b>，叼著的零食也會掉回罐子裡。'); }
+      else if (events.some(e => e.t === 'trap') && !G.tipTrapHit) { G.tipTrapHit = true; coach('有動物<b>踩到玩具陷阱</b>了！牠會分心、下一回合不能動。猜中對手落腳的位置，就能絆住牠。'); }
+      else if (events.some(e => e.t === 'steal' && prev.pieces[e.pid].side === 0) && !G.tipPick) { G.tipPick = true; coach('偷到零食了！叼著零食會<b>變慢</b>，只能走 1 格。快叼回<b>你的地盤</b>（下面兩排）！'); }
+    }
+  }
+
+  const DIRS = { '-1,0': '上', '1,0': '下', '0,-1': '左', '0,1': '右', '-1,-1': '左上', '-1,1': '右上', '1,-1': '左下', '1,1': '右下' };
+  function describe(s, side, a) {
+    const nm = who(side);
+    const trap = a.trap >= 0 ? `；陷阱放在${cellName(a.trap)}` : '';
+    if (!a.moves.length) return `${nm}：原地等待${trap}`;
+    const m = a.moves[0], p = s.pieces[m.pid];
+    const dr = ((m.to / W) | 0) - p.r, dc = (m.to % W) - p.c;
+    const n = Math.max(Math.abs(dr), Math.abs(dc));
+    const dir = Math.abs(dr) === Math.abs(dc) || dr === 0 || dc === 0 ? DIRS[`${Math.sign(dr)},${Math.sign(dc)}`] + (n > 1 ? ` ${n} 格` : '') : `跳到${cellName(m.to)}`;
+    return `${nm}：${NAMES[p.sp]}${dir.startsWith('跳') ? '' : '往'}${dir}${trap}`;
+  }
+  function resultText(s, e) {
+    const P = s.pieces;
+    const nm = id => owner(P[id].side) + NAMES[P[id].sp];
+    if (e.t === 'scare') return e.by < 0 ? `${nm(e.pid)}被玩具嚇回家了！` : SPECIES[P[e.by].sp].group === 'spiky' ? `${nm(e.pid)}被${nm(e.by)}刺到，逃回家！` : `${nm(e.by)}嚇跑了${nm(e.pid)}！`;
+    if (e.t === 'bump') return SPECIES[P[e.by].sp].group === 'wall' ? `${nm(e.pid)}撞到${NAMES[P[e.by].sp]}，退回原位。` : `${nm(e.pid)}和${nm(e.by)}撞在一起，退回原位。`;
+    if (e.t === 'trap') return `${nm(e.pid)}踩到玩具陷阱，分心一回合！`;
+    if (e.t === 'steal') return `${nm(e.pid)}偷到零食！`;
+    if (e.t === 'drop') return `${nm(e.pid)}嚇得把零食掉回罐子裡。`;
+    if (e.t === 'deliver') return `${nm(e.pid)}把零食送回家！`;
+    return '';
+  }
+
+  // ---------- 結束 ----------
+  function finish() {
+    const s = G.s;
+    const w = s.winner;
+    let title, cls, say;
+    if (G.mode === 'pvp') {
+      title = w == null ? '和局' : `${TEAM_TXT[w]}獲勝！`;
+      cls = 'win'; say = '';
+    } else if (G.mode === 'online') {
+      title = w == null ? '和局' : w === G.me ? '你贏了！' : '你輸了……';
+      cls = w === G.me ? 'win' : w == null ? '' : 'lose';
+      say = '';
+    } else {
+      title = w === 0 ? '你贏了！' : w === 1 ? '你輸了……' : '和局';
+      cls = w === 0 ? 'win' : w === 1 ? 'lose' : '';
+      say = `${CAP_INFO[G.cap].short}：「${w === 0 ? CAP_INFO[G.cap].lose : w === 1 ? CAP_INFO[G.cap].win : '下次再分高下！'}」`;
+      $('portrait').innerHTML = Art.portrait(G.cap, w === 1 ? 'happy' : 'sad', 'C');
+    }
+    if (s.byScares) say = '延長賽後仍平手，由嚇跑對手次數較多的一方獲勝。' + (say ? '<br>' + say : '');
+    sfx(G.mode === 'pvp' || w === G.me ? 'win' : 'lose');
+    $('resultTitle').textContent = title;
+    $('resultTitle').className = 'result-title ' + cls;
+    $('resultSay').innerHTML = say;
+    $('resultPets').innerHTML = G.mode === 'pvp' || G.mode === 'online'
+      ? Art.pet('dog', 0, { eyes: w === 0 ? 'closed' : 'open', mouth: w === 0 ? 'tongue' : 'o' }) + Art.pet('cat', 1, { eyes: w === 1 ? 'closed' : 'open', mouth: w === 1 ? 'tongue' : 'o' })
+      : Art.pet('dog', 0, { eyes: w === 0 ? 'closed' : 'open', mouth: w === 0 ? 'tongue' : 'o' }) + Art.portrait(G.cap, w === 1 ? 'happy' : 'sad', 'C');
+    const nm = who;
+    let st = `<div>偷回零食<br><b>${nm(0)} ${s.score[0]}：${s.score[1]} ${nm(1)}</b></div><div>嚇跑對手<br><b>${nm(0)} ${s.scares[0]}：${s.scares[1]} ${nm(1)}</b></div><div>回合數<br><b>${s.turn - 1}</b></div>`;
+    if (G.mode !== 'pvp' && G.mode !== 'online') st += `<div>對手線索說真話<br><b>${G.stats.truths} / ${G.stats.tells} 次</b></div>`;
+    $('resultStats').innerHTML = st;
+    $('netNote').textContent = '';
+    const btns = $('resultBtns');
+    btns.innerHTML = '';
+    const add = (txt, cls2, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls2; b.textContent = txt; b.onclick = () => { sfx('click'); $('resultOv').classList.remove('on'); fn(); }; btns.appendChild(b); };
+    const again = { prevLineup: G.lineups };
+    if (G.mode === 'campaign') {
+      if (w === 0) {
+        const fresh = !save.cleared[G.cap];
+        save.cleared[G.cap] = true;
+        const newSp = Object.keys(UNLOCK).find(k => UNLOCK[k] === G.cap);
+        if (fresh && newSp) $('resultSay').innerHTML += `<div class="unlock-new">${Art.pet(ART[newSp], 0)}解鎖新夥伴：${NAMES[newSp]}！</div>`;
+        const i = CAP_ORDER.indexOf(G.cap);
+        if (i === CAP_ORDER.length - 1) $('resultSay').innerHTML += '<br><b>恭喜全部破關！你是讀心大師！</b>';
+        add('回到選關', '', () => show('stages'));
+        if (i < CAP_ORDER.length - 1) add('下一關', 'primary', () => newGame({ mode: 'campaign', cap: CAP_ORDER[i + 1], ...again }));
+      } else {
+        add('回到選關', '', () => show('stages'));
+        add('再挑戰', 'primary', () => newGame({ mode: 'campaign', cap: G.cap, ...again }));
+      }
+    } else if (G.mode === 'online') {
+      add('離開房間', '', () => { netLeave(); show('title'); });
+      const b = document.createElement('button');
+      b.className = 'btn primary'; b.id = 'againBtn';
+      b.textContent = '再來一局';
+      b.onclick = () => { sfx('click'); netAgain(); };
+      btns.appendChild(b);
+      netResultNote();
+    } else {
+      add('回到標題', '', () => show('title'));
+      add('再來一局', 'primary', () => newGame({ mode: G.mode, cap: G.cap, diff: G.diff, ...again }));
+    }
+    if (G.tutorial) save.tutorial = true;
+    writeSave();
+    updateButtons();
+    setTimeout(() => $('resultOv').classList.add('on'), 400);
+  }
+
+  // ---------- 戰報 ----------
+  function openLog() {
+    if (!G) return;
+    const list = $('logList');
+    $('logHint').style.display = G.mode === 'pvp' || G.mode === 'online' ? 'none' : '';
+    list.innerHTML = G.log.length ? G.log.map(e => {
+      let tell = '';
+      if (e.tell) {
+        tell = `<div>線索：${GESTURE[e.tell.cat]}${e.tell.look ? '，' + LOOK_TXT[e.tell.look] : ''}（${MEANING[e.tell.cat]}）
+          <span class="truth ${e.truth ? 'y' : 'n'}">→ ${e.truth ? '是真的' : '是假的！'}</span></div>`;
+      }
+      return `<div class="log-item"><div class="t">第 ${e.turn} 回合</div>${tell}<div>${e.lines.join('<br>')}</div><div style="color:var(--ink2)">${e.results.join(' ')}</div></div>`;
+    }).join('') : '<p>還沒有紀錄。</p>';
+    $('logOv').classList.add('on');
+  }
+
+  // ---------- 教學 ----------
+  const coachQ = [];
+  function coach(html) {
+    coachQ.push(html);
+    if (!$('coach').classList.contains('on')) nextCoach();
+  }
+  function nextCoach() {
+    const h = coachQ.shift();
+    if (!h) { $('coach').classList.remove('on'); return; }
+    $('coachPet').innerHTML = Art.pet('dog', 0, { mouth: 'tongue' });
+    $('coachText').innerHTML = h;
+    $('coach').classList.add('on');
+  }
+  function hideCoach() { coachQ.length = 0; $('coach').classList.remove('on'); }
+
+  // ================================================================
+  // 其他頁面
+  // ================================================================
+  function buildStages() {
+    const list = $('stageList');
+    list.innerHTML = '';
+    CAP_ORDER.forEach((cap, i) => {
+      const locked = i > 0 && !save.cleared[CAP_ORDER[i - 1]];
+      const b = document.createElement('button');
+      b.className = 'btn stage' + (locked ? ' locked' : '');
+      b.innerHTML = `${Art.portrait(cap, 'idle', 'C')}<div class="meta"><b>第 ${i + 1} 關　${({ fu: '柴犬阿福', mikan: '橘貓大人', kame: '老烏龜', nezu: '鼠小偷' })[cap]}</b>
+        <small>${locked ? '先打贏上一關才能挑戰' : CAP_INFO[cap].desc}</small><small>過關獎勵：解鎖${NAMES[Object.keys(UNLOCK).find(k => UNLOCK[k] === cap)]}</small></div>${save.cleared[cap] ? '<span class="badge">已過關</span>' : ''}`;
+      b.onclick = () => { sfx(locked ? 'cancel' : 'click'); if (!locked) newGame({ mode: 'campaign', cap }); };
+      list.appendChild(b);
+    });
+  }
+
+  let freeCap = 'fu', freeDiff = 'normal';
+  function buildFree() {
+    const g = $('freeCaps');
+    g.innerHTML = '';
+    for (const cap of CAP_ORDER) {
+      const b = document.createElement('button');
+      b.className = 'btn pick' + (cap === freeCap ? ' sel' : '');
+      b.innerHTML = `${Art.portrait(cap, 'idle', 'C')}<span>${({ fu: '柴犬阿福', mikan: '橘貓大人', kame: '老烏龜', nezu: '鼠小偷' })[cap]}</span>`;
+      b.onclick = () => { freeCap = cap; sfx('select'); buildFree(); };
+      g.appendChild(b);
+    }
+    $('freeDiff').querySelectorAll('.btn').forEach(b => b.classList.toggle('sel', b.dataset.d === freeDiff));
+    $('freeDesc').innerHTML = CAP_INFO[freeCap].desc + '<br>' + ({ easy: '簡單：電腦比較常手滑，也不太記你的習慣。', normal: '普通：和闖關一樣的強度。', hard: '困難：電腦想得更深、更會記你的習慣，而且<b>沒有危險提示</b>。' })[freeDiff];
+  }
+
+  function buildRules() {
+    const mini = (sp) => {
+      const fake = { pieces: [{ id: 0, side: -1, sp, r: 2, c: 2, carry: false, sleep: 0 }] };
+      const g = new Array(W * H).fill(-1); g[12] = 0;
+      const ts = Engine.targets(fake, fake.pieces[0], g);
+      let h = '<div class="mini">';
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+        const cell = r * W + c;
+        if (r === 2 && c === 2) h += `<i>${Art.pet(ART[sp])}</i>`;
+        else {
+          const far = Math.max(Math.abs(r - 2), Math.abs(c - 2)) === 2;
+          h += `<i class="${ts.includes(cell) ? (far ? 'j' : 'd') : ''}"></i>`;
+        }
+      }
+      return h + '</div>';
+    };
+    $('rulesBody').innerHTML = `
+      <section><h3>目標</h3><p>雙方各有一個<b>零食罐</b>。偷對方罐子裡的零食，叼回<b>自己的地盤</b>（你是藍方，地盤是下面兩排淺藍色）就得 1 分。先得 <b>${CONFIG.stealToWin} 分</b>的一方獲勝。</p>
+        <p>自己的動物<b>不能站在自家罐子上</b>，只能在旁邊守著，猜對手什麼時候衝進來。</p></section>
+      <section><h3>每回合</h3><p>雙方<b>同時偷偷</b>決定兩件事，然後一起揭曉：</p>
+        <p>① <b>走一步</b>：選一隻動物走一步，或原地等待。<br>② <b>放玩具陷阱</b>：在自己地盤的空格放一個會叫的玩具（不能連續兩回合放同一格，上回合放過的格子會標上「上回」）。對手的動物這回合如果剛好走到那格，就會<b>分心一回合</b>不能動，叼著的零食這回合也送不回家。陷阱只有這一回合有效。</p>
+        <p>對手會先露出一個<b>小動作</b>和<b>眼睛方向</b>，暗示牠想做什麼、往哪一邊。但牠可能在騙你！</p></section>
+      <section><h3>選出場動物</h3><p>每局開始前，從 8 種動物中挑 <b>3 隻</b>（同一種只能選一隻）。第 1、2 隻站在罐子左右，第 3 隻站在罐子前面。雙方同時偷偷挑選，開局才揭曉。</p>
+        <p>一開始可以選柴犬、貓、老鼠、烏龜；在闖關打贏隊長，就能解鎖哈士奇、暹羅貓、刺蝟、兔子。</p></section>
+      <section><h3>八種動物怎麼走</h3>
+        <p>每一種都可以叼零食，但<b>叼著零食時只能走 1 格</b>。</p>
+        ${SP_ORDER.map(sp => `<div class="mv">${mini(sp)}<div><b>${NAMES[sp]}</b>（${GROUP_TXT[SPECIES[sp].group]}）：${MOVE_TXT[sp]}</div></div>`).join('')}
+        <p style="color:var(--ink2)">藍點是走 1 格，橘圈是衝刺或跳躍。老鼠的「鑽」要中間剛好有一隻動物才能用，所以圖上沒畫。</p></section>
+      <section><h3>碰面了誰贏？</h3>
+        <div class="cycle">${Art.pet('dog')}嚇跑${Art.pet('cat')}嚇跑${Art.pet('mouse')}嚇跑${Art.pet('dog')}</div>
+        <p><b>狗系</b>（柴犬、哈士奇）嚇跑<b>貓系</b>（貓、暹羅貓），貓系嚇跑<b>小動物系</b>（老鼠、兔子），小動物系嚇跑狗系。</p>
+        <p><b>烏龜</b>：誰都推不動牠，牠也嚇不跑別人。和牠搶同一格，烏龜會站上去。<br><b>刺蝟</b>：誰走進牠的格子、和牠搶同一格或擦身而過，都會被刺回家（烏龜除外）；但牠自己走進別人的格子會被擋回來。</p>
+        <p>同陣營碰在一起，雙方都退回原位。兩隻搶同一格、走進對方站的格子、或擦身而過，都算碰面。</p>
+        <p>被嚇跑的動物會<b>回家休息一回合</b>，叼著的零食會<b>掉回原本的罐子</b>。</p></section>
+      <section><h3>零食</h3><p>走到對方的罐子上就會偷到一份。叼著零食會<b>變慢</b>，只能走 1 格。每個罐子有 ${CONFIG.jarSnacks} 份零食。</p></section>
+      <section><h3>勝負</h3><p>先得 ${CONFIG.stealToWin} 分的一方獲勝。${CONFIG.maxTurns} 回合後分數高的一方獲勝；平手就進入延長賽（最多 ${CONFIG.overtime} 回合），先得分的贏；還是平手，就比誰嚇跑對手比較多次。</p></section>
+      <section><h3>對手的小動作</h3>
+        <p><b>甩尾巴、壓低身體</b>：想嚇跑你的動物</p>
+        <p><b>盯著零食、舔嘴巴</b>：想去偷零食，或叼零食回家</p>
+        <p><b>縮頭、耳朵往後</b>：想撤退或防守</p>
+        <p><b>打哈欠</b>：想原地等待</p>
+        <p><b>眼睛瞄向左／中／右</b>：這一步要走到棋盤的哪一區（左兩欄、正中間、右兩欄）。</p>
+        <p>每位對手說真話的程度不一樣。打開「戰報紀錄」可以檢查牠過去的線索是真是假。</p></section>
+      <section><h3>小提示</h3><p>點對手的動物，可以看到牠這回合能走到哪裡。格子上的標籤：<b>嚇</b>＝能嚇跑對手、<b>偷</b>＝能偷零食、<b>危</b>＝會被嚇跑、<b>!</b>＝對手可能來攔截、<b>擋</b>＝推不動。</p>
+        <p>對手的陷阱只會放在<b>牠的地盤</b>（上面兩排）。闖進去之前，想想牠會猜你踩哪一格！</p></section>`;
+  }
+
+  function buildSettings() {
+    const st = save.settings;
+    $('settingsBody').innerHTML = `
+      <div class="set-row"><span>音樂音量</span><input type="range" min="0" max="1" step="0.05" value="${st.music}" id="setMusic" aria-label="音樂音量"></div>
+      <div class="set-row"><span>音效音量</span><input type="range" min="0" max="1" step="0.05" value="${st.sfx}" id="setSfx" aria-label="音效音量"></div>
+      <div class="set-row"><span>危險提示（困難模式一律關閉）</span><button class="switch ${st.danger ? 'on' : ''}" data-k="danger" aria-label="危險提示"></button></div>
+      <div class="set-row"><span>減少動畫</span><button class="switch ${st.calm ? 'on' : ''}" data-k="calm" aria-label="減少動畫"></button></div>
+      <div class="set-row"><span>大字體</span><button class="switch ${st.big ? 'on' : ''}" data-k="big" aria-label="大字體"></button></div>
+      <div class="set-row" style="border:none"><span>清除闖關進度</span><button class="btn" id="resetBtn" style="min-height:40px">清除</button></div>`;
+    $('setMusic').oninput = e => { st.music = +e.target.value; Sound.setVolumes(st.music, st.sfx); writeSave(); };
+    $('setSfx').oninput = e => { st.sfx = +e.target.value; Sound.setVolumes(st.music, st.sfx); writeSave(); };
+    $('setSfx').onchange = () => sfx('select');
+    $('settingsBody').querySelectorAll('.switch').forEach(b => b.onclick = () => {
+      st[b.dataset.k] = !st[b.dataset.k]; b.classList.toggle('on', st[b.dataset.k]);
+      applySettings(); writeSave(); sfx('click');
+    });
+    let armed = 0;
+    $('resetBtn').onclick = () => {
+      const b = $('resetBtn');
+      if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = '再點一次確認'; sfx('click'); return; }
+      save.cleared = {}; save.tutorial = false; save.lineup = BASE_LINEUP.slice(); writeSave(); sfx('cancel');
+      b.textContent = '已清除'; b.disabled = true;
+    };
+  }
+  function applySettings() {
+    document.body.classList.toggle('calm', save.settings.calm);
+    document.body.classList.toggle('big', save.settings.big);
+    Sound.setVolumes(save.settings.music, save.settings.sfx);
+  }
+
+  // ================================================================
+  // 連線對戰（PeerJS：兩台裝置直接相連，配對伺服器只用來找到對方）
+  // 防偷看：每次出手先送「封存碼」（指令＋亂數的 SHA-256），
+  //         雙方都封存後才送出內容，收到後比對封存碼。
+  // 規則判定沒有隨機，雙方各自結算；每回合再比對一次棋盤是否一致。
+  // ================================================================
+  const NET_CFG = Object.assign({
+    lib: 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js',
+    qr: 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.js',
+    prefix: 'maohai-snacks-',
+    peer: {},          // 測試時可改用自己的配對伺服器 { host, port, path, secure }
+  }, window.MAOHAI_NET || {});
+  const PROTO = 1;     // 連線資料格式的版本；規則或格式改了就加 1
+  const NO_RTC = '這個瀏覽器或頁面不能連線。如果是在 Claude 的預覽視窗裡打開的，請改用網址版（GitHub Pages）的遊戲。';
+
+  // ---------- SHA-256（自己算，不依賴 https） ----------
+  const SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function sha256(str) {
+    const src = new TextEncoder().encode(str), L = src.length, n = ((L + 9 + 63) >> 6) << 6;
+    const m = new Uint8Array(n); m.set(src); m[L] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(n - 8, Math.floor(L / 0x20000000)); dv.setUint32(n - 4, (L * 8) >>> 0);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const w = new Int32Array(64), ror = (x, k) => (x >>> k) | (x << (32 - k));
+    for (let i = 0; i < n; i += 64) {
+      for (let t = 0; t < 16; t++) w[t] = dv.getInt32(i + t * 4);
+      for (let t = 16; t < 64; t++) {
+        const a = w[t - 15], b = w[t - 2];
+        w[t] = (w[t - 16] + (ror(a, 7) ^ ror(a, 18) ^ (a >>> 3)) + w[t - 7] + (ror(b, 17) ^ ror(b, 19) ^ (b >>> 10))) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[t] + w[t]) | 0;
+        const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((x, k) => { H[k] = (H[k] + x) | 0; });
+    }
+    return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  function randHex(nBytes) {
+    const a = new Uint8Array(nBytes);
+    try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < nBytes; i++) a[i] = Math.random() * 256 | 0; }
+    return Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  // ---------- 狀態 ----------
+  const Net = {
+    tok: 0, on: false, role: '', me: 0, code: '', peer: null, conn: null, open: false, started: false,
+    lost: false, lostMsg: '', box: {}, sync: {}, want: [false, false], game: 0, lastRx: 0, beat: 0, joinTimer: 0,
+  };
+  const netTurnKey = () => `t${Net.game}-${G ? G.s.turn : 0}`;
+  const netPickKey = () => `p${Net.game}`;
+
+  function netSupported() {
+    try {
+      if (typeof RTCPeerConnection === 'undefined') return false;
+      const pc = new RTCPeerConnection(); pc.close();
+      return true;
+    } catch (e) { return false; }
+  }
+  const scriptP = {};
+  function loadScript(src) {
+    if (!scriptP[src]) scriptP[src] = new Promise((ok, no) => {
+      const el = document.createElement('script');
+      el.src = src; el.async = true;
+      el.onload = ok;
+      el.onerror = () => { delete scriptP[src]; el.remove(); no(new Error('load ' + src)); };
+      document.head.appendChild(el);
+    });
+    return scriptP[src];
+  }
+  const PeerCls = () => window.Peer || (window.peerjs && window.peerjs.Peer);
+  async function getPeer() { if (!PeerCls()) await loadScript(NET_CFG.lib); return PeerCls(); }
+
+  // ---------- 連線畫面 ----------
+  function netLink() {
+    if (!/^https?:$/.test(location.protocol) || !Net.code) return '';
+    return location.href.split('#')[0] + '#join-' + Net.code;
+  }
+  function onlineUI(st, msg) {
+    if (st === 'keep') return;
+    const main = $('onMain'), room = $('onRoom'), out = $('onMsg');
+    out.className = 'on-msg';
+    if (st === 'menu' || st === 'err') {
+      main.hidden = false; room.hidden = true;
+      out.textContent = msg || '';
+      return;
+    }
+    main.hidden = true; room.hidden = false; out.textContent = '';
+    if (st === 'busy') {
+      $('onRoomHead').textContent = ''; $('onRoomCode').textContent = ''; $('onQR').innerHTML = ''; $('onShare').hidden = true;
+      $('onState').innerHTML = `<span class="dots">${msg}</span>`;
+    }
+    if (st === 'room') {
+      $('onRoomHead').textContent = '你的房號';
+      $('onRoomCode').textContent = Net.code;
+      $('onState').innerHTML = '<span class="dots">把房號告訴朋友，等對方加入</span>';
+      const link = netLink();
+      $('onShare').hidden = !link;
+      $('onQR').innerHTML = '';
+      if (link) loadScript(NET_CFG.qr).then(() => {
+        if (!Net.on || netLink() !== link) return;
+        const q = window.qrcode(0, 'M'); q.addData(link); q.make();
+        $('onQR').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: '邀請連結的 QR 碼' });
+      }).catch(() => { /* 沒有 QR 碼也能用房號加入 */ });
+    }
+    if (st === 'joined') { $('onQR').innerHTML = ''; $('onShare').hidden = true; $('onState').innerHTML = '<b style="color:var(--good)">朋友加入了！</b>準備選出場動物'; }
+  }
+  function netShare() {
+    const link = netLink(); if (!link) return;
+    const out = $('onMsg');
+    const copied = () => { out.className = 'on-msg ok'; out.textContent = '已複製邀請連結，貼給朋友就可以了。'; };
+    const manual = () => { out.className = 'on-msg ok'; out.textContent = '邀請連結：' + link; };
+    if (navigator.share) return navigator.share({ title: '毛孩搶零食', text: `來玩毛孩搶零食！房號 ${Net.code}`, url: link }).catch(() => { /* 取消分享 */ });
+    try { navigator.clipboard.writeText(link).then(copied, manual); } catch (e) { manual(); }
+  }
+
+  // ---------- 開房／加入 ----------
+  async function netHost() {
+    if (!netSupported()) return onlineUI('err', NO_RTC);
+    netReset();
+    Object.assign(Net, { on: true, role: 'host', me: 0 });
+    const tok = Net.tok;
+    onlineUI('busy', '正在開房間');
+    let Peer;
+    try { Peer = await getPeer(); } catch (e) { if (tok === Net.tok) { netReset(); onlineUI('err', '連線元件下載失敗，請確認網路後再試一次。'); } return; }
+    if (tok !== Net.tok) return;
+    let tries = 0;
+    const open = () => {
+      const code = String(100000 + Math.floor(Math.random() * 900000));
+      let P;
+      try { P = new Peer(NET_CFG.prefix + code, { debug: 0, ...NET_CFG.peer }); } catch (e) { netReset(); return onlineUI('err', NO_RTC); }
+      Net.peer = P;
+      P.on('open', () => { if (tok === Net.tok) { Net.code = code; onlineUI('room'); } });
+      P.on('connection', c => {
+        if (tok !== Net.tok) return;
+        if (Net.conn) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { /* 略過 */ } setTimeout(() => c.close(), 800); }); return; }
+        netSetup(c);
+        // 對方一直連不進來（例如網路擋住），就放掉，讓別人可以加入
+        setTimeout(() => { if (tok === Net.tok && Net.conn === c && !Net.open) { try { c.close(); } catch (e) { /* 略過 */ } Net.conn = null; } }, 20000);
+      });
+      P.on('error', e => {
+        if (tok !== Net.tok) return;
+        if (e.type === 'unavailable-id' && ++tries < 5) { P.destroy(); return open(); }
+        netPeerErr(e);
+      });
+      P.on('disconnected', () => {
+        // 和配對伺服器斷了：還沒開始對戰就試著重連（對戰中不需要配對伺服器）
+        if (tok === Net.tok && !Net.open) setTimeout(() => { try { if (tok === Net.tok && !P.destroyed && P.disconnected) P.reconnect(); } catch (e) { /* 略過 */ } }, 1500);
+      });
+    };
+    open();
+  }
+  async function netJoin(raw) {
+    const code = String(raw || '').replace(/\D/g, '');
+    if (code.length !== 6) return onlineUI('err', '房號是 6 位數字，請再確認一次。');
+    if (!netSupported()) return onlineUI('err', NO_RTC);
+    netReset();
+    Object.assign(Net, { on: true, role: 'guest', me: 1, code });
+    const tok = Net.tok;
+    onlineUI('busy', `正在連到房間 ${code}`);
+    let Peer;
+    try { Peer = await getPeer(); } catch (e) { if (tok === Net.tok) { netReset(); onlineUI('err', '連線元件下載失敗，請確認網路後再試一次。'); } return; }
+    if (tok !== Net.tok) return;
+    let P;
+    try { P = new Peer({ debug: 0, ...NET_CFG.peer }); } catch (e) { netReset(); return onlineUI('err', NO_RTC); }
+    Net.peer = P;
+    P.on('open', () => {
+      if (tok !== Net.tok) return;
+      netSetup(P.connect(NET_CFG.prefix + code, { reliable: true, serialization: 'json' }));
+      Net.joinTimer = setTimeout(() => { if (tok === Net.tok && !Net.open) netLost('連不上這個房間。請確認房號正確，而且房主還停在等待畫面。'); }, 20000);
+    });
+    P.on('error', e => { if (tok === Net.tok) netPeerErr(e); });
+  }
+  function netPeerErr(e) {
+    const t = e && e.type;
+    if (Net.open && t !== 'peer-unavailable') return;   // 已經直接相連了，配對伺服器的問題不影響對戰
+    const msg = t === 'peer-unavailable' ? '找不到這個房間。請確認房號正確，而且房主還停在等待畫面。'
+      : t === 'browser-incompatible' ? NO_RTC
+      : ['network', 'server-error', 'socket-error', 'socket-closed'].includes(t) ? '連不上配對伺服器，請確認網路後再試一次。如果是在 Claude 的預覽視窗裡打開的，那裡不能連線，請改用網址版的遊戲。'
+      : `連線出了問題（${t || '未知'}），請再試一次。`;
+    netLost(msg);
+  }
+  function netSetup(c) {
+    const tok = Net.tok;
+    Net.conn = c;
+    c.on('open', () => {
+      if (tok !== Net.tok) return;
+      Net.open = true; Net.lastRx = Date.now();
+      clearTimeout(Net.joinTimer);
+      netSend({ t: 'hi', v: PROTO });
+      clearInterval(Net.beat);
+      Net.beat = setInterval(netBeat, 3000);
+      if (Net.role === 'host') onlineUI('joined');
+      else onlineUI('busy', '連上了！準備選出場動物');
+    });
+    c.on('data', m => { if (tok === Net.tok && Net.conn === c) netRecv(m); });
+    c.on('close', () => { if (tok === Net.tok && Net.conn === c && Net.open) netLost('和對手的連線中斷了。'); });
+    c.on('error', () => { if (tok === Net.tok && Net.conn === c && Net.open) netLost('和對手的連線出了問題。'); });
+  }
+  function netSend(m) { try { if (Net.conn && Net.open) Net.conn.send(m); } catch (e) { /* 送不出去就等心跳偵測 */ } }
+  function netBadge(on) { $('netBadge').classList.toggle('on', !!on); }
+  function netBeat() {
+    if (!Net.open || Net.lost) return;
+    netSend({ t: 'ping' });
+    const gap = Date.now() - Net.lastRx;
+    netBadge(gap > 9000);
+    if (gap > 45000) netLost('和對手的連線中斷了（對方太久沒有回應）。');
+  }
+
+  // ---------- 收訊 ----------
+  function netBox(k) { return Net.box[k] || (Net.box[k] = {}); }
+  function netRecv(m) {
+    Net.lastRx = Date.now(); netBadge(false);
+    if (!m || typeof m !== 'object' || Net.lost) return;
+    switch (m.t) {
+      case 'ping': return;
+      case 'hi':
+        if (m.v !== PROTO) return netLost('雙方的遊戲版本不同，請兩邊都重新整理網頁再試一次。');
+        if (Net.started) return;
+        Net.started = true;
+        sfx('confirm');
+        setTimeout(() => { if (Net.on && !Net.lost) startPick({ mode: 'online' }); }, 900);
+        return;
+      case 'full': return netLost('這個房間已經有人在玩了，請朋友開一個新房間。');
+      case 'bye': return netLost('對手離開了房間。');
+      case 'c': {
+        if (typeof m.k !== 'string' || typeof m.h !== 'string') return;
+        const b = netBox(m.k);
+        if (b.theirH) return;
+        b.theirH = m.h;
+        netTry(m.k);
+        onTheirCommit(m.k);
+        return;
+      }
+      case 'r': {
+        const b = Net.box[m.k];
+        if (!b || !b.theirH || b.theirD !== undefined || typeof m.j !== 'string' || typeof m.s !== 'string') return;
+        if (sha256(m.j + '|' + m.s) !== b.theirH) return netLost('對手打開的指令和封存的不一樣，對戰中止。');
+        try { b.theirD = JSON.parse(m.j); } catch (e) { return netLost('對手送來的資料壞掉了，對戰中止。'); }
+        netTry(m.k);
+        return;
+      }
+      case 'sync': {
+        if (typeof m.k !== 'string') return;
+        const r = Net.sync[m.k] || (Net.sync[m.k] = {});
+        r.theirs = m.h;
+        netSyncCheck(m.k);
+        return;
+      }
+      case 'again':
+        Net.want[1 - Net.me] = true;
+        netResultNote();
+        netAgainCheck();
+        return;
+    }
+  }
+
+  // ---------- 封存＋打開 ----------
+  function netCommit(k, d, cb) {
+    const j = JSON.stringify(d), salt = randHex(16);
+    const b = netBox(k);
+    b.mine = { j, s: salt }; b.cb = cb;
+    netSend({ t: 'c', k, h: sha256(j + '|' + salt) });
+    netTry(k);
+  }
+  function netTry(k) {
+    const b = Net.box[k];
+    if (!b) return;
+    // 雙方都封存了，才把自己的內容送出去
+    if (b.mine && b.theirH && !b.sent) { b.sent = true; netSend({ t: 'r', k, j: b.mine.j, s: b.mine.s }); }
+    if (b.sent && b.theirD !== undefined && !b.done) { b.done = true; const cb = b.cb, d = b.theirD; setTimeout(() => { if (!Net.lost && cb) cb(d); }, 0); }
+  }
+  function onTheirCommit(k) {
+    if (G && G.mode === 'online' && k === netTurnKey() && G.phase === 'input') { onlineSay(); sfx('twitch'); }
+    if (PK && PK.opts.mode === 'online' && !PK.sent && k === netPickKey()) $('pickLead').innerHTML += '<br><b style="color:var(--good)">對手已經選好了！</b>';
+  }
+  function netSync(turn, st) {
+    const k = `${Net.game}-${turn}`, h = sha256(JSON.stringify(st));
+    const r = Net.sync[k] || (Net.sync[k] = {});
+    r.mine = h;
+    netSend({ t: 'sync', k, h });
+    netSyncCheck(k);
+  }
+  function netSyncCheck(k) {
+    const r = Net.sync[k];
+    if (r && r.mine && r.theirs && r.mine !== r.theirs) netLost('雙方的棋盤對不上（可能兩邊遊戲版本不同），對戰中止。');
+  }
+
+  // ---------- 對戰中的提示 ----------
+  function onlineSay() {
+    if (!G || G.mode !== 'online') return;
+    const b = Net.box[netTurnKey()], theirs = !!(b && b.theirH);
+    if (G.phase === 'netwait') {
+      $('captainRow').classList.toggle('thinking', !theirs);
+      setSay(theirs ? '對手也出手了！' : '對手還在想', '');
+      const mine = G.plan[G.me] ? describe(G.s, G.me, G.plan[G.me]) : '';
+      $('status').innerHTML = (theirs ? '<b>揭曉中……</b>' : '你的指令已封存，等對手出手<span class="dots"></span>') + (mine ? `<br><small>${mine}</small>` : '');
+    } else {
+      $('captainRow').classList.remove('thinking');
+      setSay(theirs ? '對手已經出手了！' : '對手正在想……',
+        theirs ? '<span class="tag" style="background:#E9F6EE;color:var(--good)">對手的指令已封存，輪到你決定了</span>' : '');
+    }
+  }
+
+  // ---------- 浮層 ----------
+  function netShowOv(title, html, btns) {
+    $('netPet').innerHTML = Art.pet(Net.me === 0 ? 'dog' : 'cat', Net.me);
+    $('netTitle').textContent = title;
+    $('netText').innerHTML = html;
+    const box = $('netBtns');
+    box.innerHTML = '';
+    for (const [txt, cls, fn] of btns) {
+      const b = document.createElement('button');
+      b.className = 'btn ' + cls; b.textContent = txt;
+      b.onclick = () => { sfx('click'); $('netOv').classList.remove('on'); fn(); };
+      box.appendChild(b);
+    }
+    $('netOv').classList.add('on');
+  }
+  function netWaitMsg(title, text) {
+    netShowOv(title, `<span class="dots">${text}</span>`, [['離開房間', '', () => { netLeave(); G = null; PK = null; show('title'); }]]);
+  }
+
+  // ---------- 斷線／離開 ----------
+  function netReset() {
+    Net.tok++;
+    clearInterval(Net.beat); clearTimeout(Net.joinTimer);
+    const P = Net.peer, c = Net.conn;
+    Object.assign(Net, { on: false, role: '', peer: null, conn: null, open: false, started: false, lost: false, lostMsg: '', box: {}, sync: {}, want: [false, false], game: 0, code: '' });
+    netBadge(false);
+    setTimeout(() => { try { if (c) c.close(); } catch (e) { /* 略過 */ } try { if (P) P.destroy(); } catch (e) { /* 略過 */ } }, 300);
+  }
+  function netLeave() {
+    if (Net.open && !Net.lost) netSend({ t: 'bye' });
+    netReset();
+    $('netOv').classList.remove('on');
+  }
+  function netLost(msg) {
+    if (!Net.on || Net.lost) return;
+    Net.lost = true; Net.lostMsg = msg;
+    clearInterval(Net.beat); netBadge(false);
+    if (!Net.started) { netReset(); if (screen !== 'online') show('online', 'title'); onlineUI('err', msg); sfx('cancel'); return; }
+    sfx('cancel');
+    if (G && G.mode === 'online' && G.s.over) { netResultNote(); return; }   // 已經分出勝負：結果畫面上註明就好
+    if (G && G.mode === 'online') G.phase = 'over';
+    $('captainRow').classList.remove('thinking');
+    netShowOv('連線中斷', msg, [['回到標題', 'primary', () => { netReset(); G = null; PK = null; show('title'); }]]);
+  }
+
+  // ---------- 再來一局 ----------
+  function netAgain() {
+    if (!Net.on || Net.lost) return;
+    Net.want[Net.me] = true;
+    netSend({ t: 'again' });
+    netResultNote();
+    netAgainCheck();
+  }
+  function netAgainCheck() {
+    if (!Net.want[0] || !Net.want[1] || !G || !G.s.over) return;
+    Net.want = [false, false];
+    Net.game++;
+    const prev = G.lineups;
+    $('resultOv').classList.remove('on');
+    $('netOv').classList.remove('on');
+    G = null;
+    startPick({ mode: 'online', prevLineup: prev });
+  }
+  function netResultNote() {
+    const b = $('againBtn'), note = $('netNote');
+    if (!b) return;
+    if (Net.lost || !Net.on) { b.disabled = true; note.textContent = Net.lostMsg || '對手已經離開了。'; }
+    else if (Net.want[Net.me]) { b.disabled = true; b.textContent = '等對手答應……'; note.textContent = '已邀請對手再來一局。'; }
+    else if (Net.want[1 - Net.me]) { b.textContent = '好，再來一局'; note.textContent = '對手想再來一局！'; }
+    else note.textContent = '';
+  }
+
+
+  // ================================================================
+  // 初始化
+  // ================================================================
+  function init() {
+    applySettings();
+    $('titlePets').innerHTML = Art.pet('dog', 0) + Art.pet('cat', 1) + Art.pet('mouse', 0);
+    document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+      sfx('click');
+      const go = b.dataset.go;
+      if (go === 'pvp') return newGame({ mode: 'pvp' });
+      if (go === 'free') buildFree();
+      show(go, 'title');
+    });
+    document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { sfx('click'); const to = backTo[screen] || 'title'; show(to); if (to === 'game' && G) { Sound.play(G.mode === 'pvp' || G.mode === 'online' ? 'mikan' : G.cap); render(); } });
+    $('onHost').onclick = () => { sfx('confirm'); netHost(); };
+    $('onJoin').onclick = () => { sfx('confirm'); netJoin($('onCode').value); };
+    $('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') { sfx('confirm'); netJoin($('onCode').value); } });
+    $('onCode').addEventListener('input', () => { const v = $('onCode').value.replace(/\D/g, '').slice(0, 6); if (v !== $('onCode').value) $('onCode').value = v; });
+    $('onCancel').onclick = () => { sfx('cancel'); netLeave(); onlineUI('menu'); };
+    $('onShare').onclick = () => { sfx('click'); netShare(); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) Net.lastRx = Date.now(); });
+    // 邀請連結：網址最後是 #join-123456 就直接加入
+    const joinHash = () => {
+      const jm = /^#join-(\d{6})$/.exec(location.hash);
+      if (!jm) return;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 改不了網址也沒關係 */ }
+      if (G && G.mode === 'online' && !G.s.over) return;   // 正在連線對戰中就不理它
+      G = null; PK = null;
+      $('resultOv').classList.remove('on'); $('netOv').classList.remove('on'); $('cover').classList.remove('on');
+      show('online', 'title');
+      $('onCode').value = jm[1];
+      netJoin(jm[1]);
+    };
+    window.addEventListener('hashchange', joinHash);
+    window.addEventListener('pagehide', () => { if (Net.open && !Net.lost) netSend({ t: 'bye' }); });
+    joinHash();
+    document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { sfx('click'); b.closest('.overlay').classList.remove('on'); });
+    $('freeDiff').querySelectorAll('.btn').forEach(b => b.onclick = () => { freeDiff = b.dataset.d; sfx('select'); buildFree(); });
+    $('freeStart').onclick = () => { sfx('confirm'); newGame({ mode: 'free', cap: freeCap, diff: freeDiff }); };
+    $('waitBtn').onclick = onWait;
+    $('goBtn').onclick = onGo;
+    $('logBtn').onclick = () => { sfx('click'); openLog(); };
+    $('replayBtn').onclick = () => { if (G && G.phase === 'input' && G.prev) { sfx('click'); reveal(true); } };
+    $('menuBtn').onclick = () => { sfx('click'); $('restartBtn').hidden = !!(G && G.mode === 'online'); $('quitBtn').textContent = G && G.mode === 'online' ? '離開房間' : '回到標題'; $('menuOv').classList.add('on'); };
+    $('helpBtn').onclick = () => { sfx('click'); show('rules', 'game'); };
+    $('ovRules').onclick = () => { $('menuOv').classList.remove('on'); show('rules', 'game'); };
+    $('ovSettings').onclick = () => { $('menuOv').classList.remove('on'); show('settings', 'game'); };
+    $('restartBtn').onclick = () => { $('menuOv').classList.remove('on'); hideCoach(); const o = G; G = null; newGame({ mode: o.mode, cap: o.cap, diff: o.diff, lineups: o.lineups }); };
+    $('pickGo').onclick = onPickGo;
+    $('quitBtn').onclick = () => { $('menuOv').classList.remove('on'); if (G && G.mode === 'online') netLeave(); G = null; show('title'); };
+    $('coverBtn').onclick = onCoverBtn;
+    $('coachBtn').onclick = () => { sfx('click'); nextCoach(); };
+    // 第一次點擊後才能出聲（瀏覽器規定）
+    const unlock = () => { Sound.init(); Sound.setVolumes(save.settings.music, save.settings.sfx); if (screen !== 'game') Sound.play('title'); };
+    document.addEventListener('pointerdown', unlock, { once: false, passive: true });
+    document.addEventListener('visibilitychange', () => Sound.pause(document.hidden));
+    document.addEventListener('keydown', e => {
+      if (!G || screen !== 'game' || G.phase !== 'input') return;
+      if (e.key === 'Enter' && !$('goBtn').disabled) onGo();
+      if (e.key === 'w' || e.key === 'W') onWait();
+    });
+    Sound.play('title');
+  }
+
+  return { init, get G() { return G; } };
+})();
+
+document.addEventListener('DOMContentLoaded', App.init);
+</script>
+</body>
+</html>
