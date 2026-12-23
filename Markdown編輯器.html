@@ -176,6 +176,24 @@ svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
 .preview .math-error { cursor: help; }
 [data-theme=dark] .preview .math-error, [data-theme=dark] .math-view .math-error { color: #ff9d94; }
 
+.side-tabs { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; } .side-tabs .seg { flex: 1; } .side-tabs .seg button { flex: 1; }
+.full { width: 100%; margin-bottom: 8px; }
+#doc-list { margin: 4px 0 12px; }
+.doc { display: flex; align-items: center; border-radius: 6px; } .doc:hover { background: var(--hover); } .doc:has([aria-current]) { background: var(--accent-soft); }
+.doc > button:first-child { flex: 1; min-width: 0; min-height: 46px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.doc b, .doc small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .doc b { font-size: 14.5px; font-weight: 600; } .doc small { font-size: 12.5px; color: var(--muted); }
+.doc .btn { flex: none; color: var(--muted); }
+@media (hover: hover) { .doc .btn { opacity: 0; } .doc:hover .btn, .doc .btn:focus-visible { opacity: 1; } }
+
+/* 表格編輯視窗 */
+dialog.huge { width: min(980px, calc(100vw - 24px)); }
+.tbl-tools { display: flex; align-items: center; gap: 1px; margin: 0 -6px 10px; overflow-x: auto; scrollbar-width: none; } .tbl-tools .btn { flex: none; font-size: 14px; padding: 0 8px; } .tbl-tools .btn.icon { padding: 0; }
+.tbl-wrap { max-height: 52dvh; overflow: auto; margin-bottom: 10px; border: 1px solid var(--line); }
+#tbl-grid { border-collapse: collapse; min-width: 100%; }
+#tbl-grid td, #tbl-grid th { min-width: 110px; padding: 0; border: 1px solid var(--line); vertical-align: top; } #tbl-grid th { background: var(--bar); }
+#tbl-grid .now { box-shadow: inset 0 0 0 2px var(--accent); }
+#tbl-grid textarea { display: block; width: 100%; min-height: 38px; padding: 7px 9px; border: 0; outline: 0; resize: none; overflow: hidden; background: none; color: inherit; font: 15px/1.6 var(--ui); } #tbl-grid th textarea { font-weight: 700; }
+
 /* 公式視窗 */
 #d-math textarea { min-height: 84px; padding: 9px 10px; resize: vertical; font-family: var(--mono); line-height: 1.6; }
 .math-view { display: grid; place-items: center; min-height: 92px; max-height: 32dvh; margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bar); font-size: 19px; }
@@ -293,7 +311,8 @@ dialog p { margin: 0 0 12px; }
 </head>
 <body>
 <header class="top">
-  <button class="btn wide-only" data-act="outline" data-i="outline" data-tip="顯示文件大綱" aria-pressed="false"><span class="txt">大綱</span></button>
+  <button class="btn wide-only" data-act="docs" data-i="docs" data-tip="我的文件清單" aria-pressed="false"><span class="txt">文件</span></button>
+  <button class="btn wide-only" data-act="outline" data-i="outline" data-tip="這份文件的大綱" aria-pressed="false"><span class="txt">大綱</span></button>
   <div class="name">
     <input id="name" aria-label="檔案名稱" spellcheck="false" autocomplete="off" maxlength="120">
     <small id="status"></small>
@@ -330,7 +349,7 @@ dialog p { margin: 0 0 12px; }
   <span class="gap"></span>
   <button class="btn icon" data-act="link" data-i="link" data-tip="插入連結" data-key="Ctrl+K"></button>
   <button class="btn icon" data-act="image" data-i="image" data-tip="插入圖片"></button>
-  <button class="btn icon" data-menu="m-table" data-i="table" data-tip="插入表格"></button>
+  <button class="btn icon" data-menu="m-table" data-i="table" data-tip="插入或編輯表格"></button>
   <button class="btn icon" data-act="math" data-i="math" data-tip="插入數學公式" data-key="Ctrl+M"></button>
   <button class="btn icon" data-fmt="hr" data-i="hr" data-tip="分隔線"></button>
   <button class="btn icon" data-fmt="code" data-i="code" data-tip="行內程式碼"></button>
@@ -341,7 +360,17 @@ dialog p { margin: 0 0 12px; }
 </div>
 
 <main class="work">
-  <nav class="outline" id="outline" aria-label="文件大綱" hidden></nav>
+  <aside class="outline" id="panel" aria-label="側欄" hidden>
+    <div class="side-tabs"><div class="seg" role="group" aria-label="側欄內容"><button data-act="docs">文件</button><button data-act="outline">大綱</button></div><button class="btn icon" data-act="panel-close" data-i="close" data-tip="關閉"></button></div>
+    <div id="pane-docs">
+      <button class="btn line full" data-act="new" data-i="new">新增文件</button>
+      <input class="field full" id="doc-q" type="search" placeholder="搜尋文件" aria-label="搜尋文件" hidden>
+      <div id="doc-list"></div>
+      <button class="btn line full" id="backup" data-act="backup" data-i="save">全部備份</button>
+      <p>文件只存在這個瀏覽器。清除瀏覽資料會一併刪除，重要內容請存檔或備份。</p>
+    </div>
+    <nav id="outline" aria-label="文件大綱" hidden></nav>
+  </aside>
   <div class="panes" id="panes">
     <section class="pane edit" id="edit-pane" aria-label="編輯區">
       <div class="sheet">
@@ -401,6 +430,7 @@ dialog p { margin: 0 0 12px; }
 
 <div class="menu" id="m-export" popover>
   <button data-act="save" data-i="save"><span>Markdown 檔（.md）</span><kbd>Ctrl+S</kbd></button>
+  <button data-act="docx" data-i="word"><span>Word 檔（.docx）</span><small>標題、表格、圖片、公式都能在 Word 裡繼續編輯</small></button>
   <button data-act="print" data-i="print"><span>列印或存成 PDF</span><kbd>Ctrl+P</kbd><small>列印視窗的印表機選「另存為 PDF」，文字清晰、可選取</small></button>
   <button data-act="pdf" data-i="pdf"><span>直接下載 PDF</span><small>一鍵完成，但內容是圖片，文字不能選取，需要網路</small></button>
   <button data-act="html" data-i="html"><span>網頁檔（.html）</span><small>圖片與版面都包在同一個檔案</small></button>
@@ -412,9 +442,9 @@ dialog p { margin: 0 0 12px; }
   <button class="narrow-only" data-act="new" data-i="new"><span>新增空白文件</span></button>
   <button class="narrow-only" data-act="open" data-i="open"><span>開啟檔案</span></button>
   <button data-act="save-as" data-i="save"><span>另存新檔</span><kbd>Ctrl+Shift+S</kbd></button>
-  <button data-act="restore" data-i="undo"><span>找回上一份文件</span><small id="prev-name"></small></button>
   <button data-act="sample" data-i="new"><span>載入範例文件</span></button>
   <hr>
+  <button class="narrow-only" data-act="docs" data-i="docs"><span>我的文件</span></button>
   <button class="narrow-only" data-act="outline" data-i="outline"><span>文件大綱</span></button>
   <button class="narrow-only" data-act="settings" data-i="sliders"><span>版面設定</span></button>
   <button data-act="theme" data-i="theme"><span id="theme-label"></span></button>
@@ -434,6 +464,16 @@ dialog p { margin: 0 0 12px; }
   <label>或輸入圖片網址<input class="field" name="url" inputmode="url" placeholder="https://" autocomplete="off" required></label>
   <label>圖片說明<input class="field" name="text" autocomplete="off"></label>
   <footer><button type="button" class="btn line" data-close>取消</button><button class="btn main" value="ok">插入</button></footer></form></dialog>
+<dialog id="d-table" class="wide huge"><form method="dialog"><h2>編輯表格</h2>
+  <div class="tbl-tools" role="toolbar" aria-label="表格工具">
+    <button type="button" class="btn" data-tbl="row-up" data-i="tup">上方加列</button><button type="button" class="btn" data-tbl="row-down" data-i="tdown">下方加列</button>
+    <button type="button" class="btn" data-tbl="col-left" data-i="tleft">左側加欄</button><button type="button" class="btn" data-tbl="col-right" data-i="tright">右側加欄</button><span class="gap"></span>
+    <button type="button" class="btn" data-tbl="row-del" data-i="trash">刪除列</button><button type="button" class="btn" data-tbl="col-del" data-i="trash">刪除欄</button><span class="gap"></span>
+    <button type="button" class="btn icon" data-tbl="left" data-i="aleft" title="靠左" aria-label="靠左"></button><button type="button" class="btn icon" data-tbl="center" data-i="acenter" title="置中" aria-label="置中"></button><button type="button" class="btn icon" data-tbl="right" data-i="aright" title="靠右" aria-label="靠右"></button>
+  </div>
+  <div class="tbl-wrap"><table id="tbl-grid"></table></div>
+  <p class="or">Tab 到右邊一格，Enter 到下面一格，Shift+Enter 在格子裡換行。可以直接貼上從 Excel 複製的內容。</p>
+  <footer><button type="button" class="btn line" data-close>取消</button><button class="btn main" value="ok" id="tbl-ok">完成</button></footer></form></dialog>
 <dialog id="d-math" class="wide"><form method="dialog"><h2 id="math-title">插入數學公式</h2>
   <div class="math-view" id="math-view" aria-live="polite"></div>
   <label>公式語法<textarea class="field" id="math-tex" spellcheck="false" autocapitalize="off" placeholder="點下面的按鈕，或直接輸入，例如 x^2 + y^2 = r^2"></textarea></label>
@@ -441,7 +481,7 @@ dialog p { margin: 0 0 12px; }
   <div class="math-keys" id="math-keys"></div>
   <footer><label class="check"><input type="checkbox" id="math-block"><span>獨立一行、置中</span></label><button type="button" class="btn line" data-close>取消</button><button class="btn main" value="ok" id="math-ok">插入</button></footer></form></dialog>
 <dialog id="d-help" class="wide"><h2>使用說明</h2>
-  <p>在編輯區打字，預覽區會立刻顯示結果。選取文字再按工具列就能套用格式，再按一次取消。內容會自動暫存在這個瀏覽器，下次開啟會接著寫；要帶走或長期保存，請按「儲存」存成檔案。</p>
+  <p>在編輯區打字，預覽區會立刻顯示結果。選取文字再按工具列就能套用格式，再按一次取消。內容會自動暫存在這個瀏覽器，下次開啟會接著寫，也能在「文件」清單切換多份文件；要帶走或長期保存，請按「儲存」存成檔案。</p>
   <div class="cols"><div><h3>常用語法</h3><table class="cheat">
     <tr><td>標題</td><td><code># 大標題</code><br><code>## 中標題</code></td></tr>
     <tr><td>粗體、斜體</td><td><code>**粗體**</code>　<code>*斜體*</code></td></tr>
@@ -463,7 +503,7 @@ dialog p { margin: 0 0 12px; }
     <tr><td>切換編輯與預覽</td><td><kbd>Ctrl+E</kbd></td></tr>
     <tr><td>清單縮排</td><td><kbd>Tab、Shift+Tab</kbd></td></tr>
     <tr><td>用鍵盤離開編輯區</td><td><kbd>先按 Esc，再按 Tab</kbd></td></tr></table>
-    <p class="or" style="margin-top:12px">在清單裡按 Enter 會自動接下一項，空白項目再按一次結束清單。雙擊預覽區的段落，編輯區會跳到對應位置。Mac 請以 ⌘ 代替 Ctrl。</p></div></div>
+    <p class="or" style="margin-top:12px">在清單裡按 Enter 會自動接下一項，空白項目再按一次結束清單。雙擊預覽區的段落，編輯區會跳到對應位置；雙擊表格可以直接編輯。從 Word 或網頁貼上會保留格式，按 Ctrl+Shift+V 則貼上純文字。Mac 請以 ⌘ 代替 Ctrl。</p></div></div>
   <footer><form method="dialog"><button class="btn main">知道了</button></form></footer></dialog>
 
 <div class="toast" id="toast" role="status" popover="manual"><span></span><button type="button" hidden></button></div>
@@ -1964,6 +2004,9 @@ const ICONS = {
   toc: 'M4 5h16M4 10h10M4 15h10M4 20h10M18 10h2M18 15h2M18 20h2', find: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.500 15.500 21 21',
   up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', close: 'M6 6l12 12M18 6 6 18', print: 'M7 8V3h10v5M7 17H4V8h16v9h-3M7 13h10v8H7z',
   pdf: 'M14 3H6v18h12V7zM14 3v4h4M12 10v7M9 14l3 3 3-3', html: 'M3 5h18v14H3zM3 9h18M9.500 12l-2 2 2 2M14.500 12l2 2-2 2',
+  docs: 'M8 3h8l4 4v10H8zM8 7H4v14h11v-4', trash: 'M5 7h14M10 7V4h4v3M7 7l1 14h8l1-14', word: 'M14 3H6v18h12V7zM14 3v4h4M8.500 11l1.500 6 2-5 2 5 1.500-6',
+  tup: 'M4 13h16v7H4zM12 13v7M12 9V3M9 6h6', tdown: 'M4 4h16v7H4zM12 4v7M12 15v6M9 18h6', tleft: 'M13 4h7v16h-7zM13 12h7M9 12H3M6 9v6', tright: 'M4 4h7v16H4zM4 12h7M15 12h6M18 9v6',
+  aleft: 'M4 6h16M4 12h10M4 18h13', acenter: 'M4 6h16M7 12h10M5.500 18h13', aright: 'M4 6h16M10 12h10M7 18h13',
   copy: 'M9 9h11v12H9zM5 15H4V3h11v2', theme: 'M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16', help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 17h.01'
 };
 $$('[data-i]').forEach(b => b.insertAdjacentHTML('afterbegin', `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[b.dataset.i]}"${b.dataset.i === 'more' ? ' stroke-width="3"' : ''}/></svg>`));
@@ -1978,7 +2021,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('mdedit.' + k, JSON.stringify(v)); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem('mdedit.' + k); } catch {} }
 };
-const DEFAULTS = { theme: 'auto', view: 'split', split: 50, sync: true, outline: false, font: '', size: 16, lh: 1.75, pgap: 1, hbefore: 1.6, hafter: 0.7, pad: 2, width: '820px', breaks: false, math: true, edsize: 16, edfont: false };
+const DEFAULTS = { theme: 'auto', view: 'split', split: 50, sync: true, panel: false, tab: 'docs', font: '', size: 16, lh: 1.75, pgap: 1, hbefore: 1.6, hafter: 0.7, pad: 2, width: '820px', breaks: false, math: true, edsize: 16, edfont: false };
 const PRESETS = { tight: { size: 14, lh: 1.5, pgap: .6, hbefore: 1.1, hafter: .4, pad: 1.5 }, normal: { size: 16, lh: 1.75, pgap: 1, hbefore: 1.6, hafter: .7, pad: 2 }, loose: { size: 18, lh: 2, pgap: 1.4, hbefore: 2.2, hafter: 1, pad: 3 } };
 const prefs = Object.assign({}, DEFAULTS, store.get('prefs'));
 const savePrefs = () => store.set('prefs', prefs);
@@ -1998,7 +2041,7 @@ function toast(msg, action, fn, ms) {
 
 /* ── 文件狀態 ─────────────────────────── */
 /* 內嵌圖片很長，編輯區只顯示代號 pic:1，存檔與匯出時才換回真正的圖片 */
-const doc = { name: '未命名', saved: '', handle: null, eol: '\n', pics: {}, urls: {} };
+const doc = { id: null, sample: false, updated: 0, name: '未命名', saved: '', handle: null, eol: '\n', pics: {}, urls: {} };
 let autosaveOk = true, otherTab = false, saveTimer, picsDirty = false;
 const PIC = /(?<=[("'\s])pic:(\d+)(?=[)"'\s]|$)/gm;
 const expand = text => text.replace(PIC, (m, n) => doc.pics[n] || m);
@@ -2011,25 +2054,41 @@ function addPic(data) {
   doc.urls[n] = URL.createObjectURL(new Blob([bytes], { type: head.slice(5).split(';')[0] }));
   return 'pic:' + n;
 }
-const collapse = text => text.replace(/data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]{200,}/g, d => { try { return addPic(d); } catch { return d; } });
+/* 逐段掃描而不用一個大的比對式，幾 MB 的圖片才不會讓瀏覽器超出負荷 */
+function collapse(text) {
+  const head = /data:image\/[\w.+-]+;base64,/g, body = /[^A-Za-z0-9+/=]/g; let out = '', at = 0, m;
+  while ((m = head.exec(text))) {
+    body.lastIndex = head.lastIndex; const stop = body.exec(text), end = stop ? stop.index : text.length;
+    if (end - head.lastIndex >= 200) { try { out += text.slice(at, m.index) + addPic(text.slice(m.index, end)); at = end; } catch {} }
+    head.lastIndex = end;
+  }
+  return out + text.slice(at);
+}
 const isDirty = () => editor.value !== doc.saved;
 
 function showStatus() {
   const s = $('status'); let text, warn = false;
   if (!autosaveOk) { text = '無法自動暫存，請按「儲存」'; warn = true; }
-  else if (otherTab) { text = '另一個分頁也在編輯，請按「儲存」'; warn = true; }
+  else if (otherTab) { text = '這份文件在另一個分頁也開著，請按「儲存」'; warn = true; }
   else if (!isDirty()) text = doc.handle ? '已存檔' : editor.value ? '沒有未存檔的修改' : '空白文件';
   else text = saveTimer ? '編輯中…' : '已暫存在瀏覽器，尚未存成檔案';
   s.textContent = text; s.className = warn ? 'warn' : '';
 }
+let saveSeq = 0;
 function autosave() {
   clearTimeout(saveTimer); saveTimer = null;
-  let ok = store.set('doc', { name: doc.name, text: editor.value, saved: isDirty() ? null : 1, eol: doc.eol });
-  if (picsDirty) { const p = store.set('pics', doc.pics); if (p) picsDirty = false; ok = ok && p; }
-  autosaveOk = ok; showStatus();
+  const dirty = isDirty(), rec = { id: doc.id, name: doc.name, text: editor.value, eol: doc.eol, updated: doc.updated || (doc.updated = Date.now()), dirty };
+  const quickPics = !picsDirty ? !!doc.quick : store.set('pics', doc.pics); if (picsDirty && !quickPics) store.del('pics'); doc.quick = quickPics;
+  const quick = store.set('doc', { ...rec, saved: dirty ? null : 1, sample: doc.sample, pics: quickPics });
+  try { sessionStorage.setItem('mdedit.cur', doc.id); } catch {}
+  const pics = picsDirty ? { ...doc.pics } : null; picsDirty = false;
+  if (pristine() || !editor.value.trim() && !known) { autosaveOk = quick && quickPics; showStatus(); return; }
+  known = true; const seq = ++saveSeq, id = doc.id;
+  lib.put(rec, pics).then(ok => { if (!ok && pics && doc.id === id && !quickPics) picsDirty = true; if (seq !== saveSeq) return; autosaveOk = ok || quick && quickPics; showStatus(); showDocs(); });
+  showStatus();
 }
 const queueSave = () => { clearTimeout(saveTimer); saveTimer = setTimeout(autosave, 600); };
-addEventListener('storage', e => { if (e.key === 'mdedit.doc') { otherTab = true; showStatus(); } });
+addEventListener('storage', e => { if (e.key !== 'mdedit.doc' || !e.newValue) return; try { if (JSON.parse(e.newValue).id === doc.id) { otherTab = true; showStatus(); } } catch {} showDocs(); });
 addEventListener('pagehide', () => saveTimer && autosave());
 document.addEventListener('visibilitychange', () => document.hidden && saveTimer && autosave());
 addEventListener('beforeunload', e => { if (saveTimer) autosave(); if (isDirty() && (!autosaveOk || otherTab)) e.preventDefault(); });
@@ -2038,16 +2097,12 @@ function setName(n) {
   doc.name = n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || '未命名';
   nameInput.value = doc.name; document.title = doc.name;
 }
-const snapshot = () => ({ name: doc.name, text: editor.value, pics: doc.pics, eol: doc.eol, dirty: isDirty() });
-let previous = store.get('prev');
 function loadDoc(d, keep = true) {
-  if (keep && editor.value.trim()) {
-    previous = snapshot();
-    if (!store.set('prev', previous)) store.del('prev');
-  }
+  if (keep) leaveDoc();
+  if ($('toast').matches(':popover-open')) $('toast').hidePopover();
   Object.values(doc.urls).forEach(URL.revokeObjectURL);
-  Object.assign(doc, { pics: {}, urls: {}, handle: d.handle || null, eol: d.eol || '\n' });
-  picsDirty = true;
+  Object.assign(doc, { id: d.id || newId(), sample: !!d.sample, updated: d.updated || 0, pics: {}, urls: {}, handle: d.handle || null, eol: d.eol || '\n' });
+  picsDirty = true; otherTab = false; known = !!d.id && !d.sample;
   /* 依原編號放回圖片 */
   for (const n in d.pics || {}) { try { const id = addPic(d.pics[n]).slice(4); if (id !== n) { doc.pics[n] = doc.pics[id]; doc.urls[n] = doc.urls[id]; delete doc.pics[id]; delete doc.urls[id]; } } catch {} }
   setName(d.name);
@@ -2056,7 +2111,7 @@ function loadDoc(d, keep = true) {
   editor.setSelectionRange(0, 0);
   blocks = []; preview.textContent = '';
   updateMirror(); render(); autosave();
-  editPane.scrollTop = prevPane.scrollTop = 0;
+  editPane.scrollTop = prevPane.scrollTop = 0; showDocs();
 }
 
 /* ── Markdown 解析 ─────────────────────── */
@@ -2298,7 +2353,8 @@ function gotoLine(ln, el, focus) {
 }
 preview.addEventListener('dblclick', e => {
   if (!split()) return;
-  const b = blocks.find(b => b.node.contains(e.target)); if (b?.line >= 0) gotoLine(b.line, null, true);
+  const b = blocks.find(b => b.node.contains(e.target)); if (!(b?.line >= 0)) return;
+  gotoLine(b.line, null, true); if (b.node.localName === 'table') { getSelection().removeAllRanges(); const t = tableAt(b.line); if (t) openTable(t); }
 });
 preview.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a) return;
@@ -2313,12 +2369,12 @@ preview.addEventListener('click', e => {
 /* ── 大綱 ─────────────────────────────── */
 function showOutline() {
   const box = $('outline'); if (box.hidden) return;
-  box.innerHTML = '<h2>大綱</h2>';
+  box.textContent = '';
   if (!headings.length) { box.insertAdjacentHTML('beforeend', '<p>加入標題後，這裡會列出來，點一下就能跳過去。</p>'); return; }
   const min = Math.min(...headings.map(h => h.level));
   headings.forEach(h => {
     const a = document.createElement('a'); a.href = '#'; a.textContent = h.text || '（空白標題）'; a.style.paddingLeft = 8 + (h.level - min) * 14 + 'px';
-    a.onclick = e => { e.preventDefault(); gotoLine(h.line, h.el); if (innerWidth <= 1000) toggleOutline(false); };
+    a.onclick = e => { e.preventDefault(); gotoLine(h.line, h.el); if (innerWidth <= 1000) togglePanel(null, false); };
     box.append(a);
   });
   markOutline();
@@ -2329,11 +2385,6 @@ function markOutline() {
   let cur = 0; headings.forEach((h, i) => { const el = usePrev ? h.el : mirror.children[h.line]; if (el && el.getBoundingClientRect().top <= top) cur = i; });
   $$('a', box).forEach((a, i) => i === cur ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
 }
-function toggleOutline(on = $('outline').hidden) {
-  $('outline').hidden = !on; prefs.outline = on; savePrefs();
-  $$('[data-act=outline]').forEach(b => b.setAttribute('aria-pressed', on)); showOutline();
-}
-
 /* ── 編輯動作（走瀏覽器原生輸入，所以 Ctrl+Z 能一步步復原） ── */
 function replaceRange(from, to, text, s, e = s) {
   editor.focus({ preventScroll: true });
@@ -2421,7 +2472,7 @@ editor.addEventListener('keydown', e => {
   } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && onEnter()) e.preventDefault();
   if (e.key !== 'Shift') escaped = false;
 });
-editor.addEventListener('input', () => { updateMirror(); queueRender(); queueSave(); if (!$('find').hidden) search(); showStatus(); });
+editor.addEventListener('input', () => { doc.updated = Date.now(); updateMirror(); queueRender(); queueSave(); if (!$('find').hidden) search(); showStatus(); });
 document.addEventListener('selectionchange', () => {
   if (document.activeElement !== editor) return;
   const { selectionStart: s, selectionEnd: e } = editor, [ln, col] = locate(s);
@@ -2457,6 +2508,8 @@ editor.addEventListener('paste', e => {
   if (files.length && !text) { e.preventDefault(); insertImages(files.map(f => f.name === 'image.png' ? new File([f], '圖片.png', { type: f.type }) : f)); return; }
   const { selectionStart: s, selectionEnd: t } = editor, sel = editor.value.slice(s, t);
   if (sel && !sel.includes('\n') && !/^https?:/.test(sel) && /^https?:\/\/\S+$/.test(text.trim())) { e.preventDefault(); const out = `[${sel}](${safeUrl(text)})`; replaceRange(s, t, out, s + out.length); return; }
+  const rich = cb.getData('text/html');
+  if (rich && text && pasteRich(rich, text.replace(/\r\n?/g, '\n'), s, t)) { e.preventDefault(); return; }
   offerMath(text.replace(/\r\n?/g, '\n'), s);
   if (/data:image\/[\w.+-]+;base64,/.test(text)) { e.preventDefault(); const out = collapse(text); replaceRange(s, t, out, s + out.length); }
 });
@@ -2612,14 +2665,20 @@ function decode(buf) {
 }
 async function openFile(file, handle) {
   try {
-    const [text, big5] = decode(await file.arrayBuffer()), had = editor.value.trim() && isDirty();
+    const [text, big5] = decode(await file.arrayBuffer()), had = editor.value.trim() && !pristine();
     if (text.includes('\0')) return toast('這不是文字檔，無法開啟');
-    loadDoc({ name: file.name.replace(/\.(md|markdown|txt)$/i, ''), text: text.replace(/\r\n?/g, '\n'), eol: text.includes('\r\n') ? '\r\n' : '\n', handle: big5 ? null : handle });
+    const base = file.name.replace(/\.(md|markdown|txt)$/i, ''), clean = text.replace(/\r\n?/g, '\n');
+    /* 清單裡已有一模一樣的，就切過去，不重複新增 */
+    if (saveTimer) autosave();
+    let same = null;
+    for (const m of (await lib.all()).filter(r => r.name === base)) { const r = m.text === clean ? m : /pic:\d/.test(m.text) ? await lib.get(m.id) : null; if (r && (r === m || r.text.replace(PIC, (s, n) => r.pics[n] || s) === clean)) { same = m; break; } }
+    if (same) { if (handle) handles.set(same.id, handle); if (same.id === doc.id) doc.handle = handle || doc.handle; await switchDoc(same.id); showStatus(); return; }
+    loadDoc({ name: base, text: text.replace(/\r\n?/g, '\n'), eol: text.includes('\r\n') ? '\r\n' : '\n', handle: big5 ? null : handle });
     if (big5) toast('這是舊的 Big5 編碼檔，已轉成通用的 UTF-8，存檔時會另存新檔', null, null, 6000);
-    else if (had) toast('已開啟。剛才沒存檔的內容還留著。', '找回', restore);
+    else if (had) toast('已開啟。剛才的文件保留在「文件」清單裡。', '切回去', restore);
   } catch (e) { console.error(e); toast('無法讀取這個檔案'); }
 }
-function restore() { if (previous) { const p = previous; loadDoc(p); toast(`已找回「${p.name}」`); } }
+const restore = () => prevId && switchDoc(prevId);
 const fileText = () => expand(editor.value).replace(/\n/g, doc.eol);
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 async function save(as) {
@@ -2639,7 +2698,7 @@ async function save(as) {
   doc.saved = text; autosave();
 }
 async function writeTo(h, text) { const w = await h.createWritable(); await w.write(text); await w.close(); }
-nameInput.addEventListener('change', () => { if (nameInput.value.trim() !== doc.name) { doc.handle = null; setName(nameInput.value); autosave(); } });
+nameInput.addEventListener('change', () => { if (nameInput.value.trim() !== doc.name) { doc.handle = null; setName(nameInput.value); doc.updated = Date.now(); if (doc.sample) { doc.sample = false; } autosave(); } });
 nameInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) nameInput.blur(); });
 $('file-doc').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); });
 $('file-img').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; insertImages(fs); });
@@ -2699,7 +2758,7 @@ async function copyRich() {
   const c = cleanBody(true), formulas = $$('[data-tex]', c);
   /* Word 與信件無法接收網頁公式的排版，改給原始語法，才不會變成錯誤的數字 */
   formulas.forEach(el => { const t = el.dataset.tex; el.removeAttribute('data-tex'); el.textContent = el.classList.contains('math-block') ? `$$${t}$$` : `$${t}$`; });
-  const done = formulas.length ? '已複製。公式會以語法文字貼上，要保留公式外觀請匯出 PDF 或網頁' : '已複製，可以貼到 Word 或信件裡';
+  const done = formulas.length ? '已複製。公式會以語法文字貼上，要保留公式請匯出 Word 檔' : '已複製，可以貼到 Word 或信件裡';
   const css = (sel, s) => $$(sel, c).forEach(e => e.style.cssText += s);
   css('table', 'border-collapse:collapse'); css('th,td', 'border:1px solid #bbb;padding:6px 10px'); css('th', 'background:#f4f6f9');
   css('pre', 'background:#f4f6f9;padding:12px;font-family:Consolas,monospace;white-space:pre-wrap'); css('blockquote', 'border-left:3px solid #ccc;padding-left:12px;color:#555');
@@ -2771,7 +2830,7 @@ divider.addEventListener('keydown', e => { const d = { ArrowLeft: -2, ArrowRight
 /* ── 選單 ─────────────────────────────── */
 $$('[data-menu]').forEach(btn => {
   const m = $(btn.dataset.menu); btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false'); btn.popoverTargetElement = m;
-  m.addEventListener('beforetoggle', e => { if (e.newState === 'open') { $('prev-name').textContent = previous ? `「${previous.name}」` : '目前沒有'; $$('[data-act=restore]').forEach(b => b.disabled = !previous); if (m.id === 'm-table') paintGrid(0, 0); } });
+  m.addEventListener('beforetoggle', e => { if (e.newState === 'open') { if (m.id === 'm-table') paintGrid(0, 0); } });
   m.addEventListener('toggle', e => {
     btn.setAttribute('aria-expanded', e.newState === 'open'); hideTip(); if (e.newState !== 'open') return;
     const r = btn.getBoundingClientRect(); m.style.top = r.bottom + 6 + 'px'; m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
@@ -2793,6 +2852,7 @@ grid.addEventListener('click', e => {
   const c = +e.target.dataset.c, r = +e.target.dataset.r; if (!c) return; $('m-table').hidePopover();
   const row = f => '| ' + Array.from({ length: c }, (_, i) => f(i)).join(' | ') + ' |';
   insertBlock([row(i => '欄位' + (i + 1)), row(() => '---'), ...Array(r).fill(0).map(() => row(() => '內容'))].join('\n'), 2, 5);
+  const t = tableAt(locate(editor.selectionStart)[0]); if (t) openTable({ ...t, rows: t.rows.map(r => r.map(() => '')) });
 });
 
 /* 按鈕說明 */
@@ -2808,17 +2868,17 @@ document.addEventListener('focusout', hideTip); document.addEventListener('point
 
 /* ── 指令 ─────────────────────────────── */
 const ACT = {
-  new() { const had = editor.value.trim(); loadDoc({ name: '未命名', text: '' }); if (prefs.view === 'preview') setView(narrow.matches ? 'edit' : 'split'); editor.focus(); if (had) toast('已開新文件', '找回剛才的內容', restore); },
+  new() { const had = editor.value.trim() && !pristine(); loadDoc({ name: '未命名', text: '' }); if (prefs.view === 'preview') setView(narrow.matches ? 'edit' : 'split'); editor.focus(); if (had && prevId) toast('已開新文件，剛才的保留在「文件」清單裡', '切回去', restore); },
   async open() {
     if (!window.showOpenFilePicker) return $('file-doc').click();
     try { const [h] = await showOpenFilePicker({ types: [{ description: 'Markdown 與文字檔', accept: { 'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt'] } }] }); openFile(await h.getFile(), h); }
     catch (e) { if (e.name !== 'AbortError') $('file-doc').click(); }
   },
-  save: () => save(false), 'save-as': () => save(true), restore,
-  sample: () => { loadDoc({ name: '範例文件', text: SAMPLE }); },
+  save: () => save(false), 'save-as': () => save(true), backup, docx: exportDocx, docs: () => togglePanel('docs'), 'panel-close': () => togglePanel(null, false),
+  sample: () => { loadDoc({ name: '範例文件', text: SAMPLE, sample: true }); },
   undo() { editor.focus({ preventScroll: true }); document.execCommand('undo'); reveal(editor.selectionEnd); }, redo() { editor.focus({ preventScroll: true }); document.execCommand('redo'); reveal(editor.selectionEnd); },
-  outline: () => toggleOutline(), settings: () => toggleSettings(),
-  'reset-settings'() { const keep = { theme: prefs.theme, view: prefs.view, split: prefs.split, sync: prefs.sync, outline: prefs.outline }; Object.assign(prefs, DEFAULTS, keep); applySettings(); updateMirror(); render(); },
+  outline: () => togglePanel('outline'), settings: () => toggleSettings(),
+  'reset-settings'() { const keep = { theme: prefs.theme, view: prefs.view, split: prefs.split, sync: prefs.sync, panel: prefs.panel, tab: prefs.tab }; Object.assign(prefs, DEFAULTS, keep); applySettings(); updateMirror(); render(); },
   theme() { const k = Object.keys(THEMES); prefs.theme = k[(k.indexOf(prefs.theme) + 1) % 3]; savePrefs(); applyTheme(); },
   help: () => $('d-help').showModal(),
   link: () => { const s = selected(), isUrl = /^https?:\/\/\S+$/.test(s); ask('d-link', { text: isUrl ? '' : s, url: isUrl ? s : '' }, f => { let u = f.url.value.trim(); if (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(u)) u = 'https://' + u; const out = `[${label(f.text.value.trim() || u)}](${safeUrl(u)})`, p = editor.selectionStart; replaceRange(p, editor.selectionEnd, out, p + out.length); }); },
@@ -2858,6 +2918,473 @@ document.addEventListener('keydown', e => {
 if (window.visualViewport && isApple && navigator.maxTouchPoints > 1) visualViewport.addEventListener('resize', () => {
   if (visualViewport.scale > 1.01) return; root.style.setProperty('--vh', visualViewport.height + 'px'); scrollTo(0, 0);
 });
+
+/* ── 匯出 Word（.docx）─────────────────────
+   .docx 是一包 XML 檔的壓縮檔，這裡直接產生，不需要外部元件 */
+const xml = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const crcTable = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], dir = []; let at = 0;
+  const now = new Date(), time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = (now.getFullYear() - 1980) << 9 | (now.getMonth() + 1) << 5 | now.getDate();
+  for (const [name, content] of files) {
+    const n = enc.encode(name), data = typeof content === 'string' ? enc.encode(content) : content;
+    let crc = 0xFFFFFFFF; for (const b of data) crc = crcTable[(crc ^ b) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+    const head = (sig, extra) => { const v = new DataView(new ArrayBuffer(extra ? 46 : 30)); let o = 0; const w2 = x => { v.setUint16(o, x, true); o += 2; }, w4 = x => { v.setUint32(o, x, true); o += 4; }; w4(sig); if (extra) w2(20); w2(20); w2(0x0800); w2(0); w2(time); w2(date); w4(crc); w4(data.length); w4(data.length); w2(n.length); w2(0); if (extra) { w2(0); w2(0); w2(0); w4(0); w4(at); } return new Uint8Array(v.buffer); };
+    dir.push(head(0x02014b50, true), n); const h = head(0x04034b50, false); parts.push(h, n, data); at += h.length + n.length + data.length;
+  }
+  const size = dir.reduce((s, x) => s + x.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
+  return [...parts, ...dir, new Uint8Array(end.buffer)];
+}
+
+/* 公式：KaTeX 產生 MathML，再轉成 Word 原生公式（OMML），在 Word 裡可以直接編輯 */
+const NARY = '∑∏∐∫∬∭∮⋃⋂⨁⨂⋁⋀';
+function omml(tex, block) {
+  const holder = new DOMParser().parseFromString(katex.renderToString(tex, { output: 'mathml', displayMode: block, strict: 'ignore', maxExpand: 500 }), 'text/html');
+  const mathEl = holder.querySelector('math'), top = mathEl.querySelector('semantics')?.firstElementChild || mathEl;
+  const kids = el => [...el.children].filter(c => !/^(annotation|mphantom)$/.test(c.localName));
+  const run = (t, pr = '') => t ? `<m:r>${pr ? `<m:rPr>${pr}</m:rPr>` : ''}<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr><m:t xml:space="preserve">${xml(bar(t))}</m:t></m:r>` : '';
+  const bar = s => s.replace(/∣/g, '|').replace(/∥/g, '‖');
+  const val = (n, v) => `<m:${n} m:val="${xml(v)}"/>`, blank = run('\u200b');
+  const wrap = (n, el) => `<m:${n}>${(el ? conv(el) : '') || blank}</m:${n}>`;
+  const opOf = el => { while (el && /^(mrow|mstyle|mpadded)$/.test(el.localName) && kids(el).length === 1) el = kids(el)[0]; return el && el.localName === 'mo' ? el.textContent.trim() : ''; };
+  const isNary = el => { const b = /^(munderover|munder|mover|msubsup|msub|msup|mo)$/.test(el.localName) && opOf(el.localName === 'mo' ? el : kids(el)[0]); return b && NARY.includes(b) ? b : ''; };
+  function nary(el, op, next) {
+    const k = kids(el), n = el.localName, sub = /sub|under/.test(n) ? k[1] : null, sup = /^(munderover|msubsup)$/.test(n) ? k[2] : /^(mover|msup)$/.test(n) ? k[1] : null;
+    return `<m:nary><m:naryPr>${val('chr', op)}${val('limLoc', /^mu|^mo/.test(n) && n !== 'mo' ? 'undOvr' : 'subSup')}${sub ? '' : val('subHide', 1)}${sup ? '' : val('supHide', 1)}</m:naryPr>${sub ? wrap('sub', sub) : '<m:sub/>'}${sup ? wrap('sup', sup) : '<m:sup/>'}<m:e>${next || blank}</m:e></m:nary>`;
+  }
+  function seq(list) {
+    if (list.length > 1 && list[0].localName === 'mo' && list.at(-1).localName === 'mo' && list[0].getAttribute('fence') === 'true' && list.at(-1).getAttribute('fence') === 'true')
+      return `<m:d><m:dPr>${val('begChr', bar(list[0].textContent))}${val('endChr', bar(list.at(-1).textContent))}</m:dPr><m:e>${seq(list.slice(1, -1)) || blank}</m:e></m:d>`;
+    let out = '';
+    for (let i = 0; i < list.length; i++) {
+      const op = isNary(list[i]);
+      if (op) { while (list[i + 1] && /^mspace$/.test(list[i + 1].localName)) list.splice(i + 1, 1); const nx = list[i + 1]; const nn = nx && isNary(nx); if (nn) { out += nary(list[i], op, seq(list.slice(i + 1))); break; } out += nary(list[i], op, nx ? conv(nx) : ''); i++; }
+      else out += conv(list[i]);
+    }
+    return out;
+  }
+  function conv(el) {
+    const n = el.localName, k = kids(el), t = el.textContent;
+    switch (n) {
+      case 'mn': case 'mi': case 'mo': case 'ms': {
+        if (n === 'mo' && /^[\u2061-\u2064]?$/.test(t)) return '';
+        const v = el.getAttribute('mathvariant') || (n === 'mi' && [...t].length > 1 ? 'normal' : '');
+        const scr = { 'double-struck': 'double-struck', script: 'script', fraktur: 'fraktur', 'sans-serif': 'sans-serif', monospace: 'monospace' }[v];
+        return run(t, scr ? val('scr', scr) + val('sty', 'p') : v === 'normal' ? val('sty', 'p') : v === 'bold' ? val('sty', 'b') : v === 'bold-italic' ? val('sty', 'bi') : '');
+      }
+      case 'mtext': return run(t, '<m:nor/>');
+      case 'mspace': return parseFloat(el.getAttribute('width')) > .15 ? run(parseFloat(el.getAttribute('width')) >= 1 ? '\u2003' : '\u2005') : '';
+      case 'mfrac': return `<m:f>${/^0/.test(el.getAttribute('linethickness') || '') ? `<m:fPr>${val('type', 'noBar')}</m:fPr>` : ''}${wrap('num', k[0])}${wrap('den', k[1])}</m:f>`;
+      case 'msqrt': return `<m:rad><m:radPr>${val('degHide', 1)}</m:radPr><m:deg/><m:e>${seq(k) || blank}</m:e></m:rad>`;
+      case 'mroot': return `<m:rad>${wrap('deg', k[1])}${wrap('e', k[0])}</m:rad>`;
+      case 'msup': return isNary(el) ? nary(el, isNary(el)) : `<m:sSup>${wrap('e', k[0])}${wrap('sup', k[1])}</m:sSup>`;
+      case 'msub': return isNary(el) ? nary(el, isNary(el)) : `<m:sSub>${wrap('e', k[0])}${wrap('sub', k[1])}</m:sSub>`;
+      case 'msubsup': return isNary(el) ? nary(el, isNary(el)) : `<m:sSubSup>${wrap('e', k[0])}${wrap('sub', k[1])}${wrap('sup', k[2])}</m:sSubSup>`;
+      case 'mover': case 'munder': {
+        if (isNary(el)) return nary(el, isNary(el));
+        const over = n === 'mover', c = opOf(k[1]), long = [...k[0].textContent].length > 1;
+        if (over && /^[‾¯ˉ_]$/.test(c) || !over && /^[‾_̲]$/.test(c)) return `<m:bar><m:barPr>${val('pos', over ? 'top' : 'bot')}</m:barPr>${wrap('e', k[0])}</m:bar>`;
+        const acc = { '⃗': '\u20d7', '→': '\u20d7', '^': '\u0302', 'ˆ': '\u0302', '~': '\u0303', '˜': '\u0303', '˙': '\u0307', '¨': '\u0308', 'ˇ': '\u030c', '˘': '\u0306', 'ˊ': '\u0301', '´': '\u0301', 'ˋ': '\u0300', '`': '\u0300' }[c];
+        if (over && acc && !(long && c === '→')) return `<m:acc><m:accPr>${val('chr', acc)}</m:accPr>${wrap('e', k[0])}</m:acc>`;
+        if (c && k[1].getAttribute('stretchy') === 'true') return `<m:groupChr><m:groupChrPr>${val('chr', c)}${val('pos', over ? 'top' : 'bot')}${val('vertJc', over ? 'bot' : 'top')}</m:groupChrPr>${wrap('e', k[0])}</m:groupChr>`;
+        return over ? `<m:limUpp>${wrap('e', k[0])}${wrap('lim', k[1])}</m:limUpp>` : `<m:limLow>${wrap('e', k[0])}${wrap('lim', k[1])}</m:limLow>`;
+      }
+      case 'munderover': return isNary(el) ? nary(el, isNary(el)) : `<m:limUpp><m:e><m:limLow>${wrap('e', k[0])}${wrap('lim', k[1])}</m:limLow></m:e>${wrap('lim', k[2])}</m:limUpp>`;
+      case 'mtable': {
+        const rows = k.map(r => kids(r)), cols = Math.max(1, ...rows.map(r => r.length)), al = (el.getAttribute('columnalign') || '').split(/\s+/);
+        const mc = Array.from({ length: cols }, (_, i) => `<m:mc><m:mcPr>${val('count', 1)}${val('mcJc', al[i] || al.at(-1) || 'center')}</m:mcPr></m:mc>`).join('');
+        return `<m:m><m:mPr>${val('plcHide', 1)}<m:mcs>${mc}</m:mcs></m:mPr>${rows.map(r => `<m:mr>${Array.from({ length: cols }, (_, i) => r[i] ? `<m:e>${seq(kids(r[i])) || blank}</m:e>` : `<m:e>${blank}</m:e>`).join('')}</m:mr>`).join('')}</m:m>`;
+      }
+      case 'menclose': return `<m:borderBox>${/box/.test(el.getAttribute('notation')) ? '' : `<m:borderBoxPr>${['hideTop', 'hideBot', 'hideLeft', 'hideRight'].map(h => val(h, 1)).join('')}${val(/down/.test(el.getAttribute('notation')) ? 'strikeTLBR' : /horizontal/.test(el.getAttribute('notation')) ? 'strikeH' : 'strikeBLTR', 1)}</m:borderBoxPr>`}<m:e>${seq(k) || blank}</m:e></m:borderBox>`;
+      default: return k.length ? seq(k) : run(t);
+    }
+  }
+  return `<m:oMath>${conv(top) || blank}</m:oMath>`;
+}
+
+async function docxImage(src) {
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = src; setTimeout(no, 10000); });
+  const w = img.naturalWidth || 600, h = img.naturalHeight || 400;
+  const raw = src.startsWith('blob:') ? await (await fetch(src)).blob() : null, keep = raw && /^image\/(png|jpeg|gif)$/.exec(raw.type);
+  if (keep) return { w, h, ext: keep[1], data: new Uint8Array(await raw.arrayBuffer()) };
+  /* Word 舊版不認得 webp、svg，轉成 png 或 jpeg */
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data; let clear = false; for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { clear = true; break; }
+  const out = await new Promise(ok => c.toBlob(ok, clear ? 'image/png' : 'image/jpeg', .9));
+  return { w, h, ext: clear ? 'png' : 'jpeg', data: new Uint8Array(await out.arrayBuffer()) };
+}
+
+async function buildDocx() {
+  flush();
+  const rels = [], media = [], nums = [], marks = new Map(), S = prefs.size, tw = px => Math.round(px * 15), half = k => Math.round(S * k * 1.5);
+  const rel = (type, target, ext) => { rels.push(`<Relationship Id="rId${rels.length + 10}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${xml(target)}"${ext ? ' TargetMode="External"' : ''}/>`); return 'rId' + (rels.length + 9); };
+  const markOf = slug => { if (!marks.has(slug)) marks.set(slug, 'h_' + (marks.size + 1)); return marks.get(slug); };
+  const pics = new Map(); let lost = 0, picId = 0;
+  for (const im of $$('img', preview)) { const s = im.getAttribute('src'); if (s && !pics.has(s)) { try { const p = await docxImage(im.src); p.rid = rel('image', `media/image${media.length + 1}.${p.ext}`); media.push(p); pics.set(s, p); } catch { pics.set(s, null); lost++; } } }
+
+  const rpr = f => { const s = (f.code ? '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>' : '') + (f.b ? '<w:b/>' : '') + (f.i ? '<w:i/>' : '') + (f.s ? '<w:strike/>' : '') + (f.link ? '<w:color w:val="1D5FA8"/>' : f.color ? `<w:color w:val="${f.color}"/>` : '') + (f.link || f.u ? '<w:u w:val="single"/>' : '') + (f.mark ? '<w:highlight w:val="yellow"/>' : '') + (f.code && !f.pre ? '<w:shd w:val="clear" w:color="auto" w:fill="F0F2F5"/>' : '') + (f.va ? `<w:vertAlign w:val="${f.va}"/>` : ''); return s && `<w:rPr>${s}</w:rPr>`; };
+  const text = (t, f) => t.split('\n').map((l, i) => (i ? `<w:r>${rpr(f)}<w:br/></w:r>` : '') + (l ? `<w:r>${rpr(f)}<w:t xml:space="preserve">${xml(l)}</w:t></w:r>` : '')).join('');
+  const HL = { keyword: 'A3278F', 'selector-tag': 'A3278F', literal: 'A3278F', type: 'A3278F', string: '1B7A3D', regexp: '1B7A3D', number: 'B4540A', attr: 'B4540A', variable: 'B4540A', comment: '6B7683', meta: '6B7683', title: '1D5FA8', name: '1D5FA8', built_in: '1D5FA8' };
+  function inl(node, f = {}) {
+    if (node.nodeType === 3) return text(f.pre ? node.data : node.data.replace(/\s+/g, ' '), f);
+    if (node.nodeType !== 1) return '';
+    const go = g => [...node.childNodes].map(c => inl(c, { ...f, ...g })).join('');
+    if (node.dataset.tex !== undefined) { try { return omml(node.dataset.tex, false); } catch { return text(node.dataset.tex, { ...f, code: true }); } }
+    switch (node.localName) {
+      case 'strong': case 'b': return go({ b: 1 }); case 'em': case 'i': return go({ i: 1 }); case 'del': case 's': return go({ s: 1 }); case 'u': case 'ins': return go({ u: 1 });
+      case 'mark': return go({ mark: 1 }); case 'code': case 'kbd': return go({ code: 1 }); case 'sup': return go({ va: 'superscript' }); case 'sub': return go({ va: 'subscript' });
+      case 'br': return `<w:r>${rpr(f)}<w:br/></w:r>`;
+      case 'input': return text(node.checked || node.hasAttribute('checked') ? '☑ ' : '☐ ', {});
+      case 'a': {
+        const h = node.getAttribute('href') || '', body = go({ link: 1 }); if (!h || !body) return body;
+        if (h[0] === '#') { let id = h.slice(1); try { id = decodeURIComponent(id); } catch {} return headings.some(x => x.slug === id) ? `<w:hyperlink w:anchor="${markOf(id)}">${body}</w:hyperlink>` : go(); }
+        return /^(https?|mailto|tel):/i.test(h) ? `<w:hyperlink r:id="${rel('hyperlink', h, true)}">${body}</w:hyperlink>` : go();
+      }
+      case 'img': {
+        const p = pics.get(node.getAttribute('src')); if (!p) return text(`[圖片：${node.alt || node.getAttribute('src') || ''}]`, f);
+        const k = Math.min(1, 640 / p.w, 900 / p.h), cx = Math.max(1, Math.round(p.w * k * 9525)), cy = Math.max(1, Math.round(p.h * k * 9525)), id = ++picId;
+        return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}" descr="${xml(node.alt)}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="image${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${p.rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+      }
+      default: { const m = /hljs-([\w]+(?:-tag)?)/.exec(node.className); return go(m && HL[m[1]] ? { color: HL[m[1]] } : {}); }
+    }
+  }
+  /* 依 Word 規定的順序組出段落屬性 */
+  const para = (body, c = {}, o = {}) => {
+    const ind = (c.ind || 0) + (c.quote ? 240 : 0), style = o.style || (c.quote ? 'Quote' : '');
+    const pr = (style ? `<w:pStyle w:val="${style}"/>` : '') + (o.keep ? '<w:keepNext/>' : '') + (o.num ? `<w:numPr><w:ilvl w:val="${o.num[1]}"/><w:numId w:val="${o.num[0]}"/></w:numPr>` : '') + (o.rule ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="C8CED6"/></w:pBdr>' : '') + (o.tight ? `<w:spacing w:before="0" w:after="${tw(S * prefs.pgap * .4)}"/>` : o.cell ? '<w:spacing w:before="40" w:after="40"/>' : '') + (o.hang ? `<w:ind w:left="${ind}" w:hanging="${o.hang}"/>` : ind && !o.num ? `<w:ind w:left="${ind}"/>` : '') + (o.jc ? `<w:jc w:val="${o.jc}"/>` : '');
+    return `<w:p>${pr ? `<w:pPr>${pr}</w:pPr>` : ''}${body}</w:p>`;
+  };
+  const BLOCK = /^(p|div|h[1-6]|ul|ol|blockquote|pre|table|hr|details|summary|section|article|figure|figcaption|center|dl|dt|dd)$/;
+  let markId = 0;
+  function flow(node, c, first) {
+    let out = '', buf = '';
+    /* 清單項目的第一段帶項目符號，其餘段落只縮排 */
+    const end = () => { const b = buf.trim(); buf = ''; if (!b.replace(/<w:r>(<w:rPr>.*?<\/w:rPr>)?<w:t xml:space="preserve">\s*<\/w:t><\/w:r>/g, '')) return; out += para(b, c, first || { cell: c.cell, tight: c.ind, jc: c.jc }); first = null; };
+    for (const n of node.childNodes) {
+      if (n.nodeType === 1 && BLOCK.test(n.localName) || n.nodeType === 1 && n.dataset.tex !== undefined && n.classList.contains('math-block')) {
+        end();
+        if (first && n.localName === 'p') { buf = [...n.childNodes].map(x => inl(x)).join(''); end(); } else { if (first) { out += para('', c, first); first = null; } out += block(n, c); }
+      } else buf += inl(n);
+    }
+    end(); if (first) out += para('', c, first);
+    return out;
+  }
+  function list(el, c) {
+    const ol = el.localName === 'ol', lv = Math.min(8, c.lv ?? 0); let num = 1;
+    if (ol) { nums.push([lv, Math.max(0, parseInt(el.getAttribute('start') ?? 1) || 0)]); num = nums.length + 1; }
+    return [...el.children].map(li => {
+      const task = li.querySelector(':scope > input[type=checkbox], :scope > p > input[type=checkbox]'), ind = 480 * (lv + 1);
+      return flow(li, { ...c, ind, lv: lv + 1, jc: '' }, task ? { hang: 320, tight: 1 } : { num: [num, lv], tight: 1 });
+    }).join('');
+  }
+  function block(n, c = {}) {
+    const t = n.localName;
+    if (n.dataset.tex !== undefined) { try { return para(`<m:oMathPara>${omml(n.dataset.tex, true)}</m:oMathPara>`, c); } catch { return para(text(n.dataset.tex, { code: 1 }), c); } }
+    if (/^h[1-6]$/.test(t)) { const id = ++markId, b = n.dataset.slug; return para((b ? `<w:bookmarkStart w:id="${id}" w:name="${markOf(b)}"/>` : '') + [...n.childNodes].map(x => inl(x)).join('') + (b ? `<w:bookmarkEnd w:id="${id}"/>` : ''), {}, { style: 'Heading' + t[1] }); }
+    if (t === 'p') { const imgOnly = n.children.length === 1 && n.firstElementChild.localName === 'img' && !n.textContent.trim(); return flow(n, c, null).replace(/^$/, '') || (imgOnly ? para(inl(n.firstElementChild), c) : ''); }
+    if (t === 'ul' || t === 'ol') return list(n, c);
+    if (t === 'blockquote') return flow(n, { ...c, quote: 1 });
+    if (t === 'pre') return para(text(''.concat(''), {}) + [...n.childNodes].map(x => inl(x, { pre: 1, code: 1 })).join('').replace(/(<w:r>(?:<w:rPr>(?:(?!<\/w:rPr>).)*<\/w:rPr>)?<w:br\/><\/w:r>)$/, ''), { ind: c.ind }, { style: 'CodeBlock' });
+    if (t === 'hr') return para('', {}, { rule: 1 });
+    if (t === 'table') {
+      const rows = $$('tr', n), cols = Math.max(1, ...rows.map(r => r.children.length)), full = 9638 - (c.ind || 0), w = Math.floor(full / cols);
+      return `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/>${c.ind ? `<w:tblInd w:w="${c.ind}" w:type="dxa"/>` : ''}<w:tblCellMar><w:left w:w="120" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${w}"/>`.repeat(cols)}</w:tblGrid>${rows.map(r => {
+        const head = r.parentElement.localName === 'thead';
+        return `<w:tr><w:trPr><w:cantSplit/>${head ? '<w:tblHeader/>' : ''}</w:trPr>${Array.from({ length: cols }, (_, i) => { const d = r.children[i], th = d?.localName === 'th', jc = d?.getAttribute('align') || ''; return `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>${th ? '<w:shd w:val="clear" w:color="auto" w:fill="F0F2F5"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${(d && flow(th ? boldify(d) : d, { cell: 1, jc })) || para('', {}, { cell: 1 })}</w:tc>`; }).join('')}</w:tr>`;
+      }).join('')}</w:tbl>${para('', {}, { tight: 1 })}`;
+    }
+    return flow(n, c);
+  }
+  const boldify = d => { const c = d.cloneNode(false), b = document.createElement('strong'); b.append(...[...d.cloneNode(true).childNodes]); c.append(b); return c; };
+  const body = flow(preview, {});
+
+  const fam = (/^"?([^",]+)/.exec(prefs.font) || [, 'Microsoft JhengHei'])[1], latin = /^(Arial|Times New Roman|Consolas)$/.test(fam), ea = latin ? (fam === 'Times New Roman' ? 'PMingLiU' : 'Microsoft JhengHei') : fam;
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const line = Math.round(Math.max(1, prefs.lh / 1.3) * 240), gap = tw(S * prefs.pgap);
+  const style = (id, name, ppr, rp, base = 'Normal') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="${base}"/>${/^H/.test(id) ? '<w:next w:val="Normal"/>' : ''}<w:qFormat/><w:pPr>${ppr}</w:pPr><w:rPr>${rp}</w:rPr></w:style>`;
+  const styles = `${X}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${fam}" w:hAnsi="${fam}" w:eastAsia="${ea}" w:cs="${fam}"/><w:sz w:val="${half(1)}"/><w:szCs w:val="${half(1)}"/><w:lang w:val="en-US" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="${gap}" w:line="${line}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>`
+    + [1.9, 1.5, 1.25, 1.1, 1, 1].map((k, i) => style('Heading' + (i + 1), 'heading ' + (i + 1), `<w:keepNext/><w:keepLines/>${i === 1 ? '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="3" w:color="D9DEE5"/></w:pBdr>' : ''}<w:spacing w:before="${tw(S * prefs.hbefore)}" w:after="${tw(S * prefs.hafter)}"/><w:outlineLvl w:val="${i}"/>`, `<w:b/><w:bCs/><w:sz w:val="${half(k)}"/><w:szCs w:val="${half(k)}"/>`)).join('')
+    + style('Quote', 'Quote', '<w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="D9DEE5"/></w:pBdr><w:ind w:left="240"/>', '<w:color w:val="55606D"/>')
+    + style('CodeBlock', 'Code Block', '<w:shd w:val="clear" w:color="auto" w:fill="F4F6F9"/><w:spacing w:line="288" w:lineRule="auto"/>', `<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="${half(.9)}"/>`)
+    + '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="C8CED6"/>`).join('') + '</w:tblBorders></w:tblPr></w:style></w:styles>';
+  const lvl = f => Array.from({ length: 9 }, (_, i) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${f ? ['decimal', 'lowerLetter', 'lowerRoman'][i % 3] : 'bullet'}"/><w:lvlText w:val="${f ? `%${i + 1}.` : ['•', '◦', '▪'][i % 3]}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${480 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`).join('');
+  const numbering = `${X}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${lvl(0)}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${lvl(1)}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums.map(([l, s], i) => `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${s}"/></w:lvlOverride></w:num>`).join('')}</w:numbering>`;
+  const main = 'application/vnd.openxmlformats-officedocument.wordprocessingml.', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+  const files = [
+    ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${['png', 'jpeg', 'gif'].map(e => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="${main}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${main}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${main}numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+    ['_rels/.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
+    ['docProps/core.xml', `${X}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xml(doc.name)}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`],
+    ['word/document.xml', `${X}<w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    ['word/styles.xml', styles], ['word/numbering.xml', numbering],
+    ['word/_rels/document.xml.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}styles" Target="styles.xml"/><Relationship Id="rId2" Type="${R}numbering" Target="numbering.xml"/>${rels.join('')}</Relationships>`],
+    ...media.map((p, i) => [`word/media/image${i + 1}.${p.ext}`, p.data])
+  ];
+  return { blob: new Blob(zip(files), { type: main + 'document' }), lost };
+}
+async function exportDocx() {
+  toast('正在產生 Word 檔…', null, null, 60000);
+  try { const { blob, lost } = await buildDocx(); download(blob, doc.name + '.docx'); toast(lost ? `已下載：${doc.name}.docx。有 ${lost} 張網路圖片無法取得，改以文字標示` : `已下載：${doc.name}.docx`, null, null, lost ? 8000 : 3500); }
+  catch (e) { console.error(e); toast('Word 檔產生失敗，請改用網頁檔或 PDF'); }
+}
+
+/* ── 貼上時保留格式：把 Word、Google 文件、網頁的內容轉成 Markdown ── */
+function htmlToMd(html) {
+  const d = new DOMParser().parseFromString(html, 'text/html'), body = d.body; let lost = 0, rich = false;
+  /* 只複製到片段時，去掉頭尾的說明 */
+  $$('script,style,meta,link,title,noscript,template,button,svg,iframe', d).forEach(e => e.remove());
+  const css = (e, k) => { const m = new RegExp('(?:^|;)\\s*' + k + '\\s*:\\s*([^;]+)', 'i').exec(e.getAttribute('style') || ''); return m ? m[1].trim().toLowerCase() : ''; };
+  const escMd = t => t.replace(/([\\`*[\]])/g, '\\$1').replace(/(^|[\s(])_|_(?=[\s).,]|$)/g, m => m.replace('_', '\\_')).replace(/<(?=[a-z/!])/gi, '\\<').replace(/~~/g, '\\~~').replace(/\$(?=[^$]*\$)|\$/g, m => prefs.math && /\$[^$]+\$/.test(t) ? '\\$' : m);
+  const runs = [];
+  /* 先攤平成一段段「文字＋格式」，合併相同格式，再一起加上記號，避免 Word 把一個詞切成好幾段 */
+  function walk(n, f, out) {
+    if (n.nodeType === 3) { const t = n.data.replace(/[\s\u00a0]+/g, ' '); if (t) out.push({ ...f, t }); return; }
+    if (n.nodeType !== 1) return;
+    const t = n.localName;
+    if (t === 'br') { out.push({ br: 1 }); return; }
+    if (/mso-list\s*:\s*ignore/i.test(n.getAttribute('style') || '') || css(n, 'display') === 'none' || n.classList.contains('katex-html') || n.classList.contains('mw-editsection')) return;
+    const tex = t === 'math' ? n.querySelector('annotation[encoding="application/x-tex"]')?.textContent || n.getAttribute('alttext') : '';
+    if (tex) { rich = true; out.push({ raw: '$' + tex.trim().replace(/^\{\\displaystyle\s*([\s\S]*)\}$/, '$1').trim().replace(/\s+/g, ' ') + '$' }); return; }
+    if (t === 'img') {
+      if (/mwe-math/.test(n.className) || n.closest('.mwe-math-element')) return;
+      const s = n.getAttribute('src') || ''; if (/^https?:/i.test(s)) { rich = true; out.push({ raw: `![${label(n.alt || '圖片')}](${safeUrl(s)})` }); } else if (/^data:image\/[\w.+-]+;base64,/i.test(s)) { rich = true; try { out.push({ raw: `![${label(n.alt || '圖片')}](${addPic(s.replace(/\s/g, ''))})` }); } catch { lost++; } } else if (s) lost++; return;
+    }
+    const g = { ...f }, w = css(n, 'font-weight');
+    if (/^(b|strong)$/.test(t) && !/^(normal|400)$/.test(w) || /^(bold|bolder|[6-9]00)$/.test(w)) g.b = 1; else if (/^(normal|[1-5]00)$/.test(w)) g.b = 0;
+    if (/^(i|em|cite)$/.test(t) && css(n, 'font-style') !== 'normal' || css(n, 'font-style') === 'italic') g.i = 1;
+    if (/^(s|strike|del)$/.test(t) || /line-through/.test(css(n, 'text-decoration') + css(n, 'text-decoration-line'))) g.s = 1;
+    if (/^(code|kbd|samp|tt)$/.test(t)) g.c = 1;
+    if (t === 'a') { const h = n.getAttribute('href') || ''; if (/^(https?|mailto|tel):/i.test(h)) g.a = safeUrl(h); }
+    if (g.b || g.i || g.s || g.c || g.a) rich = true;
+    n.childNodes.forEach(c => walk(c, g, out));
+  }
+  const KEYS = [['a', (t, v) => `[${t}](${v})`], ['b', t => `**${t}**`], ['i', t => `*${t}*`], ['s', t => `~~${t}~~`]];
+  function emit(list, k) {
+    if (k === KEYS.length) return list.map(r => r.raw ?? (r.c ? (t => { const q = t.includes('`') ? '``' : '`'; return t.trim() ? q + t.trim() + q : t; })(r.t) : escMd(r.t))).join('');
+    const [key, fn] = KEYS[k]; let out = '';
+    for (let i = 0; i < list.length;) {
+      let j = i; while (j < list.length && (list[j][key] || 0) === (list[i][key] || 0)) j++;
+      const s = emit(list.slice(i, j), k + 1);
+      if (list[i][key] && s.trim()) { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); out += m[1] + fn(m[2], list[i][key]) + m[3]; } else out += s;
+      i = j;
+    }
+    return out;
+  }
+  function inlineMd(nodes, brk) {
+    const out = [], rows = [[]]; nodes.forEach(n => walk(n, {}, out));
+    out.forEach(r => r.br ? rows.push([]) : rows.at(-1).push(r));
+    return rows.map(r => { const m = []; r.forEach(x => { const p = m.at(-1); if (p && p.t !== undefined && x.t !== undefined && ['a', 'b', 'i', 's', 'c'].every(q => (p[q] || 0) === (x[q] || 0))) p.t += x.t; else m.push({ ...x }); }); return emit(m, 0).replace(/ {2,}/g, ' ').trim(); }).join(brk).replace(new RegExp(`^(?:${brk === '<br>' ? '<br>' : '\\s'})+|(?:${brk === '<br>' ? '<br>' : '\\s'})+$`, 'g'), '');
+  }
+  const guard = t => t.replace(/^(\s*)(#{1,6}\s|[-+]\s|>|\d+[.)]\s|={3,}|-{3,})/gm, (m, a, b) => a + (/^\d/.test(b) ? b.replace(/([.)])/, '\\$1') : '\\' + b));
+  const BLK = /^(p|div|h[1-6]|ul|ol|li|blockquote|pre|table|hr|section|article|main|header|footer|figure|figcaption|dl|dt|dd|center|address|details|summary|aside|nav|tbody|thead|tr|td|th)$/;
+  const hasBlock = n => [...n.children].some(c => BLK.test(c.localName) || hasBlock(c));
+  const indent = (t, s) => t.replace(/\n(?=[^\n])/g, '\n' + s);
+  function table(t) {
+    const rows = $$('tr', t).filter(r => r.closest('table') === t), grid = [];
+    rows.forEach((r, y) => { grid[y] ??= []; let x = 0; [...r.children].forEach(c => { while (grid[y][x] !== undefined) x++; const txt = inlineMd(cellNodes(c), '<br>').replace(/\|/g, '\\|'), cs = Math.min(50, +c.getAttribute('colspan') || 1), rs = Math.min(rows.length - y, +c.getAttribute('rowspan') || 1); for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) (grid[y + i] ??= [])[x + j] = i || j ? '' : txt; x += cs; }); });
+    const g = grid.filter(r => r.some(c => c)), w = Math.max(0, ...g.map(r => r.length)); if (!g.length) return '';
+    if (w === 1 && g.length === 1) return kidsMd(rows[0].children[0]);
+    rich = true; const line = r => '| ' + Array.from({ length: w }, (_, i) => r[i] || '').join(' | ') + ' |';
+    return [line(g[0]), line(Array(w).fill('---')), ...g.slice(1).map(line)].join('\n');
+  }
+  /* 儲存格裡的多個段落以換行隔開 */
+  const cellNodes = c => { const out = []; [...c.childNodes].forEach(n => { if (n.nodeType === 1 && /^(p|div|li|ul|ol)$/.test(n.localName) && out.length) out.push(d.createElement('br')); out.push(n); }); return out; };
+  function list(el, ol) {
+    let i = (parseInt(el.getAttribute('start')) || 1) - 1, out = []; rich = true;
+    for (const li of el.children) {
+      if (/^(ul|ol)$/.test(li.localName)) { const sub = list(li, li.localName === 'ol'); out.push(sub.replace(/^/gm, '    ')); continue; }
+      const box = li.querySelector('input[type=checkbox]'), body = kidsMd(li, true); i++;
+      out.push((ol ? i + '. ' : '- ') + (box ? (box.hasAttribute('checked') ? '[x] ' : '[ ] ') : '') + indent(body, '    '));
+    }
+    return out.join('\n');
+  }
+  const loose = [];
+  function kidsMd(node, tight) {
+    const parts = []; let buf = []; const flushBuf = () => { const s = inlineMd(buf, '  \n'); buf = []; if (s) parts.push([guard(s), 0]); };
+    for (const n of node.childNodes) {
+      if (n.nodeType !== 1 || !(BLK.test(n.localName) || hasBlock(n))) { buf.push(n); continue; }
+      flushBuf(); const t = n.localName, ms = /mso-list\s*:\s*\S+\s+level(\d+)/i.exec(n.getAttribute('style') || '');
+      if (ms || /MsoListParagraph/.test(n.className) && n.querySelector('[style*="mso-list" i]')) {
+        /* Word 的清單其實是一般段落，靠標記判斷層級與編號 */
+        const mark = [...n.querySelectorAll('span')].find(s => /mso-list\s*:\s*ignore/i.test(s.getAttribute('style') || ''))?.textContent.replace(/[\s\u00a0]/g, '') || '', num = /^\(?([0-9]+|[a-z]|[ivx]+|[一二三四五六七八九十]+)[.)、）]/i.exec(mark);
+        rich = true; parts.push(['    '.repeat((ms ? +ms[1] : 1) - 1) + (num ? (parseInt(num[1]) || 1) + '. ' : '- ') + inlineMd([...n.childNodes], ' '), 1]); continue;
+      }
+      let s = '';
+      if (/^h[1-6]$/.test(t)) { s = inlineMd([...n.childNodes], ' ').replace(/^\*\*([^*]+)\*\*$/, '$1'); if (s) { rich = true; s = '#'.repeat(+t[1]) + ' ' + s; } }
+      else if (t === 'ul' || t === 'ol') { s = list(n, t === 'ol'); if (s) parts.push([s, tight ? 2 : 0]); continue; }
+      else if (t === 'blockquote') { s = kidsMd(n).replace(/^/gm, '> '); rich = true; }
+      else if (t === 'pre') { const l = /(?:language|lang|highlight-source)-([\w+-]+)/.exec(n.className + ' ' + (n.querySelector('code')?.className || '') + ' ' + (n.parentElement.className || '')); $$('br', n).forEach(b => b.replaceWith('\n')); const c = n.textContent.replace(/\n+$/, ''); s = '```' + (l ? l[1] : '') + '\n' + c + '\n```'; rich = true; }
+      else if (t === 'table') s = table(n);
+      else if (t === 'hr') { s = '---'; rich = true; }
+      else if (t === 'p' && !hasBlock(n)) s = guard(inlineMd([...n.childNodes], '  \n'));
+      else s = kidsMd(n, tight);
+      if (s) parts.push([s, 0]);
+    }
+    flushBuf();
+    return parts.map(([s, k], i) => (i ? (k === 1 && parts[i - 1][1] === 1 || k === 2 ? '\n' : '\n\n') : '') + s).join('');
+  }
+  const out = kidsMd(body).replace(/[ \t]+$/gm, m => m === '  ' ? m : '').replace(/\n{3,}/g, '\n\n').trim();
+  return { md: out, rich, lost };
+}
+function pasteRich(html, text, s, e) {
+  const [ln] = locate(s), before = editor.value.slice(0, s);
+  if (lines[ln][0] === 'c' || (before.match(/\$\$/g) || []).length % 2) return false;
+  let r; try { r = htmlToMd(html); } catch (err) { console.error(err); return false; }
+  if (!r.rich || !r.md) return false;
+  const block = /\n/.test(r.md) || /^(#{1,6} |[-*+] |\d+\. |> |\||```)/.test(r.md);
+  if (block) insertBlock(r.md); else replaceRange(s, e, r.md, s + r.md.length);
+  const after = editor.value, note = r.lost ? `已保留格式。有 ${r.lost} 張圖片無法一起貼上，請另外插入` : '已保留格式';
+  toast(note, '改貼純文字', () => { if (editor.value !== after) return toast('內容已經改過，請先復原再重貼'); ACT.undo(); replaceRange(s, e, text, s + text.length); }, r.lost ? 10000 : 7000);
+  return true;
+}
+
+/* ── 多份文件：存在瀏覽器的資料庫（IndexedDB） ───────── */
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const lib = (() => {
+  let db = null; const mem = new Map(), memPics = new Map();
+  const ready = new Promise(ok => {
+    try { const r = indexedDB.open('mdedit', 1); r.onupgradeneeded = () => { r.result.createObjectStore('docs', { keyPath: 'id' }); r.result.createObjectStore('pics'); }; r.onsuccess = () => { db = r.result; db.onversionchange = () => { db.close(); db = null; }; ok(); }; r.onerror = () => ok(); setTimeout(ok, 2500); } catch { ok(); }
+  });
+  const tx = (mode, fn) => ready.then(() => new Promise((ok, no) => { if (!db) return no(new Error('nodb')); const t = db.transaction(['docs', 'pics'], mode), r = fn(t.objectStore('docs'), t.objectStore('pics')); t.oncomplete = () => ok(r && 'result' in r ? r.result : undefined); t.onerror = t.onabort = () => no(t.error); }));
+  return {
+    ready,
+    /* 回傳 true 表示確實寫進瀏覽器；資料庫不能用時只留在記憶體，關閉就消失 */
+    async put(rec, pics) { try { await tx('readwrite', (d, p) => { d.put(rec); if (pics) p.put(pics, rec.id); }); mem.delete(rec.id); return true; } catch { mem.set(rec.id, rec); if (pics) memPics.set(rec.id, pics); return false; } },
+    async get(id) { if (mem.has(id)) return { ...mem.get(id), pics: memPics.get(id) || {} }; try { const rec = await tx('readonly', d => d.get(id)); return rec && { ...rec, pics: await tx('readonly', (d, p) => p.get(id)) || {} }; } catch { return undefined; } },
+    async all() { let a = []; try { a = await tx('readonly', d => d.getAll()); } catch {} return [...a.filter(x => !mem.has(x.id)), ...mem.values()].sort((x, y) => y.updated - x.updated); },
+    async del(id) { mem.delete(id); memPics.delete(id); try { await tx('readwrite', (d, p) => { d.delete(id); p.delete(id); }); } catch {} }
+  };
+})();
+const handles = new Map();
+let known = false;                      /* 目前文件是否已在清單裡 */
+const pristine = () => doc.sample && !isDirty();
+/* 離開目前文件前先存好；空白或沒動過的範例不必留在清單 */
+function leaveDoc() {
+  if (!doc.id) return;
+  if (!editor.value.trim() || pristine()) { clearTimeout(saveTimer); saveTimer = null; if (known) lib.del(doc.id); return; }
+  autosave(); if (doc.handle) handles.set(doc.id, doc.handle); prevId = doc.id;
+}
+let prevId = null, switching = 0;
+async function switchDoc(id) {
+  if (id === doc.id) return true; const turn = ++switching;
+  if (saveTimer) autosave();
+  const r = await lib.get(id); if (turn !== switching) return false;
+  if (!r) { toast('找不到這份文件，可能已在別的分頁刪除'); showDocs(); return false; }
+  loadDoc({ ...r, handle: handles.get(id) }); known = true; if (prefs.view !== 'preview' && !narrow.matches) editor.focus({ preventScroll: true }); return true;
+}
+async function removeDoc(id) {
+  if (id === doc.id && saveTimer) autosave();
+  const r = await lib.get(id), h = handles.get(id) || (id === doc.id ? doc.handle : null); if (!r) return showDocs();
+  if (id === doc.id) { const next = (await lib.all()).find(x => x.id !== id); doc.id = null; known = false; if (next) await switchDoc(next.id); else loadDoc({ name: '未命名', text: '' }); }
+  if (prevId === id) prevId = null;
+  await lib.del(id); showDocs();
+  toast(`已刪除「${r.name}」`, '復原', async () => { const { pics, ...rec } = r; await lib.put(rec, pics); if (h) handles.set(id, h); showDocs(); });
+}
+const ago = t => { const m = Math.floor((Date.now() - t) / 60000), d = new Date(t); return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : m < 1440 && d.getDate() === new Date().getDate() ? `今天 ${d.toTimeString().slice(0, 5)}` : `${d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/'}${d.getMonth() + 1}/${d.getDate()}`; };
+async function showDocs() {
+  if ($('panel').hidden || prefs.tab !== 'docs') return;
+  const list = await lib.all(), box = $('doc-list'), q = $('doc-q').value.trim().toLowerCase();
+  if (!list.some(x => x.id === doc.id)) list.unshift({ id: doc.id, name: doc.name, text: editor.value, updated: Date.now(), dirty: isDirty(), now: 1 });
+  $('doc-q').hidden = list.length < 6 && !q; $('backup').disabled = !list.some(x => x.text.trim());
+  box.textContent = '';
+  for (const r of list) {
+    if (q && !(r.name + '\n' + r.text).toLowerCase().includes(q)) continue;
+    const row = document.createElement('div'), a = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), s = document.createElement('small');
+    row.className = 'doc'; a.type = x.type = 'button'; if (r.id === doc.id) a.setAttribute('aria-current', 'true');
+    n.textContent = r.name; s.textContent = r.now ? '目前文件' : ago(r.updated) + (r.dirty ? '，未存成檔案' : ''); a.append(n, s);
+    a.onclick = async () => { await switchDoc(r.id); if (innerWidth <= 1000) togglePanel(null, false); };
+    x.className = 'btn icon'; x.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.trash}"/></svg>`; x.setAttribute('aria-label', `刪除「${r.name}」`); x.dataset.tip = '刪除'; x.onclick = () => removeDoc(r.id);
+    if (r.now) x.hidden = true;
+    row.append(a, x); box.append(row);
+  }
+  if (!box.children.length) box.innerHTML = '<p>沒有符合的文件</p>';
+}
+async function backup() {
+  if (saveTimer) autosave();
+  const used = new Set(), files = [];
+  for (const m of await lib.all()) { if (!m.text.trim()) continue; const r = await lib.get(m.id); let n = r.name, i = 2; while (used.has(n.toLowerCase())) n = `${r.name} (${i++})`; used.add(n.toLowerCase()); files.push([n + '.md', r.text.replace(PIC, (a, k) => r.pics[k] || a).replace(/\n/g, r.eol || '\n')]); }
+  if (!files.length) return toast('還沒有可以備份的文件');
+  const d = new Date(); download(new Blob(zip(files), { type: 'application/zip' }), `Markdown備份_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.zip`); toast(`已備份 ${files.length} 份文件`);
+}
+/* 側欄：文件清單與大綱共用 */
+function togglePanel(tab, on) {
+  const p = $('panel'); on ??= p.hidden || prefs.tab !== tab; if (tab) prefs.tab = tab;
+  p.hidden = !on; prefs.panel = on; savePrefs();
+  $('pane-docs').hidden = prefs.tab !== 'docs'; $('outline').hidden = !on || prefs.tab !== 'outline';
+  $$('[data-act=docs],[data-act=outline]').forEach(b => b.setAttribute('aria-pressed', on && b.dataset.act === prefs.tab));
+  showOutline(); showDocs();
+}
+$('doc-q').addEventListener('input', showDocs);
+
+/* ── 表格編輯：像試算表一樣點格子修改 ───────────── */
+let tbl = null;
+/* 找出某一行所在的表格，回傳它在全文的範圍與內容 */
+function tableAt(ln) {
+  let at = 0; const v = editor.value;
+  for (const tok of md.lexer(v, { ...md.defaults, breaks: prefs.breaks })) {
+    const n = tok.raw.split('\n').length - 1;
+    if (tok.type === 'table') { const rows = tok.raw.replace(/\n+$/, '').split('\n').length; if (ln >= at && ln < at + rows) { let from = 0; for (let i = 0; i < at; i++) from += lines[i].length; const raw = tok.raw.replace(/\n+$/, ''); return { from, to: from + raw.length, raw, align: tok.align.map(a => a || ''), rows: [tok.header, ...tok.rows].map(r => r.map(c => c.text.replace(/<br\s*\/?>/gi, '\n'))) }; } }
+    at += n; if (at > ln) return null;
+  }
+  return null;
+}
+function openTable(t) {
+  tbl = { ...t, r: 0, c: 0 }; drawTable(); const d = $('d-table'); d.returnValue = ''; d.showModal(); cell(0, 0)?.focus();
+}
+const cell = (r, c) => $('tbl-grid').querySelector(`textarea[data-r="${r}"][data-c="${c}"]`);
+const fit = a => { a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; };
+function drawTable() {
+  const g = $('tbl-grid'); g.textContent = '';
+  tbl.rows.forEach((row, r) => {
+    const tr = document.createElement('tr');
+    row.forEach((v, c) => { const td = document.createElement(r ? 'td' : 'th'), a = document.createElement('textarea'); a.rows = 1; a.value = v; a.dataset.r = r; a.dataset.c = c; a.spellcheck = false; a.style.textAlign = tbl.align[c] || 'left'; a.setAttribute('aria-label', r ? `第 ${r} 列，第 ${c + 1} 欄` : `第 ${c + 1} 欄標題`); td.append(a); tr.append(td); });
+    g.append(tr);
+  });
+  requestAnimationFrame(() => $$('textarea', g).forEach(fit)); tableState();
+}
+function tableState() {
+  $$('[data-tbl]').forEach(b => { const k = b.dataset.tbl; if (k === 'left' || k === 'center' || k === 'right') b.setAttribute('aria-pressed', (tbl.align[tbl.c] || 'left') === k); });
+  document.querySelector('[data-tbl=row-del]').disabled = tbl.r === 0 || tbl.rows.length < 2; document.querySelector('[data-tbl=row-up]').disabled = tbl.r === 0; document.querySelector('[data-tbl=col-del]').disabled = tbl.align.length < 2;
+  $$('td,th', $('tbl-grid')).forEach(td => { const a = td.firstChild; td.classList.toggle('now', +a.dataset.r === tbl.r && +a.dataset.c === tbl.c); });
+}
+const addRow = at => tbl.rows.splice(at, 0, tbl.align.map(() => '')), addCol = at => { tbl.rows.forEach(r => r.splice(at, 0, '')); tbl.align.splice(at, 0, ''); };
+const TBL = {
+  'row-up': () => addRow(tbl.r), 'row-down': () => addRow(++tbl.r), 'row-del': () => { tbl.rows.splice(tbl.r, 1); tbl.r = Math.min(tbl.r, tbl.rows.length - 1); },
+  'col-left': () => addCol(tbl.c), 'col-right': () => addCol(++tbl.c), 'col-del': () => { tbl.rows.forEach(r => r.splice(tbl.c, 1)); tbl.align.splice(tbl.c, 1); tbl.c = Math.min(tbl.c, tbl.align.length - 1); },
+  left: () => { tbl.align[tbl.c] = ''; }, center: () => { tbl.align[tbl.c] = 'center'; }, right: () => { tbl.align[tbl.c] = 'right'; }
+};
+$$('[data-tbl]').forEach(b => { b.addEventListener('mousedown', e => e.preventDefault()); b.onclick = () => { TBL[b.dataset.tbl](); drawTable(); cell(tbl.r, tbl.c)?.focus(); }; });
+$('tbl-grid').addEventListener('focusin', e => { if (e.target.dataset.r) { tbl.r = +e.target.dataset.r; tbl.c = +e.target.dataset.c; tableState(); } });
+$('tbl-grid').addEventListener('input', e => { tbl.rows[+e.target.dataset.r][+e.target.dataset.c] = e.target.value; fit(e.target); });
+$('tbl-grid').addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return; const { r, c } = tbl, go = (y, x) => { e.preventDefault(); const a = cell(y, x); a?.focus(); a?.select(); };
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('tbl-ok').click(); }
+  else if (e.key === 'Enter' && !e.shiftKey) { if (r === tbl.rows.length - 1) { addRow(r + 1); drawTable(); } go(r + 1, c); }
+  else if (e.key === 'Tab' && !e.shiftKey) { if (c < tbl.align.length - 1) go(r, c + 1); else { if (r === tbl.rows.length - 1) { addRow(r + 1); drawTable(); } go(r + 1, 0); } }
+  else if (e.key === 'Tab') { if (c > 0) go(r, c - 1); else if (r > 0) go(r - 1, tbl.align.length - 1); }
+  else if (e.key === 'ArrowDown' && !e.target.value.slice(e.target.selectionEnd).includes('\n') && r < tbl.rows.length - 1) go(r + 1, c);
+  else if (e.key === 'ArrowUp' && !e.target.value.slice(0, e.target.selectionStart).includes('\n') && r > 0) go(r - 1, c);
+});
+/* 從 Excel、Google 試算表複製的一整塊，直接填進對應的格子 */
+$('tbl-grid').addEventListener('paste', e => {
+  const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n$/, ''); if (!t.includes('\t')) return; e.preventDefault();
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i <= t.length; i++) { const ch = t[i]; if (q) { if (ch === '"' && t[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"' || ch === undefined) q = false; else cur += ch; if (ch !== undefined) continue; } if (ch === '"' && !cur) q = true; else if (ch === '\t') { row.push(cur); cur = ''; } else if (ch === '\n' || ch === undefined) { row.push(cur); rows.push(row); row = []; cur = ''; } else cur += ch; }
+  const { r, c } = tbl; while (tbl.align.length < c + Math.max(...rows.map(x => x.length)) && tbl.align.length < 60) addCol(tbl.align.length); while (tbl.rows.length < r + rows.length) addRow(tbl.rows.length);
+  rows.forEach((x, i) => x.forEach((v, j) => { if (c + j < tbl.align.length) tbl.rows[r + i][c + j] = v; })); drawTable(); cell(r, c).focus();
+});
+$('d-table').addEventListener('close', () => {
+  const d = $('d-table'), t = tbl; tbl = null; if (!t) return;
+  editor.focus({ preventScroll: true }); editor.setSelectionRange(t.from, t.from);
+  if (d.returnValue !== 'ok') return;
+  if (editor.value.slice(t.from, t.to) !== t.raw) return toast('文件內容已經改過，表格沒有更新');
+  const c = s => s.trim().replace(/\\?\|/g, '\\|').replace(/\n/g, '<br>'), row = r => '| ' + r.map(c).join(' | ') + ' |';
+  const out = [row(t.rows[0]), '| ' + t.align.map(a => ({ center: ':---:', right: '---:', left: ':---' }[a] || '---')).join(' | ') + ' |', ...t.rows.slice(1).map(row)].join('\n');
+  if (out !== t.raw) replaceRange(t.from, t.to, out, t.from);
+});
+/* 游標在表格裡時，工具列的表格鈕改為直接編輯 */
+document.querySelector('[data-menu=m-table]').addEventListener('click', e => { const t = tableAt(locate(editor.selectionStart)[0]); if (t) { e.preventDefault(); hideTip(); openTable(t); } });
 
 /* ── 範例與啟動 ─────────────────────────── */
 const SAMPLE = `# 歡迎使用 Markdown 編輯器
@@ -2913,10 +3440,19 @@ function greet(name) {
 準備好了嗎？按「新增」開始寫自己的文件。這份範例之後可以從「更多」選單再叫出來。
 `;
 applyTheme(); applySettings(); setSplit(+prefs.split || 50); $('sync').checked = prefs.sync;
-const last = store.get('doc');
-if (last && typeof last.text === 'string') loadDoc({ name: last.name, text: last.text, eol: last.eol, pics: store.get('pics') || {}, dirty: !last.saved }, false);
-else loadDoc({ name: '範例文件', text: SAMPLE }, false);
-applyView(); if (prefs.outline && innerWidth > 1000) toggleOutline(true);
+const last = store.get('doc'), oldPrev = store.get('prev');
+let cur = null; try { cur = sessionStorage.getItem('mdedit.cur'); } catch {}
+const quickOk = last && typeof last.text === 'string' && (!cur || cur === last.id || !last.id) && last.pics !== false;
+const fromLast = () => ({ ...last, pics: store.get('pics') || {}, dirty: !last.saved });
+if (quickOk) loadDoc(fromLast(), false);
+else if (cur || last?.id) {
+  /* 圖片太多放不進快速暫存，或這個分頁正在寫另一份文件，改從資料庫讀 */
+  editor.disabled = true;
+  lib.get(cur || last.id).then(r => { editor.disabled = false; loadDoc(r || (last ? fromLast() : { name: '範例文件', text: SAMPLE, sample: true }), false); });
+} else loadDoc({ name: '範例文件', text: SAMPLE, sample: true }, false);
+/* 舊版只保留「上一份」，移進文件清單 */
+if (oldPrev?.text) { const id = newId(); lib.put({ id, name: oldPrev.name, text: oldPrev.text, eol: oldPrev.eol, updated: Date.now() - 1000, dirty: !!oldPrev.dirty }, oldPrev.pics || {}).then(ok => { if (ok) store.del('prev'); prevId ??= id; showDocs(); }); }
+applyView(); if (prefs.panel && innerWidth > 1000) togglePanel(prefs.tab, true);
 document.fonts?.ready.then(() => anchors = null);
 })();
 </script>
