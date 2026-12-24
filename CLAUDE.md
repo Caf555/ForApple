@@ -9,14 +9,14 @@
 - 劇本：`千秋硯/content/*.txt`，語法見 `文字RPG企劃/劇本語法說明.md`
 - 修改劇本或資料後，務必執行 `node 千秋硯/tools/check.mjs`
 - 批次生圖：見 `千秋硯/tools/生圖/README.md`（使用者本機的 ComfyUI + Qwen-Image 2.1）
-- 開始寫新內容前，先從 main 取得最新版本（`git fetch origin main`），使用者本機的生圖工作階段也會改劇本與生圖清單，用舊版寫容易在合併時衝突
+- 開始寫新內容前，先從 main 取得最新版本並合併進目前的分支（`git fetch origin main`，再 `git merge origin/main`），使用者本機的生圖工作階段也會改劇本與生圖清單，用舊版寫容易在合併時衝突
 - 生圖清單裡所有圖的名稱都不能重複，插圖、道具、背景、頭像、敵人之間也不行（例如插圖「亞里斯提德的陶片」與同名道具曾經互相覆蓋）。`check.mjs` 會檢查這一點
 
-## 《畫海人》奇幻冒險（製作中）
+## 《畫海人》奇幻冒險（五章與結局都已完成）
 
 - 企劃書：`奇幻冒險企劃/遊戲架構企劃書.md`（活文件，定案後更新版本號與決策紀錄）
 - 遊戲本體在 `畫海人/`，沿用《千秋硯》的程式骨架，但不沿用素材與設定
-- 修改 `畫海人/js/data.js` 或 `畫海人/js/islands.js` 後，執行 `node 畫海人/tools/check.mjs`
+- 修改 `畫海人/js/` 的遊戲資料（`data.js`、`islands.js`，以及 `islands.js` 會讀入的 `story.js`、`hidden.js`、`inkisle.js`）或 `畫海人/tools/生圖/` 的清單後，執行 `node 畫海人/tools/check.mjs`
 - 劇情動畫的插圖：`畫海人/tools/生圖/清單_劇情.json`，名稱要和 `islands.js` 裡 `CINEMA` 的 `img` 一致（check.mjs 會檢查）
 
 ## 《毛孩搶零食》預判對戰棋
