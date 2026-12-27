@@ -1,6 +1,9 @@
 <resources>
   <string name="app_name">天氣時鐘</string>
-  <string name="widget_desc">時間、日期與中央氣象署天氣（建議 5×3）</string>
+  <string name="full_name">天氣時鐘 5×3 完整版</string>
+  <string name="compact_name">天氣時鐘 5×2 精簡版</string>
+  <string name="widget_desc">時間、詳細天氣與五日預報</string>
+  <string name="compact_desc">時間、目前天氣與未來四天，字大省空間</string>
   <color name="launcher_bg">#FF2B4A8B</color>
   <style name="WidgetLight" parent="android:Theme.DeviceDefault"/>
   <style name="WidgetDark" parent="android:Theme.DeviceDefault.Light"/>

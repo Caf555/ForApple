@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 tools/make_layouts.py 產生，請改產生器，不要直接改這裡 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingHorizontal="6dp" android:paddingVertical="4dp" android:theme="@style/WidgetDark">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.9" android:orientation="horizontal" android:baselineAligned="false">
+    <LinearLayout android:id="@+id/clock_box" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.2" android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:background="@drawable/touch">
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="true">
+        <TextClock android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="normal" android:textColor="#FF1B2436" android:textSize="13dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:format12Hour="M月d日 EEE" android:format24Hour="M月d日 EEE"/>
+        <TextClock android:id="@+id/ampm" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="normal" android:textColor="#FF1B2436" android:textSize="13dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:layout_marginStart="6dp" android:format12Hour="a" android:format24Hour="&#160;"/>
+      </LinearLayout>
+      <TextClock android:id="@+id/time" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="normal" android:textColor="#FF1B2436" android:textSize="44dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:format12Hour="h:mm" android:format24Hour="HH:mm" android:fontFeatureSettings="tnum"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/now_box" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.45" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="4dp" android:background="@drawable/touch">
+      <ImageView android:id="@+id/now_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.38" android:layout_marginVertical="4dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.62" android:orientation="vertical" android:layout_marginStart="6dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="true">
+          <TextView android:id="@+id/now_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="28dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+          <TextView android:id="@+id/now_feel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="normal" android:textColor="#FF1B2436" android:textSize="12dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:layout_marginStart="4dp"/>
+        </LinearLayout>
+        <TextView android:id="@+id/now_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="15dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+        <TextView android:id="@+id/now_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="normal" android:textColor="#FF1B2436" android:textSize="13dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:layout_marginTop="2dp"/>
+      </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="52dp" android:layout_height="match_parent" android:orientation="vertical">
+      <LinearLayout android:id="@+id/place_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="@drawable/touch">
+<ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ui_pin_dark" android:importantForAccessibility="no"/>
+<TextView android:id="@+id/place" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="12dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:gravity="center"/>
+</LinearLayout>
+      <LinearLayout android:id="@+id/refresh_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="@drawable/touch">
+<ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ui_refresh_dark" android:importantForAccessibility="no"/>
+<TextView android:id="@+id/updated" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="12dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:gravity="center"/>
+</LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/forecast" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:background="@drawable/touch">
+    <LinearLayout android:id="@+id/day0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:gravity="center">
+<ImageView android:id="@+id/day0_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.38" android:layout_marginVertical="3dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.62" android:layout_marginStart="3dp" android:orientation="vertical">
+<TextView android:id="@+id/day0_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+<TextView android:id="@+id/day0_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/day1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:gravity="center">
+<ImageView android:id="@+id/day1_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.38" android:layout_marginVertical="3dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.62" android:layout_marginStart="3dp" android:orientation="vertical">
+<TextView android:id="@+id/day1_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+<TextView android:id="@+id/day1_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/day2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:gravity="center">
+<ImageView android:id="@+id/day2_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.38" android:layout_marginVertical="3dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.62" android:layout_marginStart="3dp" android:orientation="vertical">
+<TextView android:id="@+id/day2_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+<TextView android:id="@+id/day2_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/day3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:gravity="center">
+<ImageView android:id="@+id/day3_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.38" android:layout_marginVertical="3dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.62" android:layout_marginStart="3dp" android:orientation="vertical">
+<TextView android:id="@+id/day3_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+<TextView android:id="@+id/day3_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="casual" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="14dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" />
+</LinearLayout>
+</LinearLayout>
+  </LinearLayout>
+</LinearLayout>

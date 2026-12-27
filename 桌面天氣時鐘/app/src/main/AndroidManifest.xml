@@ -25,9 +25,13 @@
     </activity>
     <activity android:name=".OpenActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true"/>
     <activity android:name=".RefreshActivity" android:exported="false" android:theme="@style/Popup" android:taskAffinity="" android:excludeFromRecents="true" android:launchMode="singleTop"/>
-    <receiver android:name=".WeatherWidget" android:exported="true" android:label="@string/app_name">
+    <receiver android:name=".WeatherWidget" android:exported="true" android:label="@string/full_name">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+    </receiver>
+    <receiver android:name=".CompactWidget" android:exported="true" android:label="@string/compact_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/compact_info"/>
     </receiver>
     <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
   </application>

@@ -111,7 +111,10 @@ public class WidgetTest {
         Store s = new Store(c); Weather w = sample(); w.time = System.currentTimeMillis();
         s.set("weather", w.toJson()); s.set("tid", "6300700"); s.set("auto", false); s.set("style", "retro");
         android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
-        int id = Shadows.shadowOf(m).createWidget(WeatherWidget.class, R.layout.widget_light_pro);
+        int id = Shadows.shadowOf(m).createWidget(CompactWidget.class, R.layout.compact_light_pro);
+        android.appwidget.AppWidgetProviderInfo info = new android.appwidget.AppWidgetProviderInfo();
+        info.provider = new ComponentName(c, CompactWidget.class);
+        Shadows.shadowOf(m).addBoundWidget(id, info);
         c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
         org.robolectric.android.controller.ActivityController<SettingsActivity> k = Robolectric.buildActivity(SettingsActivity.class,
                 new Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup();
@@ -119,7 +122,7 @@ public class WidgetTest {
         assertEquals(Activity.RESULT_OK, Shadows.shadowOf(k.get()).getResultCode());
         assertNotNull(c.getSystemService(android.app.job.JobScheduler.class).getPendingJob(Updater.PERIODIC));
         View v = Shadows.shadowOf(m).getViewFor(id);
-        assertEquals("臺北市 萬華區", ((TextView) v.findViewById(R.id.place)).getText().toString());
+        assertEquals("萬華區", ((TextView) v.findViewById(R.id.place)).getText().toString());
         assertTrue(v.findViewById(R.id.clock_box).hasOnClickListeners() && v.findViewById(R.id.now_box).hasOnClickListeners()
                 && v.findViewById(R.id.forecast).hasOnClickListeners() && v.findViewById(R.id.refresh_box).hasOnClickListeners());
         k.stop().destroy();
@@ -133,7 +136,8 @@ public class WidgetTest {
         for (int i = 0; i < w.days.size(); i++) w.days.get(i).date = Cwa.format("yyyy-MM-dd").format(new Date(System.currentTimeMillis() + i * 86400000L));
         List<String> bad = new ArrayList<>();
         Store s = new Store(c);
-        int[][] sizes = {{345, 260}, {300, 200}, {390, 300}, {345, 340}, {260, 190}, {600, 200}, {345, 130}};
+        int[][] sizes = {{345, 260}, {300, 200}, {390, 300}, {345, 340}, {260, 190}, {600, 200}, {345, 130},
+                {345, 160, 2}, {345, 140, 2}, {300, 135, 2}, {390, 190, 2}, {345, 220, 2}, {260, 130, 2}, {600, 112, 2}, {345, 165}};
         for (int[] z : sizes) for (String ink : new String[]{"light", "dark"}) for (String st : Store.STYLES) {
             s.set("ink", ink); s.set("style", st); s.set("bg", "none"); s.set("weather", w.toJson());
             shot(st + "_" + ink, z, ink, bad);
@@ -143,11 +147,15 @@ public class WidgetTest {
         p.measure(View.MeasureSpec.makeMeasureSpec((int) (345 * q), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((int) (260 * q), View.MeasureSpec.EXACTLY));
         p.layout(0, 0, p.getMeasuredWidth(), p.getMeasuredHeight());
         save(p, "preview", new int[]{0, 0});
+        p = LayoutInflater.from(c).inflate(R.layout.compact_preview, new FrameLayout(c), false);
+        p.measure(View.MeasureSpec.makeMeasureSpec((int) (345 * q), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((int) (160 * q), View.MeasureSpec.EXACTLY));
+        p.layout(0, 0, p.getMeasuredWidth(), p.getMeasuredHeight());
+        check(p, "preview", bad); save(p, "preview2", new int[]{0, 0});
         s.set("style", "classic"); s.set("ink", "light"); s.set("bg", "soft"); shot("soft", sizes[0], "light", bad);
         s.set("bg", "none"); w.place = "高雄市 那瑪夏區"; w.temp = -10; w.feel = -12; w.hum = 100; w.windDir = "東北東風"; w.wind = 108; w.desc = "多雲時陰短暫陣雨或雷雨";
         for (Weather.Day d : w.days) { d.hi = -10; d.lo = -12; d.pop = "100"; }
-        s.set("weather", w.toJson()); s.set("failed", true); shot("long", sizes[0], "light", bad);
-        s.set("weather", (String) null); s.set("failed", false); shot("empty", sizes[0], "light", bad);
+        s.set("weather", w.toJson()); s.set("failed", true); shot("long", sizes[0], "light", bad); shot("long", sizes[7], "light", bad); shot("long", sizes[9], "light", bad);
+        s.set("weather", (String) null); s.set("failed", false); shot("empty", sizes[0], "light", bad); shot("empty", sizes[7], "light", bad);
         System.out.println("裁切：" + bad);
         assertTrue(bad.toString(), bad.isEmpty());
     }
@@ -157,7 +165,7 @@ public class WidgetTest {
         org.robolectric.android.controller.ActivityController<Activity> k = Robolectric.buildActivity(Activity.class).setup();
         Activity a = k.get();
         FrameLayout box = new FrameLayout(a);
-        View v = Renderer.draw(c, z[0], z[1]).apply(a, box);
+        View v = Renderer.draw(c, z[0], z[1], z.length > 2).apply(a, box);
         box.addView(v, -1, -1);
         a.setContentView(box);
         int W = (int) (z[0] * dp), H = (int) (z[1] * dp);
@@ -204,6 +212,9 @@ public class WidgetTest {
         f.get(0).performClick();
         assertEquals("retro", s.style()); assertTrue(f.get(0).isSelected());
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); save(root, "settings_retro", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
+        f.clear(); root.findViewsWithText(f, "預覽5×2 精簡", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        f.get(0).performClick(); assertTrue(f.get(0).isSelected());
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); save(root, "settings_compact", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
         ScrollView sv = null; for (ViewGroup g = (ViewGroup) ((ViewGroup) root.findViewById(android.R.id.content)).getChildAt(0); sv == null; ) for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof ScrollView) sv = (ScrollView) g.getChildAt(i);
         sv.scrollTo(0, 99999); save(root, "settings2", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
         k.pause().stop().destroy();

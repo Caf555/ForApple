@@ -21,6 +21,7 @@ public class SettingsActivity extends Activity {
     private LinearLayout page, placeArea;
     private FrameLayout preview;
     private TextView status;
+    private boolean two;                       // 預覽 5×2
     private final List<Runnable> marks = new ArrayList<>();
 
     @Override protected void onCreate(Bundle b) {
@@ -30,17 +31,21 @@ public class SettingsActivity extends Activity {
         // 從桌面新增工具時，按「完成」或返回鍵都算設定完成
         int id = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         if (id != 0) setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
+        android.appwidget.AppWidgetProviderInfo info = id == 0 ? null : AppWidgetManager.getInstance(this).getAppWidgetInfo(id);
+        two = b != null ? b.getBoolean("two") : info != null && info.provider.getClassName().equals(CompactWidget.class.getName());
         build(id != 0);
         if (store.auto() && !Locator.allowed(this) && b == null) askLocation(); else refresh();
     }
 
     @Override protected void onResume() { super.onResume(); showPlace(); }
 
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("two", two); }
+
     /** 經過設定畫面新增的工具，系統不會再通知更新，所以離開時自己畫一次並排定更新 */
     @Override protected void onPause() {
         super.onPause();
         Renderer.updateAll(this);
-        if (AppWidgetManager.getInstance(this).getAppWidgetIds(new ComponentName(this, WeatherWidget.class)).length > 0) Updater.schedule(this);
+        if (Renderer.ids(this).length > 0) Updater.schedule(this);
     }
 
     // ---------- 畫面 ----------
@@ -57,6 +62,20 @@ public class SettingsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        if (!adding) {
+            LinearLayout size = card("預覽大小"), pick = new LinearLayout(this);
+            String[] names = {"5×3 完整", "5×2 精簡"};
+            for (int i = 0; i < 2; i++) {
+                boolean small = i == 1;
+                TextView t = chip(names[i]);
+                t.setContentDescription("預覽" + names[i]);
+                t.setOnClickListener(v -> { two = small; redraw(); });
+                marks.add(() -> t.setSelected(two == small));
+                pick.addView(t, weight(i));
+            }
+            size.addView(pick);
+        }
 
         LinearLayout c = card("圖示風格");
         LinearLayout row = new LinearLayout(this);
@@ -85,7 +104,8 @@ public class SettingsActivity extends Activity {
         if (!adding && Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported()) {
             LinearLayout add = card("放到桌面");
             add.addView(text("按下按鈕後選「新增」。也可以長按桌面空白處 → 小工具 → 天氣時鐘。放好後長按工具可拉動邊框調整大小。", 15, false));
-            add.addView(button("把工具放到桌面", false, v -> AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, WeatherWidget.class), null, null)), top(10));
+            add.addView(button("放 5×3 完整版到桌面", false, v -> AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, WeatherWidget.class), null, null)), top(10));
+            add.addView(button("放 5×2 精簡版到桌面", false, v -> AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, CompactWidget.class), null, null)), top(8));
         }
         TextView src = text("天氣資料來源：交通部中央氣象署。這是個人製作的工具，並非官方 App。定位只在手機內比對鄉鎮，不會上傳座標。", 13, false);
         src.setTextColor(0xFF5A667A);
@@ -170,8 +190,11 @@ public class SettingsActivity extends Activity {
         g.setCornerRadius(px(24));
         preview.setBackground(g);
         preview.removeAllViews();
+        int high = two ? 166 : 258;
+        preview.getLayoutParams().height = px(high + 14);
+        preview.requestLayout();
         float w = getResources().getConfiguration().screenWidthDp - 32;
-        View v = Renderer.draw(this, w, 258).apply(this, preview);
+        View v = Renderer.draw(this, w, high, two).apply(this, preview);
         preview.addView(v, new FrameLayout.LayoutParams(-1, -1));
         for (Runnable r : marks) r.run();
     }
