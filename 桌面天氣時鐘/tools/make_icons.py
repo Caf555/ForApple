@@ -131,13 +131,19 @@ class Paper:
         cuts = ''.join('M' + 'L'.join(f'{n(x+q*math.cos(t+o))},{n(y+q*math.sin(t+o))}' for q, o in ((r*.9, 0), (r*.73, .11), (r*.52, 0), (r*.73, -.11))) + 'z'
                        for t in (i*2*math.pi/8 for i in range(8)))  # 中層鏤空：露出底下的珊瑚色
         return s.sheet(s.snip(pts, .25), s.CORAL) + s.sheet(s.disc(x, y, r*1.08), s.GOLD, .8) + (P(cuts, s.CORAL) if r > 16 else '') + s.sheet(s.disc(x, y, r*(.44 if r > 16 else .62)), s.SUN, .6)
-    def crescent(s, x, y, r):
+    def crescent(s, x, y, r, thin=0):
+        """弦月。thin：外弧往內收的比例，兩端尖角與內弧保持不變"""
         c = (x+r*.42, y-r*.36); q = r*.80; d = math.hypot(c[0]-x, c[1]-y); m = math.atan2(c[1]-y, c[0]-x)
         u = math.acos((r*r+d*d-q*q)/(2*r*d)); v = math.acos((q*q+d*d-r*r)/(2*q*d))
-        return s.snip(s.arc(x, y, r, m+u, m+2*math.pi-u) + s.arc(*c, q, m+math.pi+v, m+math.pi-v)[1:-1], .3)
+        half = r*math.sin(u); sag = r + r*math.cos(u) - r*thin          # 弦的一半、外弧的高度
+        R = (half*half+sag*sag)/(2*sag); k = r*math.cos(u) - sag + R    # 通過同樣兩個尖角的圓
+        w = math.atan2(half, r*math.cos(u)-k)
+        outer = s.arc(x+k*math.cos(m), y+k*math.sin(m), R, m+w, m+2*math.pi-w, 2.4)
+        return 'M' + 'L'.join(f'{n(a)},{n(b)}' for a, b in outer + s.arc(*c, q, m+math.pi+v, m+math.pi-v, 2.4)[1:-1]) + 'z'
     def moon(s, x, y, r, **_):
-        inner = s.crescent(x-r*.2, y+r*.17, r*.7)
-        return s.sheet(s.crescent(x, y, r), s.GOLD) + s.sheet(inner, s.SUN, .55)
+        # 單一輪廓：下層深色紙沿外弧露出一道由細到粗的陰影，不再有大小兩個月亮
+        top = s.crescent(x, y, r, .17)
+        return s.sheet(s.crescent(x, y, r), '#DE9A33', edge='#F3BE62') + P(top, s.SUN)
     def cloud(s, x, y, k, tone=0, front=True):
         back, mid = [(s.MIST, s.CREAM), (s.BLUE, s.DUSK)][tone]
         low = s.cloudpts(x+9*k, y-1.5*k, k*.76)
