@@ -27,3 +27,10 @@
 - 連線對戰（PeerJS）的程式在 `index.html` 的「連線對戰」段落；改了規則或連線資料格式，要把 `PROTO` 加 1，避免新舊版本互連時結果不同。機關在連線時只打開被走到的格子（`netResolve`），引擎的 `resolve` 第 4 個參數 `look` 就是給它用的，改機關判定時兩邊要一起顧到
 - 美術在 `Art`、動作與特效在「動作與特效」段落。改畫面時不能干擾隊長的線索：動物平常不能抖耳朵、隊長平常不能搖尾巴或轉眼睛（企劃書第五節有完整清單）；新動畫要顧到「減少動畫」（用 `calm()` 判斷）
 - 修改規則或電腦對手後，執行 `node 毛孩搶零食/tools/sim.mjs 200 balance` 檢查平衡（`ladder` 看四位隊長強弱，預設用各自闖關的地圖、`oracle` 看猜中對手有多大用處、`casual` 看新手對一般玩家、`roster` 用隨機陣容看 8 種動物強弱、`maps` 每張地圖各打一輪）。一次跑完要幾分鐘，可以用不同的 `SEED` 同時開幾個分別跑。注意環境變數 `TEMP` 常被系統占用，電腦手滑程度要用 `AITEMP`
+
+## 《天氣時鐘》Android 桌面工具
+
+- 專案在 `桌面天氣時鐘/`（原生 Android、Java、沒有外部套件），說明與指令見該資料夾的 `README.md`
+- 圖示與版面由 `tools/make_icons.py`、`tools/make_layouts.py` 產生，不要直接改 `res/drawable/ic_*` 與 `res/layout/`；欄寬比重改了，`Renderer.java` 的欄寬計算也要一起改
+- 天氣取自中央氣象署網站頁面，解析在 `Cwa.java`；改完執行 `LC_ALL=C.UTF-8 gradle testReleaseUnitTest`（加 `WC_LIVE=1` 連線測 22 縣市）
+- 簽章檔（.jks）與密碼由使用者保管，絕對不要放進儲存庫
