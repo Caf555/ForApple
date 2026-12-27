@@ -37,6 +37,7 @@
 - 桌面工具不能在執行時換字型，所以每種「文字顏色 × 字型 × 粗細」各有一個版面檔；`make_layouts.py` 的 `fonts` 與 `Renderer.java` 的 `Ruler` 要一致
 - 時間用 `Store.Slot.zone()` 的時區：自訂地點用該地時區，目前位置跟手機。農曆查 `Almanac.java` 的表，不要改用 Android 內建農曆（2027 年春節會錯一天）
 - 臺灣地點顯示到鄉鎮市區，不要顯示到里
+- 畫面上只能出現「目前選到的地點」的地區（`areas` 測試會檢查）：沒選到的標籤只寫名稱，目前位置寫「目前位置」
 - 國外與氣象署讀不到時用 `OpenMeteo.java`（代碼 `om:緯度,經度`）；國外城市清單由 `tools/make_cities.py` 產生，譯名用臺灣慣用寫法
 - 天氣取自中央氣象署網站頁面，解析在 `Cwa.java`；改完執行 `LC_ALL=C.UTF-8 gradle testReleaseUnitTest`（加 `WC_LIVE=1` 連線測 22 縣市）
 - 簽章檔（.jks）與密碼由使用者保管，絕對不要放進儲存庫

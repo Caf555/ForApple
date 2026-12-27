@@ -178,23 +178,33 @@ final class Renderer {
         v.setViewVisibility(R.id.tabs, many ? View.VISIBLE : View.GONE);
         if (many) {
             float tabW = (w - 12 - right) / slots.size() - 6, size = 14.5f * x * z;
-            for (Store.Slot t : slots) size = Math.min(size, bold.fit(label(t, "", tabW, 11), tabW));
+            // 只有選到的標籤寫地區，畫面上的地區才會和天氣一致；目前位置沒選到時只寫「目前位置」
+            String[] tag = new String[slots.size()];
+            for (int i = 0; i < tag.length; i++) {
+                Store.Slot t = slots.get(i);
+                if (t == slot) continue;
+                tag[i] = t.gps() ? pick(bold, tabW, 11 * one, "目前位置", "定位") : t.name;
+                size = Math.min(size, bold.fit(tag[i], tabW));
+            }
+            String area = area(slot);
+            String own = slot.gps() || area.isEmpty() ? label(slot, "", tabW, 11) : pick(bold, tabW, Math.max(12 * one, clamp(size, 9.5f, 20) * .85f), slot.name + "・" + area, slot.name + "\n" + area);
+            float wide = Math.min(14.5f * x * z, fit2(own, tabW));
+            if (own.contains("\n")) wide = Math.min(wide, 33 / (1.8f * bold.height));
             size = clamp(size, 9.5f, 20);
             for (int i = 0; i < TAB.length; i++) {
                 v.setViewVisibility(TAB[i], i < slots.size() ? View.VISIBLE : View.GONE);
                 if (i >= slots.size()) continue;
                 Store.Slot t = slots.get(i);
                 boolean on = t == slot;
-                v.setTextViewText(TAB[i], label(t, "", tabW, 11));
-                size(size, TAB[i]);
+                v.setTextViewText(TAB[i], on ? own : tag[i]);
+                size(on ? clamp(wide, 9.5f, 20) : size, TAB[i]);
                 v.setInt(TAB[i], "setBackgroundResource", on ? res(c, "drawable", "tab_on_" + s.ink()) : R.drawable.tab_off);
-                Geo.Town g = t.tid == null ? null : Geo.byId(c, t.tid);
-                v.setContentDescription(TAB[i], (on ? "已選擇 " : "切換到 ") + t.name + (g == null ? "" : "，" + g.label()));
+                v.setContentDescription(TAB[i], (on ? "已選擇 " : "切換到 ") + spoken(t));
                 v.setOnClickPendingIntent(TAB[i], switchTo(t));
             }
         } else {
             Geo.Town g = slot.tid == null ? null : Geo.byId(c, slot.tid);
-            String place = foreign ? slot.name : g == null ? "點這裡設定地點" : slot.name.equals(g.name) ? g.label() : slot.name + "・" + g.name;
+            String place = foreign ? slot.name + (area(slot).isEmpty() ? "" : "・" + area(slot)) : g == null ? "點這裡設定地點" : slot.name.equals(g.name) ? g.label() : slot.name + "・" + g.name;
             v.setImageViewResource(R.id.place_icon, res(c, "drawable", "ui_" + slot.icon() + "_" + s.ink()));
             v.setTextViewText(R.id.place, place);
             size(clamp(Math.min(16 * x * z, bold.fit(place, w - 12 - right - 36)), 11, 24), R.id.place);
@@ -292,13 +302,16 @@ final class Renderer {
         }
         // ----- 地點、日期（12 小時制多一行上午／下午）-----
         boolean h24 = DateFormat.is24HourFormat(c);
-        float placeW = 70 * part - 7, rows = (high - 3) / ((h24 ? 1 : 2) * txt.height + 1.08f * bold.height);
+        boolean many = slots.size() > 1;
+        String area = area(slot);
+        float placeW = 70 * part - 7, plain = (h24 ? 1 : 2) * txt.height + 1.08f * bold.height, rows = (high - 3) / plain;
+        boolean both = !area.isEmpty() && (high - 3) / (plain + .87f * bold.height) >= 10;      // 自訂地點多一行寫行政區；太矮就只寫行政區
+        if (both) rows = (high - 3) / (plain + .87f * bold.height);
         float date = clamp(Math.min(Math.min(15 * x * z, rows), txt.fit("12/28 週三", placeW)), 9.5f, 24);
         size(date, R.id.date, R.id.ampm);
         v.setViewVisibility(R.id.ampm, h24 ? View.GONE : View.VISIBLE);
-        boolean many = slots.size() > 1;
-        String place = slot.tid == null && !many && !foreign ? "設定地點" : label(slot, many ? " ›" : "", placeW, 10);
-        size(clamp(Math.min(date * 1.08f, bold.fit(place, placeW)), 9.5f, 26), R.id.place);
+        String tail = many ? " ›" : "", place = slot.tid == null && !many && !foreign ? "設定地點" : both ? slot.name + tail + "\n" + area : !area.isEmpty() ? area + tail : label(slot, tail, placeW, 10);
+        size(clamp(Math.min(date * 1.08f, fit2(place, placeW)), 9.5f, 26), R.id.place);
         v.setTextViewText(R.id.place, place);
         placeTap(many);
         // ----- 目前天氣 -----
@@ -321,11 +334,24 @@ final class Renderer {
         return g == null ? t.name + tail : pick(bold, width, ok, g.county.substring(0, g.county.length() - 1) + g.name + tail, g.name + tail);
     }
 
+    /** 自訂地點所在的行政區或城市；名稱本來就是它，或查不到時回傳空字串 */
+    private String area(Store.Slot t) {
+        if (t.gps() || t.tid == null) return "";
+        Geo.Town g = Geo.byId(c, t.tid);
+        String a = g != null ? g.name : OpenMeteo.city(c, t.tid);
+        return t.name.contains(a) ? "" : a;
+    }
+    private String spoken(Store.Slot t) {
+        Geo.Town g = t.tid == null ? null : Geo.byId(c, t.tid);
+        return (t.gps() ? "目前位置" : t.name) + (g != null ? "，" + g.label() : area(t).isEmpty() ? "" : "，" + area(t));
+    }
+    private float fit2(String t, float width) { float r = 1000; for (String l : t.split("\n")) r = Math.min(r, bold.fit(l, width)); return r; }
+
     /** 5×1、5×2 的地點按鈕：多個地點時輪流切換，只有一個時開設定 */
     private void placeTap(boolean many) {
         Store.Slot next = slots.get((slots.indexOf(slot) + 1) % slots.size());
         v.setOnClickPendingIntent(R.id.place_box, many ? switchTo(next) : settings());
-        v.setContentDescription(R.id.place_box, slot.name + (many ? "。點一下切換到 " + next.name : "。點一下開啟設定"));
+        v.setContentDescription(R.id.place_box, spoken(slot) + (many ? "。點一下切換到 " + spoken(next) : "。點一下開啟設定"));
     }
 
     // ==================== 5×2 精簡版 ====================
@@ -378,7 +404,17 @@ final class Renderer {
         boolean many = slots.size() > 1;
         float tag = clamp(Math.min(12.5f * Math.min(z, 1.16f), (main / 2 - 21) / bold.height), 9.5f, 14);
         String place = slot.tid == null && !many && !foreign ? "設定" : label(slot, many ? " ›" : "", 51, 9.8f), stamp = stamp();
-        size(Math.min(tag, bold.fit(place, 51)), R.id.place); v.setTextViewText(R.id.place, place);
+        String area = area(slot);
+        float own = Math.min(tag, bold.fit(place, 51));
+        boolean bare = false;                                         // 兩行放不下時收起圖示
+        if (!area.isEmpty()) {
+            place = slot.name + (many ? " ›" : "") + "\n" + area;
+            float want = Math.min(12.5f * Math.min(z, 1.16f), fit2(place, 51)), two = 1.8f * bold.height;
+            bare = (main / 2 - 22) / two < Math.min(want, 10.5f);
+            own = clamp(Math.min(want, (main / 2 - (bare ? 2 : 22)) / two), 9.5f, 14);
+        }
+        v.setViewVisibility(R.id.place_icon, bare ? View.GONE : View.VISIBLE);
+        size(own, R.id.place); v.setTextViewText(R.id.place, place);
         size(Math.min(tag, bold.fit(stamp, 51)), R.id.updated); v.setTextViewText(R.id.updated, stamp);
         v.setImageViewResource(R.id.place_icon, res(c, "drawable", "ui_" + slot.icon() + "_" + s.ink()));
         placeTap(many);

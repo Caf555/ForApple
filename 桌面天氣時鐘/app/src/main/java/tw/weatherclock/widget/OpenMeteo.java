@@ -114,6 +114,11 @@ final class OpenMeteo {
     }
 
     /** 先找內建清單（臺灣慣用譯名），打國名也可以 */
+    /** 代碼對應的內建城市名稱；上網搜尋來的城市沒有記錄，回傳空字串 */
+    static String city(Context c, String tid) {
+        for (City x : builtin(c, "")) if (x.tid.equals(tid)) return x.name;
+        return "";
+    }
     static List<City> builtin(Context c, String q) {
         List<City> r = new ArrayList<>();
         q = q.trim().replace('台', '臺');

@@ -90,12 +90,12 @@ public class WidgetTest extends WidgetBase {
         Shadows.shadowOf(m).addBoundWidget(id, info);
         c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
         org.robolectric.android.controller.ActivityController<SettingsActivity> k = Robolectric.buildActivity(SettingsActivity.class,
-                new Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup();
+                new Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup(); opened.add(k);
         k.pause();
         assertEquals(Activity.RESULT_OK, Shadows.shadowOf(k.get()).getResultCode());
         assertNotNull(c.getSystemService(android.app.job.JobScheduler.class).getPendingJob(Updater.PERIODIC));
         View v = Shadows.shadowOf(m).getViewFor(id);
-        assertEquals("住家", ((TextView) v.findViewById(R.id.place)).getText().toString());
+        assertEquals("住家\n" + Geo.byId(c, "6300700").name, ((TextView) v.findViewById(R.id.place)).getText().toString());
         assertTrue(v.findViewById(R.id.clock_box).hasOnClickListeners() && v.findViewById(R.id.now_box).hasOnClickListeners()
                 && v.findViewById(R.id.forecast).hasOnClickListeners() && v.findViewById(R.id.refresh_box).hasOnClickListeners());
         k.stop().destroy();
@@ -211,6 +211,50 @@ public class WidgetTest extends WidgetBase {
         assertTrue(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity().getDataString().startsWith("https://www.google.com/search?q="));
     }
 
+    /** 設定畫面沒關的話，延後的重畫會跑進下一個測試 */
+    private final List<org.robolectric.android.controller.ActivityController<SettingsActivity>> opened = new ArrayList<>();
+    @org.junit.After public void close() { for (org.robolectric.android.controller.ActivityController<SettingsActivity> k : opened) if (!k.get().isDestroyed()) k.destroy(); }
+
+    private String place(int[] z, int... ids) {
+        View v = Renderer.draw(c, 1, z[0], z[1], z[2]).apply(c, new FrameLayout(c));
+        StringBuilder b = new StringBuilder();
+        for (int id : ids) if (v.findViewById(id).getVisibility() == View.VISIBLE) b.append(((TextView) v.findViewById(id)).getText()).append('|');
+        return b.toString();
+    }
+
+    /** 選了自訂標籤，畫面上只能出現那個地點的地區，不能留著定位的地區 */
+    @Test public void areas() throws Exception {
+        Store s = new Store(c); Weather w = sample(); s.weather(w); s.set("tid", w.tid);
+        long now = System.currentTimeMillis();
+        w = sample(); w.tid = "6300200"; s.weather(w);
+        s.weather(OpenMeteo.parse("om:35.7,139.7", openMeteo(now), now));
+        List<Store.Slot> all = List.of(new Store.Slot("p1", "上班", "6300200"), new Store.Slot("p2", "出差", "om:35.7,139.7", "Asia/Tokyo"), new Store.Slot("p3", "上班地點", "6300200"));
+        String home = Geo.byId(c, "6300700").name, work = Geo.byId(c, "6300200").name;
+        List<String> bad = new ArrayList<>(), wrong = new ArrayList<>();
+        for (boolean auto : new boolean[]{true, false}) for (String size : new String[]{"m", "xl"}) {     // 沒設標籤：一定顯示定位的地區
+            s.places(List.of()); s.set("auto", auto); s.set("size", size);
+            for (int[] z : new int[][]{{411, 301, 3}, {345, 260, 3}, {300, 200, 3}, {345, 440, 5}, {345, 160, 2}, {300, 135, 2}, {345, 80, 1}, {345, 58, 1}}) {
+                String t = place(z, R.id.place);
+                System.out.println("地區 none_" + auto + "_" + size + " " + z[0] + "x" + z[1] + " " + t);
+                if (!t.contains(home)) wrong.add("none" + z[0] + "x" + z[1] + " " + t);
+                shot("area0_" + size, z, "light", bad);
+            }
+        }
+        s.set("auto", true);
+        for (int n : new int[]{1, 3}) for (String font : new String[]{"auto", "hand"}) for (String size : new String[]{"m", "xl"}) for (String tab : new String[]{"gps", "p1", "p2", "p3"}) {
+            if (n == 1 && (tab.equals("p2") || tab.equals("p3"))) continue;
+            s.places(all.subList(0, n)); s.tab(1, tab); s.set("font", font); s.set("size", size);
+            String want = tab.equals("gps") ? home : tab.equals("p2") ? "東京" : work;
+            for (int[] z : new int[][]{{411, 301, 3}, {345, 260, 3}, {300, 200, 3}, {345, 440, 5}, {345, 160, 2}, {300, 135, 2}, {345, 80, 1}, {345, 58, 1}}) {
+                String t = z[2] == 1 || z[2] == 2 ? place(z, R.id.place) : place(z, Renderer.TAB), name = "area" + n + "_" + tab + "_" + font + "_" + size;
+                System.out.println("地區 " + name + " " + z[0] + "x" + z[1] + " " + t.replace("\n", "/"));
+                for (String x : new String[]{home, work, "東京"}) if (t.contains(x) != x.equals(want)) wrong.add(name + z[0] + "x" + z[1] + " " + t);
+                shot(name, z, "light", bad);
+            }
+        }
+        assertTrue(wrong + " " + bad, wrong.isEmpty() && bad.isEmpty());
+    }
+
     private String extras(int[] z) {
         View v = Renderer.draw(c, 1, z[0], z[1], z[2]).apply(c, new FrameLayout(c));
         StringBuilder b = new StringBuilder();
@@ -293,7 +337,7 @@ public class WidgetTest extends WidgetBase {
         Store s = new Store(c); int[] bg = {0xFFE9EEF6, 0xFFE9EEF6};
         Weather w = sample(); w.time = System.currentTimeMillis(); s.weather(w); s.set("auto", false);
         s.places(List.of(new Store.Slot("p1", "住家", "6300700")));
-        org.robolectric.android.controller.ActivityController<SettingsActivity> k = Robolectric.buildActivity(SettingsActivity.class).setup();
+        org.robolectric.android.controller.ActivityController<SettingsActivity> k = Robolectric.buildActivity(SettingsActivity.class).setup(); opened.add(k);
         Activity a = k.get();
         View root = a.getWindow().getDecorView();
         View paper = find(root, "剪紙"); paper.performClick();

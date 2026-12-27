@@ -27,6 +27,7 @@ def el(tag, w, h, attrs='', *kids):
 def box(w, h, attrs, *kids, down=False): return el('LinearLayout', w, h, f'android:orientation="{"vertical" if down else "horizontal"}" ' + attrs, *kids)
 wt = lambda v: f'android:layout_weight="{v}"'
 ID = lambda i: f'android:id="@+id/{i}"'
+TWO = 'android:maxLines="2" android:lineSpacingMultiplier="0.8"'   # 自訂地點寫成兩行：名稱、行政區
 TOUCH = 'android:background="@drawable/touch"'
 
 def layers(clock, *rest):
@@ -61,14 +62,14 @@ def build(kind, ink, font, weight, demo=False):
                                           pic(f'hour{i}_icon', 'fill', 0, wt(1)+' android:layout_marginVertical="1dp"', f'ic_pro_{ic}' if demo else None), tv(f'hour{i}_temp', 14, head, w='fill', extra=center, text=say(t)), down=True)
         body = [layers(box('fill', 'fill', f'{ID("clock_box")} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}', clock('time', 46, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"')),
                     box(0, 'fill', f'{ID("place_box")} {wt(70)} android:gravity="center_vertical" android:paddingHorizontal="3dp" {TOUCH}',
-                        tv('place', 14, head, w='fill', text=say('萬華區')), clock('date', 13, 'M/d EEE', 'M/d EEE', w='fill', extra='android:layout_marginTop="1dp"'), clock('ampm', 13, 'a', '&#160;', w='fill'), down=True),
+                        tv('place', 14, head, w='fill', text=say('萬華區')).replace('android:maxLines="1"', TWO), clock('date', 13, 'M/d EEE', 'M/d EEE', w='fill', extra='android:layout_marginTop="1dp"'), clock('ampm', 13, 'a', '&#160;', w='fill'), down=True),
                     box(0, 'fill', f'{ID("now_box")} {wt(88)} android:gravity="center_vertical" android:paddingHorizontal="2dp" {TOUCH}',
                         pic('now_icon', 0, 'fill', wt(.42)+' android:layout_marginVertical="2dp"', 'ic_pro_cloud_sun' if demo else None),
                         box(0, 'wrap', wt(.58)+' android:layout_marginStart="3dp"', tv('now_temp', 24, head, w='fill', text=say('13°')), tv('now_desc', 12, w='fill', text=say('多雲')), down=True)),
                     hour(1, '14時', 'cloud_sun', '14°'), hour(2, '15時', 'sun_cloud', '13°'))]
         pad = 'android:paddingVertical="3dp"'
     elif small:
-        def key(b, ic, i, label): return box('fill', 0, f'{ID(b)} {wt(1)} {center} {TOUCH}', pic(i+'_icon', 20, 20, src=f'ui_{ic}_{ink}'), tv(i, 12, head, w='fill', extra=center, text=say(label)), down=True)
+        def key(b, ic, i, label): return box('fill', 0, f'{ID(b)} {wt(1)} {center} {TOUCH}', pic(i+'_icon', 20, 20, src=f'ui_{ic}_{ink}'), tv(i, 12, head, w='fill', extra=center, text=say(label)).replace('android:maxLines="1"', TWO if i == 'place' else 'android:maxLines="1"'), down=True)
         days = [box(0, 'fill', f'{ID(f"day{i}")} {wt(1)} {center}',
                     pic(f'day{i}_icon', 0, 'fill', wt(.4)+' android:layout_marginVertical="1dp"', f'ic_pro_{ic}' if demo else None),
                     box(0, 'wrap', wt(.6)+' android:layout_marginStart="3dp" android:layout_marginEnd="3dp"', tv(f'day{i}_name', 13 if demo else 14, head, text=say(d)), tv(f'day{i}_temp', 12 if demo else 14, head, text=say(t.replace(' ', ''))), down=True))
@@ -84,7 +85,7 @@ def build(kind, ink, font, weight, demo=False):
         pad = 'android:paddingVertical="4dp"'
     else:
         gap = 'android:layout_marginTop="3dp"'
-        tabs = [el('TextView', 0, 'fill', f'{ID(f"tab{i}")} {wt(1)} {center} android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="{head[0]}" android:textStyle="bold" '
+        tabs = [el('TextView', 0, 'fill', f'{ID(f"tab{i}")} {wt(1)} {center} {TWO} android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="{head[0]}" android:textStyle="bold" '
                    f'android:textColor="{c1}" android:textSize="14dp" android:layout_marginVertical="3dp" android:layout_marginEnd="4dp" {sh} android:background="@drawable/tab_off"') for i in range(4)]
         top = box('fill', 40, f'{ID("header")} android:gravity="center_vertical"',
                   box(0, 'fill', f'{ID("place_box")} {wt(1)} android:gravity="center_vertical" android:paddingHorizontal="6dp" {TOUCH}',
