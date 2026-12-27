@@ -211,6 +211,34 @@ public class WidgetTest extends WidgetBase {
         assertTrue(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity().getDataString().startsWith("https://www.google.com/search?q="));
     }
 
+    private String extras(int[] z) {
+        View v = Renderer.draw(c, 1, z[0], z[1], z[2]).apply(c, new FrameLayout(c));
+        StringBuilder b = new StringBuilder();
+        for (int id : new int[]{R.id.lunar, R.id.alarm}) if (v.findViewById(id).getVisibility() == View.VISIBLE) b.append(((TextView) v.findViewById(id)).getText()).append('|');
+        return b.toString();
+    }
+
+    /** 農曆與下一個鬧鐘：時間放到特大、切到國外標籤時都要看得到 */
+    @Test public void extras() throws Exception {
+        Store s = new Store(c); Weather w = sample(); s.weather(w); s.set("tid", w.tid);
+        long now = System.currentTimeMillis();
+        s.places(List.of(new Store.Slot("p1", "東京", "om:35.7,139.7", "Asia/Tokyo")));
+        s.weather(OpenMeteo.parse("om:35.7,139.7", openMeteo(now), now)); s.tidy();
+        c.getSystemService(android.app.AlarmManager.class).setAlarmClock(new android.app.AlarmManager.AlarmClockInfo(now + 30 * 3600000L, null), android.app.PendingIntent.getActivity(c, 9, new Intent(), android.app.PendingIntent.FLAG_IMMUTABLE));
+        List<String> bad = new ArrayList<>(), miss = new ArrayList<>();
+        for (String tab : new String[]{"gps", "p1"}) for (String font : new String[]{"auto", "hand"}) for (String key : new String[]{"size", "time"}) for (String v : new String[]{"m", "l", "xl"}) {
+            s.tab(1, tab); s.set("font", font); s.set(key, v);
+            for (int[] z : new int[][]{{345, 260, 3}, {390, 300, 3}, {411, 301, 3}, {345, 440, 5}}) {
+                String t = extras(z), name = "extra_" + tab + "_" + font + "_" + key + "_" + v;
+                System.out.println("附加 " + name + " " + z[0] + "x" + z[1] + " " + t);
+                if (!t.contains("月") || !t.contains("鬧鐘") || tab.equals("p1") != t.contains("臺灣")) miss.add(name + z[0] + "x" + z[1] + " " + t);
+                shot(name, z, "light", bad);
+            }
+            s.set(key, key.equals("size") ? "m" : "auto");
+        }
+        assertTrue(miss + " " + bad, miss.isEmpty() && bad.isEmpty());
+    }
+
     /** 時間的字級一定要跟著設定變大，四種版面都要 */
     @Test public void clockSize() throws Exception {
         Store s = new Store(c); Weather w = sample(); s.weather(w); s.set("tid", w.tid);

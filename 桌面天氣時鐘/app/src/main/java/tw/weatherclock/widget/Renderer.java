@@ -3,6 +3,7 @@ package tw.weatherclock.widget;
 import android.app.*;
 import android.appwidget.*;
 import android.content.*;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.*;
 import android.text.*;
@@ -95,15 +96,16 @@ final class Renderer {
     }
 
     // ==================== 5×3 完整版 ====================
+    private String lunar = "", alarm = "";
     private void full(boolean big) {
-        header();
+        header(); extras();
         boolean strip = notice(t <= 1.1f || h >= 230);                    // 矮的工具把時間放大時，提示改寫在天氣旁邊
         String hint = strip ? "" : hint();
         float body = (big ? (h - 60) * 2.25f / 4.15f : h - 54) - (strip ? STRIP : 0);
         if (big) calendar((h - 60) * 1.9f / 4.15f);
         List<Weather.Day> days = d == null ? new ArrayList<>() : coming(d, now, zone);
         boolean week = body >= 112 && !days.isEmpty();
-        float main = week ? tall(body, 1.25f / 2.25f, .62f, 50, w - 12, .57f, 30 + 2 * 10.5f * bold.height) : body, fore = body - main;
+        float main = week ? tall(body, 1.25f / 2.25f, .66f, 50, w - 12, .57f, lunar.isEmpty() && alarm.isEmpty() ? 0 : lunar.isEmpty() || alarm.isEmpty() || t > 1.1f ? 1 : 2, 30 + 2 * 10.5f * bold.height) : body, fore = body - main;
         stack(main, big ? (h - 56) * 2.25f / 4.15f : h - 50);
         // 各欄可用寬度，對應 make_layouts.py 的比重與留白
         float share = clock(50, w - 12, main, .4f, .57f, true), nowW = w - 12 - share - 8, detailW = (nowW - 8) / 1.7f - 1, tempW = (nowW - 8) * .7f / 1.7f;
@@ -135,7 +137,7 @@ final class Renderer {
         }
         size = clamp(size, 9.5f, 28);
         size(size, R.id.now_feel, R.id.now_hum, R.id.now_press, R.id.now_wind);
-        size(Math.min(size * 1.2f, Math.max(size, bold.fit(desc, detailW))), R.id.now_desc);
+        size(Math.min(size * 1.2f, Math.max(Math.max(9.5f, size * .75f), bold.fit(desc, detailW))), R.id.now_desc);
         text(R.id.now_desc, desc);
         text(R.id.now_feel, line[0]); text(R.id.now_hum, line[1]); text(R.id.now_press, line[2]); text(R.id.now_wind, line[3]);
         String temp = d == null ? "" : d.temp + "°";
@@ -272,7 +274,7 @@ final class Renderer {
         // 時間用整排的高度，字級依設定；地點與目前天氣至少留 150
         float digits = Math.min(Math.min(47 * x * t, high / num.height), (room - Math.min(165, room * .5f) - 9) / unit);
         float share = digits * unit + 9, rest = room - share;
-        size(clamp(digits, 18, 130), R.id.time);
+        time(clamp(digits, 18, 130));
         split(share);
         // ----- 接下來兩小時：剩下的寬度夠才顯示 -----
         Weather.Hour[] next = {d == null ? null : d.after(now, 1), d == null ? null : d.after(now, 2)};
@@ -337,7 +339,7 @@ final class Renderer {
         Weather.Day today = !days.isEmpty() && name(days.get(0).date, now, zone).equals("今天") ? days.remove(0) : null;
         float body = h - 9 - (strip ? STRIP : 0);
         boolean week = body >= 113 && !days.isEmpty();
-        float main = week ? tall(body, 1.9f / 2.9f, .73f, 47, w - 12 - 52, .64f, 0) : body, fore = body - main;
+        float main = week ? tall(body, 1.9f / 2.9f, .73f, 47, w - 12 - 52, .64f, 0, 0) : body, fore = body - main;
         stack(main, h - 8);
         float share = clock(47, w - 12 - 52, main, .42f, .64f, false), textW = (w - 12 - 52 - share - 14) * .62f - 1;
 
@@ -386,7 +388,7 @@ final class Renderer {
     // ==================== 共用 ====================
     /**
      * 日期、時間。時間的字級完全依設定（base 是「標準」的字級），時間區的寬度跟著時間走，右側天氣用剩下的寬度；
-     * lo、hi 是時間區最少、最多佔幾成。extras：下方加農曆與下一個鬧鐘，會擠到時間時就依序省略。回傳時間區的寬度。
+     * lo、hi 是時間區最少、最多佔幾成。extras：下方加農曆與下一個鬧鐘，放不下就併成一行，再放不下才省略。回傳時間區的寬度。
      */
     private float clock(float base, float room, float main, float lo, float hi, boolean extras) {
         zones(R.id.date, R.id.ampm, R.id.time);
@@ -396,24 +398,35 @@ final class Renderer {
         float want = Math.min(Math.min(base * x * t, left / num.height), (most - 13) / unit);
         float share = Math.max(room * lo, want * unit + 13), width = share - 13;
         head = Math.max(9.5f, Math.min(head, txt.fit("12月28日 週三上午", width - 7)));
-        boolean taiwan = zone.getOffset(now) == Cwa.TAIPEI.getOffset(now), phone = zone.getOffset(now) == TimeZone.getDefault().getOffset(now);
-        // 農曆以臺灣為準、鬧鐘以手機為準，時區不同時就不顯示，免得誤會
-        String lunar = extras && taiwan && s.show("lunar") ? lunar(now) : "", alarm = extras && phone && s.show("alarm") ? alarm(c, now) : "";
-        float a = Math.min(head, txt.fit(lunar, width)), b = Math.min(head, txt.fit(alarm, width)), keep = want * .93f;
-        if ((left - a(lunar, a) - a(alarm, b)) / num.height < keep) lunar = "";
-        if ((left - a(alarm, b)) / num.height < keep) alarm = "";
-        float digits = Math.min(want, (left - a(lunar, a) - a(alarm, b)) / num.height);
+        float digits = want;
+        if (extras) {
+            // 農曆與鬧鐘：先試兩行，再試併成一行，最後才只留一項。放大的時間最多讓出 12%
+            String both = lunar.replace("農曆", "") + " " + alarm.replace("鬧鐘 ", "鬧鐘");
+            boolean two = !lunar.isEmpty() && !alarm.isEmpty();
+            String[][] tries = two ? new String[][]{{lunar, alarm}, {both, ""}, {"", alarm}, {lunar, ""}} : new String[][]{{lunar, alarm}};
+            float[] least = {two ? 11.5f * one : 9.5f, 9.5f, 9.5f, 9.5f};
+            String[] use = {"", ""}; float line = 9.5f;
+            for (int k = 0; k < tries.length; k++) {
+                int n = (tries[k][0].isEmpty() ? 0 : 1) + (tries[k][1].isEmpty() ? 0 : 1);
+                if (n == 0) break;
+                float fit = Math.min(head, Math.min(txt.fit(tries[k][0], width), txt.fit(tries[k][1], width))), min = Math.max(9.5f, least[k]);
+                if (fit < min || (left - n * (min * txt.height + 1)) / num.height < want * .88f) continue;
+                line = clamp(((left - want * num.height) / n - 1) / txt.height, min, fit);
+                digits = Math.min(want, (left - n * (line * txt.height + 1)) / num.height);
+                use = tries[k]; break;
+            }
+            size(line, R.id.lunar, R.id.alarm); text(R.id.lunar, use[0]); text(R.id.alarm, use[1]);
+        }
         size(head, R.id.date, R.id.ampm);
-        size(clamp(digits, 18, 130), R.id.time);
-        if (extras) { size(Math.max(9.5f, a), R.id.lunar); size(Math.max(9.5f, b), R.id.alarm); text(R.id.lunar, lunar); text(R.id.alarm, alarm); }
+        time(clamp(digits, 18, 130));
         split(share);
         v.setContentDescription(R.id.clock_box, (Store.abroad() || foreign ? slot.name + "當地" : "") + "日期與時間。" + (lunar.isEmpty() ? "" : lunar + "。") + (alarm.isEmpty() ? "" : alarm + "。") + "點一下開啟鬧鐘");
         return share;
     }
     /** 上半要多高：平常照比例 lo，時間放大而高度不夠時最多給到 hi，由預報讓出空間，但預報至少留 least */
-    private float tall(float body, float lo, float hi, float base, float room, float most, float least) {
+    private float tall(float body, float lo, float hi, float base, float room, float most, int lines, float least) {
         float digits = Math.min(base * x * t, (room * most - 13) / (num.width("20:08", 1) / .96f));
-        return clamp((digits * num.height + Math.min(16 * x * Math.min(z, 1.16f), body * lo * .2f) * txt.height + 3) * 1.03f, body * lo, Math.max(body * lo, Math.min(body * hi, body - least)));
+        return clamp((digits * num.height + Math.min(16 * x * Math.min(z, 1.16f), body * lo * .2f) * txt.height * (1 + .85f * lines) + 3) * 1.03f, body * lo, Math.max(body * lo, Math.min(body * hi, body - least)));
     }
     private void stack(float main, float frame) {
         float dp = c.getResources().getDisplayMetrics().density;
@@ -422,13 +435,24 @@ final class Renderer {
     }
     /** 時間跟著標籤的地點走 */
     private void zones(int... ids) { for (int id : ids) v.setString(id, "setTimeZone", slot.zone()); }
+    private void time(float size) {
+        float px = size * c.getResources().getDisplayMetrics().density;
+        size(size, R.id.time);
+        v.setViewPadding(R.id.time, 0, -Math.round(num.above * px), 0, -Math.round(num.below * px));
+    }
     /** 時間區佔 share 寬，其餘給右側 */
     private void split(float share) {
         float dp = c.getResources().getDisplayMetrics().density;
         v.setViewPadding(R.id.clock_area, 0, 0, Math.round((w - 12 - share) * dp), 0);
         v.setViewPadding(R.id.now_area, Math.round(share * dp), 0, 0, 0);
     }
-    private float a(String t, float size) { return t.isEmpty() ? 0 : size * txt.height + 1; }
+    /** 農曆照該地日期；鬧鐘一律是手機的時間，和標籤的時區不同時註明 */
+    private void extras() {
+        if (s.show("lunar")) lunar = lunar(now + zone.getOffset(now) - Cwa.TAIPEI.getOffset(now));
+        if (s.show("alarm")) alarm = alarm(c, now);
+        int phone = TimeZone.getDefault().getOffset(now);
+        if (zone.getOffset(now) != phone) alarm = alarm.replace("鬧鐘 ", phone == Cwa.TAIPEI.getOffset(now) ? "鬧鐘 臺灣" : "鬧鐘 手機時間");
+    }
 
     static String lunar(long now) {
         String t = Almanac.term(now), l = Almanac.lunar(now);
@@ -512,7 +536,7 @@ final class Renderer {
     /** 量測字型實際的寬與高（各廠牌手機的字型不同），換算成放得下的字級。字型表與 make_layouts.py 的 fonts 相同 */
     static final class Ruler {
         final TextPaint p = new TextPaint();
-        final float height;
+        final float height, above, below;
         /** role：0 時間、1 內文、2 標題 */
         Ruler(String face, String weight, int role) {
             boolean sans = face.equals("sans") || face.equals("pro");
@@ -525,7 +549,13 @@ final class Renderer {
             String t = role == 0 ? "20:08" : "20:08月";
             StaticLayout.Builder l = StaticLayout.Builder.obtain(t, 0, t.length(), p, 10000).setIncludePad(false);
             if (Build.VERSION.SDK_INT >= 28) l.setUseLineSpacingFromFallbacks(true);
-            height = l.build().getHeight() / 100f;
+            StaticLayout box = l.build();
+            if (role > 0) { above = below = 0; height = box.getHeight() / 100f; return; }
+            // 數字上下字型自帶的空白（手寫字型特別多）收掉，只留一點放陰影，省下的高度給時間和下方的農曆、鬧鐘
+            Rect r = new Rect(); p.getTextBounds("0123456789:", 0, 11, r);
+            float base = box.getLineBaseline(0);
+            above = Math.max(0, (base + r.top) / 100 - .09f); below = Math.max(0, (box.getHeight() - base - r.bottom) / 100 - .09f);
+            height = box.getHeight() / 100f - above - below;
         }
         float width(String t, float size) { return p.measureText(t) * size / 100; }
         float fit(String t, float width) { return t.isEmpty() ? 1000 : Math.max(0, width) * .96f / p.measureText(t) * 100; }

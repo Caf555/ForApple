@@ -106,7 +106,7 @@ abstract class WidgetBase {
                 if (br > 0 && t.getLayout().getLineEnd(0) != br + 1) bad.add(where + ":行程換行 " + t.getText());
             }
             if (cut && where.startsWith("long") && t.getId() == R.id.now_desc) cut = false;   // 特別長的天氣描述允許省略
-            if (cut || v.getTop() < 0 || v.getBottom() > p.getHeight() + 1 || v.getRight() > p.getWidth() + 1 || t.getLayout().getHeight() > v.getHeight() + 1)
+            if (cut || v.getTop() < 0 || v.getBottom() > p.getHeight() + 1 || v.getRight() > p.getWidth() + 1 || t.getLayout().getHeight() + Math.min(0, t.getPaddingTop()) + Math.min(0, t.getPaddingBottom()) > v.getHeight() + 1)
                 bad.add(where + ":" + t.getText());
         }
         if (v instanceof ImageView && v.getHeight() < 14 * c.getResources().getDisplayMetrics().density) bad.add(where + ":圖示太小");
