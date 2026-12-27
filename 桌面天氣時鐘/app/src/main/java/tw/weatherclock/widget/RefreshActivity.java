@@ -29,9 +29,9 @@ public class RefreshActivity extends Activity {
     static String message(Updater.Result r) {
         switch (r) {
             case OK: return "天氣已更新";
-            case NO_PLACE: return "還不知道您在哪裡：請點左上角地點，允許定位或自選鄉鎮";
-            case OUTSIDE: return "目前位置不在臺灣，沿用原本的地點";
-            default: return "更新失敗，請檢查網路後再試";
+            case NO_PLACE: return "還不知道您在哪裡：請到設定允許定位，或新增地點";
+            case OUTSIDE: return "目前位置不在臺灣，其他地點已更新";
+            default: return "有地點更新失敗，請檢查網路後再試";
         }
     }
 }

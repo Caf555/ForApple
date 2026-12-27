@@ -1,7 +1,7 @@
 package tw.weatherclock.widget;
 
 import static org.junit.Assert.*;
-import android.app.Activity;
+import android.app.*;
 import android.content.*;
 import android.graphics.*;
 import android.view.*;
@@ -17,27 +17,7 @@ import org.robolectric.annotation.*;
 import org.robolectric.shadows.ShadowApplication;
 
 /** 用真實的氣象署頁面（2026-12-27 13 時，存在 test/resources/cwa）檢查解析、定位、版面與連結。 */
-@RunWith(RobolectricTestRunner.class)
-@Config(sdk = 35, qualifiers = "zh-rTW-w411dp-h891dp-420dpi")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-public class WidgetTest {
-    static final long NOW = 1798348620000L; // 2026-12-27 13:17 臺北
-    Context c;
-
-    @Before public void setUp() { c = RuntimeEnvironment.getApplication(); }
-
-    static String read(String n) throws IOException {
-        try (InputStream in = WidgetTest.class.getResourceAsStream("/cwa/" + n)) { return new String(in.readAllBytes(), StandardCharsets.UTF_8); }
-    }
-    static String fake(String path) throws IOException {
-        if (path.contains("Week")) return read("week.html");
-        if (path.contains("3hr")) return read("3hr.html");
-        if (path.contains("GT_T")) return read("gt63.js");
-        if (path.contains("County/63")) return read("obs63.js");
-        throw new IOException(path);
-    }
-    Weather sample() throws IOException { return Cwa.load(c, Geo.byId(c, "6300700"), WidgetTest::fake, NOW); }
-
+public class WidgetTest extends WidgetBase {
     @Test public void parse() throws Exception {
         Weather w = Weather.fromJson(sample().toJson());
         assertEquals("臺北市 萬華區", w.place);
@@ -50,20 +30,10 @@ public class WidgetTest {
         assertEquals("2026-12-27", d.date); assertEquals(13, (int) d.hi); assertEquals(11, (int) d.lo); assertEquals("20", d.pop);
         assertEquals("2027-01-02", last.date); assertEquals("", last.pop);
         assertEquals("今天", Renderer.name(d.date, NOW)); assertEquals("週六", Renderer.name(last.date, NOW));
+        assertEquals(List.of("低溫橙色燈號"), w.activeAlerts(NOW + 4 * 3600000L));
+        assertEquals(List.of(), w.activeAlerts(NOW + 24 * 3600000L));      // 特報到 28 日 12 時為止
+        assertTrue(w.rain.size() > 10);
         assertEquals("2026-12-28", Renderer.coming(w, NOW + 86400000L).get(0).date);
-    }
-
-    /** 連到真正的氣象署網站，每個縣市抽一個鄉鎮；設定 WC_LIVE=1 才會執行 */
-    @Test public void live() throws Exception {
-        Assume.assumeNotNull(System.getenv("WC_LIVE"));
-        Set<String> seen = new HashSet<>();
-        for (Geo.Town t : Geo.towns(c)) {
-            if (!seen.add(t.cid)) continue;
-            Weather w = Cwa.load(c, t, Cwa.HTTP, System.currentTimeMillis());
-            System.out.println(w.place + " " + w.temp + "° 體感" + w.feel + " 濕" + w.hum + " " + w.press + "hPa " + w.windDir + w.wind + " " + w.desc + "/" + w.icon + " " + w.days.size() + "天");
-            assertTrue(w.place, w.days.size() >= 6 && w.hum != null && w.feel != null && w.wind != null && !w.icon.isEmpty());
-        }
-        assertEquals(22, seen.size());
     }
 
     @Test public void brokenPage() {
@@ -74,7 +44,7 @@ public class WidgetTest {
         String[][] t = {{"晴", "sun"}, {"晴時多雲", "sun_cloud"}, {"多雲時晴", "cloud_sun"}, {"多雲時陰", "cloud_sun"}, {"陰時多雲", "overcast"}, {"陰短暫雨", "rain"},
                 {"多雲午後短暫雷陣雨", "thunder"}, {"晴午後短暫陣雨", "sun_rain"}, {"多雲有霧", "fog"}, {"陰有雨或雪", "snow"}};
         for (String[] x : t) assertEquals(x[0], x[1], Weather.iconFor(x[0], false));
-        for (String s : new String[]{"cute", "pro", "prodark", "classic", "retro", "paper"}) for (boolean night : new boolean[]{true, false}) for (String[] x : t)
+        for (String s : new String[]{"cute", "pro", "prodark", "classic", "paper"}) for (boolean night : new boolean[]{true, false}) for (String[] x : t)
             assertNotEquals(0, Renderer.res(c, "drawable", "ic_" + s + "_" + Weather.iconFor(x[0], night)));
     }
 
@@ -109,9 +79,10 @@ public class WidgetTest {
     /** 從桌面新增：離開設定畫面後，工具要畫好、排好更新，並回報成功 */
     @Test public void adding() throws Exception {
         Store s = new Store(c); Weather w = sample(); w.time = System.currentTimeMillis();
-        s.set("weather", w.toJson()); s.set("tid", "6300700"); s.set("auto", false); s.set("style", "retro");
+        s.weather(w); s.set("tid", "6300700"); s.set("style", "paper");
+        s.places(List.of(new Store.Slot("p1", "住家", "6300700"))); s.set("auto", false);
         android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
-        int id = Shadows.shadowOf(m).createWidget(CompactWidget.class, R.layout.compact_light_pro);
+        int id = Shadows.shadowOf(m).createWidget(CompactWidget.class, R.layout.compact_light_pro_normal);
         android.appwidget.AppWidgetProviderInfo info = new android.appwidget.AppWidgetProviderInfo();
         info.provider = new ComponentName(c, CompactWidget.class);
         Shadows.shadowOf(m).addBoundWidget(id, info);
@@ -122,105 +93,119 @@ public class WidgetTest {
         assertEquals(Activity.RESULT_OK, Shadows.shadowOf(k.get()).getResultCode());
         assertNotNull(c.getSystemService(android.app.job.JobScheduler.class).getPendingJob(Updater.PERIODIC));
         View v = Shadows.shadowOf(m).getViewFor(id);
-        assertEquals("萬華區", ((TextView) v.findViewById(R.id.place)).getText().toString());
+        assertEquals("住家", ((TextView) v.findViewById(R.id.place)).getText().toString());
         assertTrue(v.findViewById(R.id.clock_box).hasOnClickListeners() && v.findViewById(R.id.now_box).hasOnClickListeners()
                 && v.findViewById(R.id.forecast).hasOnClickListeners() && v.findViewById(R.id.refresh_box).hasOnClickListeners());
         k.stop().destroy();
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
     }
 
-    /** 每種風格、大小都不能有被裁切的字；設定 WC_SHOTS=資料夾 會另外存圖 */
-    @Test public void layouts() throws Exception {
-        Weather w = sample();
-        long shift = System.currentTimeMillis() - NOW; w.time += shift;
-        for (int i = 0; i < w.days.size(); i++) w.days.get(i).date = Cwa.format("yyyy-MM-dd").format(new Date(System.currentTimeMillis() + i * 86400000L));
-        List<String> bad = new ArrayList<>();
+    /** 從 1.1 升級：復古變剪紙，自選鄉鎮變成預存地點，天氣留著 */
+    @Test public void upgrade() throws Exception {
+        c.getSharedPreferences("weatherclock", 0).edit().putString("style", "retro").putBoolean("auto", false).putString("tid", "6300700").putString("weather", sample().toJson()).commit();
         Store s = new Store(c);
-        for (String ink : new String[]{"light", "dark"}) {      // 剪紙風格（樣稿階段，尚未放進設定選單）
-            s.set("ink", ink); s.set("style", "paper"); s.set("bg", "none"); s.set("weather", w.toJson());
-            shot("paper_" + ink, new int[]{345, 260}, ink, bad); shot("paper_" + ink, new int[]{345, 160, 2}, ink, bad);
+        assertEquals("paper", s.style());
+        assertEquals(1, s.slots().size()); assertEquals("萬華區", s.slots().get(0).name); assertFalse(s.slots().get(0).gps());
+        assertNotNull(s.weather("6300700"));
+        assertEquals(1, new Store(c).places().size());
+    }
+
+    @Test public void almanac() throws Exception {
+        java.text.SimpleDateFormat f = Cwa.format("yyyy-MM-dd HH:mm");
+        for (String line : read("almanac.tsv").split("\n")) {
+            String[] x = line.split("\t", -1);
+            for (String h : new String[]{" 00:05", " 23:55"}) {
+                long t = f.parse(x[0] + h).getTime();
+                assertEquals(x[0], x[1], Almanac.lunar(t)); assertEquals(x[0], x[2], Almanac.term(t));
+            }
         }
-        int[][] sizes = {{345, 260}, {300, 200}, {390, 300}, {345, 340}, {260, 190}, {600, 200}, {345, 130},
-                {345, 160, 2}, {345, 140, 2}, {300, 135, 2}, {390, 190, 2}, {345, 220, 2}, {260, 130, 2}, {600, 112, 2}, {345, 165}};
-        for (int[] z : sizes) for (String ink : new String[]{"light", "dark"}) for (String st : Store.STYLES) {
-            s.set("ink", ink); s.set("style", st); s.set("bg", "none"); s.set("weather", w.toJson());
-            shot(st + "_" + ink, z, ink, bad);
+    }
+
+    @Test public void umbrella() {
+        Weather w = new Weather();
+        long h = 3600000L;
+        w.rain.add(new Weather.Rain(NOW - h, 30)); w.rain.add(new Weather.Rain(NOW + 2 * h, 60)); w.rain.add(new Weather.Rain(NOW + 5 * h, 90));
+        assertEquals(60, w.umbrella(NOW).pop);
+        assertEquals(90, w.umbrella(NOW + 6 * h).pop);              // 已經在下雨的時段
+        assertNull(w.umbrella(NOW + 9 * h));                         // 都過了
+        assertNull(w.umbrella(NOW - 12 * h));                        // 還太早
+    }
+
+    /** 標籤切換：內容換地點，時間換成該地點的時區 */
+    @Test public void tabs() throws Exception {
+        Store s = new Store(c);
+        Weather w = sample(); s.weather(w); w.tid = "6300300"; w.temp = 5; s.weather(w);
+        s.set("tid", "6300700"); s.places(List.of(new Store.Slot("p1", "上班", "6300300")));
+        View v = Renderer.draw(c, 7, 345, 260, false).apply(c, new FrameLayout(c));
+        assertEquals("12°", ((TextView) v.findViewById(R.id.now_temp)).getText().toString());
+        for (int i = 0; i < 4; i++) assertEquals(i < 2, v.findViewById(Renderer.TAB[i]).getVisibility() == View.VISIBLE);
+        android.appwidget.AppWidgetProviderInfo info = new android.appwidget.AppWidgetProviderInfo();
+        info.provider = new ComponentName(c, WeatherWidget.class); info.initialLayout = R.layout.full_light_pro_normal;
+        Shadows.shadowOf(android.appwidget.AppWidgetManager.getInstance(c)).addBoundWidget(7, info);
+        new WeatherWidget().onReceive(c, WeatherWidget.tab(c, 7, "p1"));
+        assertEquals(1, s.tab(7)); assertEquals(0, s.tab(8));        // 每個工具各自記住
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+        v = Renderer.draw(c, 7, 345, 260, false).apply(c, new FrameLayout(c));
+        assertEquals("5°", ((TextView) v.findViewById(R.id.now_temp)).getText().toString());
+        assertEquals("Asia/Taipei", ((TextClock) v.findViewById(R.id.time)).getTimeZone());
+        s.tab(7, Store.GPS);
+        for (boolean two : new boolean[]{false, true}) {
+            v = Renderer.draw(c, 7, 345, two ? 160 : 260, two).apply(c, new FrameLayout(c));
+            for (int id : new int[]{R.id.time, R.id.date}) assertEquals("America/New_York", ((TextClock) v.findViewById(id)).getTimeZone());
+            assertEquals("臺灣以外", ((TextView) v.findViewById(R.id.now_desc)).getText().toString());
         }
-        View p = LayoutInflater.from(c).inflate(R.layout.widget_preview, new FrameLayout(c), false);
-        float q = c.getResources().getDisplayMetrics().density;
-        p.measure(View.MeasureSpec.makeMeasureSpec((int) (345 * q), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((int) (260 * q), View.MeasureSpec.EXACTLY));
-        p.layout(0, 0, p.getMeasuredWidth(), p.getMeasuredHeight());
-        save(p, "preview", new int[]{0, 0});
-        p = LayoutInflater.from(c).inflate(R.layout.compact_preview, new FrameLayout(c), false);
-        p.measure(View.MeasureSpec.makeMeasureSpec((int) (345 * q), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((int) (160 * q), View.MeasureSpec.EXACTLY));
-        p.layout(0, 0, p.getMeasuredWidth(), p.getMeasuredHeight());
-        check(p, "preview", bad); save(p, "preview2", new int[]{0, 0});
-        s.set("style", "classic"); s.set("ink", "light"); s.set("bg", "soft"); shot("soft", sizes[0], "light", bad);
-        s.set("bg", "none"); w.place = "高雄市 那瑪夏區"; w.temp = -10; w.feel = -12; w.hum = 100; w.windDir = "東北東風"; w.wind = 108; w.desc = "多雲時陰短暫陣雨或雷雨";
-        for (Weather.Day d : w.days) { d.hi = -10; d.lo = -12; d.pop = "100"; }
-        s.set("weather", w.toJson()); s.set("failed", true); shot("long", sizes[0], "light", bad); shot("long", sizes[7], "light", bad); shot("long", sizes[9], "light", bad);
-        s.set("weather", (String) null); s.set("failed", false); shot("empty", sizes[0], "light", bad); shot("empty", sizes[7], "light", bad);
-        System.out.println("裁切：" + bad);
+        List<String> bad = new ArrayList<>();
+        s.tab(1, Store.GPS); shot("abroad", new int[]{345, 260}, "light", bad); shot("abroad", new int[]{345, 160, 2}, "light", bad);
         assertTrue(bad.toString(), bad.isEmpty());
+        TimeZone.setDefault(Cwa.TAIPEI);
+        v = Renderer.draw(c, 7, 345, 260, false).apply(c, new FrameLayout(c));
+        assertEquals("12°", ((TextView) v.findViewById(R.id.now_temp)).getText().toString());   // 回國後恢復
     }
 
-    void shot(String name, int[] z, String ink, List<String> bad) throws IOException {
-        float dp = c.getResources().getDisplayMetrics().density;
-        org.robolectric.android.controller.ActivityController<Activity> k = Robolectric.buildActivity(Activity.class).setup();
-        Activity a = k.get();
-        FrameLayout box = new FrameLayout(a);
-        View v = Renderer.draw(c, z[0], z[1], z.length > 2).apply(a, box);
-        box.addView(v, -1, -1);
-        a.setContentView(box);
-        int W = (int) (z[0] * dp), H = (int) (z[1] * dp);
-        box.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
-        box.layout(0, 0, W, H);
-        check(v, name + z[0] + "x" + z[1], bad);
-        save(box, name + "_" + z[0] + "x" + z[1], ink.equals("light") ? new int[]{0xFF1E2A4D, 0xFF4C6699} : new int[]{0xFFF4EBDD, 0xFFC9DDEE});
-        k.pause().stop().destroy();
+    static View find(View root, String label) {
+        ArrayList<View> f = new ArrayList<>();
+        root.findViewsWithText(f, label, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        if (f.isEmpty()) root.findViewsWithText(f, label, View.FIND_VIEWS_WITH_TEXT);
+        assertFalse(label, f.isEmpty());
+        return f.get(0);
     }
-
-    void check(View v, String where, List<String> bad) {
-        if (v.getVisibility() != View.VISIBLE) return;
-        if (v instanceof ViewGroup) { ViewGroup g = (ViewGroup) v; for (int i = 0; i < g.getChildCount(); i++) check(g.getChildAt(i), where, bad); }
-        View p = (View) v.getParent();
-        if (v instanceof TextView && ((TextView) v).getText().length() > 0) {
-            TextView t = (TextView) v;
-            boolean cut = t.getLayout().getEllipsisCount(0) > 0;
-            if (cut && where.startsWith("long") && t.getId() == R.id.now_desc) cut = false;   // 特別長的天氣描述允許省略
-            if (cut || v.getTop() < 0 || v.getBottom() > p.getHeight() + 1 || v.getRight() > p.getWidth() + 1 || t.getLayout().getHeight() > v.getHeight() + 1)
-                bad.add(where + ":" + t.getText());
-        }
-        if (v instanceof ImageView && v.getHeight() < 14 * c.getResources().getDisplayMetrics().density) bad.add(where + ":圖示太小");
-    }
-
-    static void save(View v, String name, int[] bg) throws IOException {
-        String dir = System.getProperty("shots", "");
-        if (dir.isEmpty()) return;
-        Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
-        Canvas k = new Canvas(b);
-        Paint p = new Paint(); p.setShader(new LinearGradient(0, 0, v.getWidth(), v.getHeight(), bg, null, Shader.TileMode.CLAMP));
-        k.drawPaint(p); v.draw(k);
-        try (OutputStream o = Files.newOutputStream(Paths.get(dir, name + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
-    }
+    static void idle() { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); }
 
     @Test public void settings() throws Exception {
-        Store s = new Store(c);
-        Weather w = sample(); w.time = System.currentTimeMillis(); s.set("weather", w.toJson()); s.set("tid", "6300700"); s.set("auto", false);
+        Store s = new Store(c); int[] bg = {0xFFE9EEF6, 0xFFE9EEF6};
+        Weather w = sample(); w.time = System.currentTimeMillis(); s.weather(w); s.set("auto", false);
+        s.places(List.of(new Store.Slot("p1", "住家", "6300700")));
         org.robolectric.android.controller.ActivityController<SettingsActivity> k = Robolectric.buildActivity(SettingsActivity.class).setup();
         Activity a = k.get();
         View root = a.getWindow().getDecorView();
-        save(root, "settings", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
-        ArrayList<View> f = new ArrayList<>();
-        root.findViewsWithText(f, "復古", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-        f.get(0).performClick();
-        assertEquals("retro", s.style()); assertTrue(f.get(0).isSelected());
-        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); save(root, "settings_retro", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
-        f.clear(); root.findViewsWithText(f, "預覽5×2 精簡", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-        f.get(0).performClick(); assertTrue(f.get(0).isSelected());
-        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); save(root, "settings_compact", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
+        View paper = find(root, "剪紙"); paper.performClick();
+        assertEquals("paper", s.style()); assertTrue(paper.isSelected());
+        View big = find(root, "特大"); big.performClick(); assertEquals("xl", s.size()); assertTrue(big.isSelected());
+        find(root, "明體").performClick(); assertEquals("serif", s.font());
+        find(root, "粗").performClick();
+        find(root, "農曆與節氣").performClick(); assertFalse(s.show("lunar"));
+        idle(); save(root, "settings", bg);
+        find(root, "預覽5×2 精簡").performClick();
         ScrollView sv = null; for (ViewGroup g = (ViewGroup) ((ViewGroup) root.findViewById(android.R.id.content)).getChildAt(0); sv == null; ) for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i) instanceof ScrollView) sv = (ScrollView) g.getChildAt(i);
-        sv.scrollTo(0, 99999); save(root, "settings2", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
+        idle(); sv.scrollTo(0, (int) (420 * a.getResources().getDisplayMetrics().density)); save(root, "settings_mid", bg);
+        // 新增地點 → 修改 → 刪除
+        find(root, "＋ 新增地點").performClick(); idle();
+        AlertDialog d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        View dv = d.getWindow().getDecorView(); save(dv, "settings_dialog", bg);
+        assertEquals("上班", ((EditText) find(dv, "地點名稱")).getText().toString());
+        d.getButton(DialogInterface.BUTTON_POSITIVE).performClick(); idle();
+        assertEquals(2, s.places().size()); assertEquals("上班", s.places().get(1).name); assertEquals(8 - 1, s.places().get(1).tid.length());
+        find(root, "修改上班").performClick(); idle();
+        d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        ((EditText) find(d.getWindow().getDecorView(), "地點名稱")).setText("公司");
+        d.getButton(DialogInterface.BUTTON_POSITIVE).performClick(); idle();
+        assertEquals("公司", s.places().get(1).name);
+        for (String n : new String[]{"公司", "住家"}) {
+            find(root, "修改" + n).performClick(); idle();
+            org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_NEUTRAL).performClick(); idle();
+        }
+        assertEquals(0, s.places().size()); assertTrue(s.auto());    // 全刪掉就回到目前位置
+        idle(); sv.scrollTo(0, 99999); save(root, "settings2", bg);
         k.pause().stop().destroy();
     }
 }

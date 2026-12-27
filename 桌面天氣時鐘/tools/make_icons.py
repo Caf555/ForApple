@@ -1,6 +1,6 @@
 """產生四種風格的天氣圖示（Android 向量圖，背景全透明）。
 用法：python3 make_icons.py   （輸出到 app/src/main/res/drawable/）
-風格：cute 可愛、pro 專業（另有 prodark 給淺色桌布用）、classic 經典、retro 復古"""
+風格：cute 可愛、pro 專業（另有 prodark 給淺色桌布用）、classic 經典、paper 剪紙"""
 import math, os, random
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res/drawable')
 KINDS = ['sun', 'moon', 'sun_cloud', 'moon_cloud', 'cloud_sun', 'cloud_moon', 'overcast',
@@ -85,24 +85,6 @@ class Classic:
     def bolt(s, x, y): return P(bolt(x, y), stroke='#D98A00', w=1.4, grad=(y, y+28, '#FFE95C', '#FFB300'))
     def flakes(s, pts): return ''.join(P(flake(x, y+5, 6), stroke='#4E93CC', w=4.2)+P(flake(x, y+5, 6), stroke='#F4FBFF', w=2.2) for x, y in pts)
     def fog(s, ls): return ''.join(P(line(*l), stroke='#647A94', w=6)+P(line(*l), stroke='#DCE6F0', w=4) for l in ls)
-
-class Retro:
-    INK, CREAM, GOLD, RUST, TEAL = '#3A2A20', '#F7E8C9', '#EDAE2E', '#D4562C', '#2F8C85'
-    def sun(s, x, y, r, **_):
-        d = circle(x, y, r); st = [(.12, .24), (.44, .22), (.74, .2)]
-        bands = ''.join(P(f'M{n(x-r)},{n(y+r*a)}h{n(2*r)}v{n(r*h)}h{n(-2*r)}z', s.RUST) for a, h in st)
-        return P(spikes(x, y, r*1.2, r*1.75, 16, .13, math.pi/16), s.RUST, s.INK, 1.2) + clip(d, P(d, s.GOLD), bands) + P(d, stroke=s.INK, w=2.4)
-    def moon(s, x, y, r, **_):
-        d = moon(x, y, r)
-        return P(moon(x+2.5, y+2.5, r), s.INK) + clip(d, P(d, s.CREAM), P(f'M{n(x-r)},{n(y+r*.3)}h{n(2*r)}v{n(r*.2)}h{n(-2*r)}zM{n(x-r)},{n(y+r*.64)}h{n(2*r)}v{n(r*.2)}h{n(-2*r)}z', s.GOLD)) + P(d, stroke=s.INK, w=2.4)
-    def cloud(s, x, y, k, tone=0, front=True):
-        d = cloud(x, y, k); b = lambda a, h, c: P(f'M{n(x-2)},{n(y-a*k)}h{n(76*k)}v{n(h*k)}h{n(-76*k)}z', c)
-        body = [s.CREAM, '#B9A88A'][tone]
-        return P(cloud(x+3, y+3, k), s.INK) + clip(d, P(d, body), b(18, 5, s.TEAL), b(9.5, 5, s.GOLD if not tone else s.RUST)) + P(d, stroke=s.INK, w=2.4)
-    def drops(s, pts): return ''.join(P(drop(x, y, 8), '#5FC2B8', s.INK, 2) for x, y in pts)
-    def bolt(s, x, y): return P(bolt(x+2.2, y+2.2), s.INK) + P(bolt(x, y), s.GOLD, s.INK, 2.2)
-    def flakes(s, pts): return ''.join(P(flake(x, y+5, 6), stroke=s.INK, w=5.4)+P(flake(x, y+5, 6), stroke=s.CREAM, w=2.6) for x, y in pts)
-    def fog(s, ls): return ''.join(P(line(*l), stroke=s.INK, w=7.5)+P(line(*l), stroke=c, w=4) for l, c in zip(ls, (s.CREAM, s.GOLD, s.TEAL)))
 
 class Paper:
     """剪紙：柔和紙感。每一層是一張色紙：淡淡的影子、受光的紙邊、略帶手剪稜角的輪廓"""
@@ -200,7 +182,7 @@ def draw(st, kind):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    styles = dict(cute=Cute(), classic=Classic(), retro=Retro(), paper=Paper(), pro=Pro(), prodark=Pro('#33425E', '#C98500', '#1C72C4', '#8A6A00'))
+    styles = dict(cute=Cute(), classic=Classic(), paper=Paper(), pro=Pro(), prodark=Pro('#33425E', '#C98500', '#1C72C4', '#8A6A00'))
     for name, st in styles.items():
         for k in KINDS:
             open(f'{OUT}/ic_{name}_{k}.xml', 'w').write(

@@ -32,6 +32,8 @@
 
 - 專案在 `桌面天氣時鐘/`（原生 Android、Java、沒有外部套件），說明與指令見該資料夾的 `README.md`
 - 圖示與版面由 `tools/make_icons.py`、`tools/make_layouts.py` 產生，不要直接改 `res/drawable/ic_*` 與 `res/layout/`；欄寬比重改了，`Renderer.java` 的欄寬計算也要一起改
-- 有兩款：5×3 完整版（`WeatherWidget`、版面 `widget_*`）與 5×2 精簡版（`CompactWidget`、版面 `compact_*`），`Renderer.draw` 依實際高度選版面；測試的 `layouts` 會檢查各尺寸有沒有字被裁切
+- 有兩款：5×3 完整版（`WeatherWidget`、版面 `full_*`）與 5×2 精簡版（`CompactWidget`、版面 `compact_*`），`Renderer.draw` 依實際高度選版面；測試的 `layouts` 會檢查各尺寸有沒有字被裁切
+- 桌面工具不能在執行時換字型，所以每種「文字顏色 × 字型 × 粗細」各有一個版面檔；`make_layouts.py` 的 `fonts` 與 `Renderer.java` 的 `Ruler` 要一致
+- 時間用 `Store.Slot.zone()` 的時區：自訂地點是臺灣時間，目前位置跟手機。農曆查 `Almanac.java` 的表，不要改用 Android 內建農曆（2027 年春節會錯一天）
 - 天氣取自中央氣象署網站頁面，解析在 `Cwa.java`；改完執行 `LC_ALL=C.UTF-8 gradle testReleaseUnitTest`（加 `WC_LIVE=1` 連線測 22 縣市）
 - 簽章檔（.jks）與密碼由使用者保管，絕對不要放進儲存庫

@@ -1,127 +1,95 @@
-"""產生桌面工具的版面（5×3 與 5×2 各有白字／深字 × 四種風格字型 = 8 個版面，外加新增工具時的預覽）。
+"""產生桌面工具的版面。
 用法：python3 make_layouts.py   （輸出到 app/src/main/res/layout/）
-時間與日期用 TextClock，由系統自己走動，不耗電。字級由 Renderer.java 依實際大小調整。"""
-import os
+檔名：full（5×3）或 compact（5×2）＋ light 白字／dark 深字 ＋ 字型 ＋ 粗細，共 60 個，外加兩個預覽。
+桌面工具執行時不能換字型，所以每種組合各做一個版面。字級、要不要顯示，由 Renderer.java 決定。
+時間與日期用 TextClock，由系統自己走動，不耗電。"""
+import glob, os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res/layout')
-FONT = dict(cute=('casual', 'casual'), pro=('sans-serif-light', 'sans-serif'), classic=('sans-serif', 'sans-serif'), retro=('serif', 'serif'), paper=('serif', 'serif'))
+# (時間, 內文, 標題)，每個是（字型家族, 是否粗體）。Renderer.java 的 Ruler 有相同的表，要一起改
+def fonts(f, w):
+    fam = dict(pro='sans-serif', sans='sans-serif', serif='serif', hand='casual', mono='monospace')[f]
+    thin = 'sans-serif-light' if fam == 'sans-serif' else fam
+    if w == 'light': return ('sans-serif-thin' if f == 'pro' else thin, 0), (thin, 0), (fam, 0)
+    if w == 'bold': return (fam, 1), (fam, 1), (fam, 1)
+    return (thin if f == 'pro' else fam, 0), (fam, 0), (fam, 1)
 INK = dict(light=('#FFFFFFFF', '#FFE3E9F2', 'android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"'),
            dark=('#FF1B2436', '#FF38445A', 'android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4"'))
-DEMO = dict(place='臺北市 萬華區', updated='更新', temp='13°', desc='多雲時陰', feel='體感 9°', hum='濕度 54%', press='氣壓 1028 hPa', wind='東風 14km/h')
 DAYS = [('今天', 'cloud_sun', '14° / 9°', '10%'), ('週一', 'sun_cloud', '21° / 10°', '0%'), ('週二', 'cloud_sun', '24° / 14°', '20%'), ('週三', 'sun', '27° / 17°', '0%'), ('週四', 'sun_rain', '25° / 18°', '40%')]
+NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
+DECOR = 'android:importantForAccessibility="no"'
 
-def compact(style, ink, demo=False):
-    """5×2：精簡版。上排時間、目前天氣、兩個按鈕；下排明天起四天，圖示與文字並排"""
-    return build(style, ink, demo, True)
+def el(tag, w, h, attrs='', *kids):
+    """一個元件。寬高用數字代表 dp，0 代表依比重分配"""
+    f = lambda v: {'fill': 'match_parent', 'wrap': 'wrap_content'}.get(v, f'{v}dp')
+    head = f'<{tag} android:layout_width="{f(w)}" android:layout_height="{f(h)}" {attrs}'
+    return head + ('>\n' + '\n'.join(k for k in kids if k) + f'\n</{tag}>' if kids else '/>')
+def box(w, h, attrs, *kids, down=False): return el('LinearLayout', w, h, f'android:orientation="{"vertical" if down else "horizontal"}" ' + attrs, *kids)
+wt = lambda v: f'android:layout_weight="{v}"'
+ID = lambda i: f'android:id="@+id/{i}"'
+TOUCH = 'android:background="@drawable/touch"'
 
-def build(style, ink, demo=False, small=False):
-    c1, c2, sh = INK[ink]; num, txt = FONT[style]
-    pre = 'prodark' if style == 'pro' and ink == 'dark' else style
-    ui = 'dark' if ink == 'dark' else 'light'
-    def tv(i, size, bold=False, soft=False, w='wrap_content', tag='TextView', extra='', text=None, font=None):
-        t = f' android:text="{text}"' if text else ''
-        return (f'<{tag} android:id="@+id/{i}" android:layout_width="{w}" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" '
-                f'android:includeFontPadding="false" android:fontFamily="{font or txt}" android:textStyle="{"bold" if bold else "normal"}" '
-                f'android:textColor="{c2 if soft else c1}" android:textSize="{size}dp" {sh} {extra}{t}/>')
-    T = lambda k: DEMO[k] if demo else None
-    fore = ''
-    for i, (d, ic, t, p) in enumerate(DAYS):
-        g = 'android:gravity="center"'
-        fore += (f'<LinearLayout android:id="@+id/day{i}" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">'
-                 + tv(f'day{i}_name', 14, True, w='match_parent', extra=g, text=d if demo else None)
-                 + f'<ImageView android:id="@+id/day{i}_icon" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginVertical="2dp" android:scaleType="fitCenter" android:importantForAccessibility="no"' + (f' android:src="@drawable/ic_{pre}_{ic}"' if demo else '') + '/>'
-                 + tv(f'day{i}_temp', 14, True, w='match_parent', extra=g, text=t if demo else None)
-                 + tv(f'day{i}_pop', 12, soft=True, w='match_parent', extra=g + f' android:layout_marginTop="1dp"', text='雨 '+p if demo else None) + '</LinearLayout>')
+def build(small, ink, font, weight, demo=False):
+    c1, c2, sh = INK[ink]; num, txt, head = fonts(font, weight); say = lambda s: s if demo else None
+    def tv(i, size, f=txt, soft=False, w='wrap', tag='TextView', extra='', text=None):
+        return el(tag, w, 'wrap', f'{ID(i)} android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="{f[0]}" '
+                  f'android:textStyle="{"bold" if f[1] else "normal"}" android:textColor="{c2 if soft else c1}" android:textSize="{size}dp" {sh} {extra}' + (f' android:text="{text}"' if text else ''))
+    def pic(i, w, h, extra='', src=None): return el('ImageView', w, h, f'{ID(i)} {DECOR} android:scaleType="fitCenter" {extra}' + (f' android:src="@drawable/{src}"' if src else ''))
+    clock = lambda i, size, fmt12, fmt24, **k: tv(i, size, tag='TextClock', extra=f'android:format12Hour="{fmt12}" android:format24Hour="{fmt24}" ' + k.pop('extra', ''), **k)
+    center = 'android:gravity="center"'
+    # ----- 提示條：天氣特報、帶傘提醒；沒有內容時整條不佔位置 -----
+    def pill(i, bg, color): return el('TextView', 'wrap', 'wrap', f'{ID(i)} android:background="@drawable/{bg}" android:textColor="{color}" android:textSize="13dp" android:textStyle="bold" android:maxLines="1" '
+                                      'android:ellipsize="end" android:includeFontPadding="false" android:paddingHorizontal="9dp" android:paddingVertical="3dp" android:layout_marginEnd="6dp" android:visibility="gone"')
+    notice = box('fill', 28, f'{ID("notice")} android:gravity="center_vertical" android:paddingHorizontal="4dp" android:visibility="gone"',
+                 pill('notice_alert', 'pill_alert', '#FF3A2500'), pill('notice_rain', 'pill_rain', '#FF0B345E'))
+    clockbox = lambda weight, *more: box(0, 'fill', f'{ID("clock_box")} {wt(weight)} android:gravity="center_vertical" android:paddingHorizontal="6dp" {TOUCH}',
+        box('fill', 'wrap', 'android:baselineAligned="true"', clock('date', 14, 'M月d日 EEE', 'M月d日 EEE'), clock('ampm', 14, 'a', '&#160;', extra='android:layout_marginStart="6dp"')),
+        clock('time', 46, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"'), *more, down=True)
     if small:
-        days = ''
-        for i, (d, ic, t, p) in enumerate(DAYS[1:]):
-            days += (f'<LinearLayout android:id="@+id/day{i}" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:gravity="center">'
-                     f'<ImageView android:id="@+id/day{i}_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.38" android:layout_marginVertical="3dp" android:scaleType="fitCenter" android:importantForAccessibility="no"' + (f' android:src="@drawable/ic_{pre}_{ic}"' if demo else '') + '/>'
-                     '<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.62" android:layout_marginStart="3dp" android:orientation="vertical">'
-                     + tv(f'day{i}_name', 14, True, text=d if demo else None) + tv(f'day{i}_temp', 14, True, text=t.replace(' ', '') if demo else None) + '</LinearLayout></LinearLayout>')
-        def key(box, icon, label, text):
-            return (f'<LinearLayout android:id="@+id/{box}" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="@drawable/touch">'
-                    f'<ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ui_{icon}_{ui}" android:importantForAccessibility="no"/>'
-                    + tv(label, 12, True, w='match_parent', extra='android:gravity="center"', text=text if demo else None) + '</LinearLayout>')
-        return f'''<?xml version="1.0" encoding="utf-8"?>
-<!-- 由 tools/make_layouts.py 產生，請改產生器，不要直接改這裡 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:paddingHorizontal="6dp" android:paddingVertical="4dp" android:theme="@style/Widget{ui.capitalize()}">
-  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.9" android:orientation="horizontal" android:baselineAligned="false">
-    <LinearLayout android:id="@+id/clock_box" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.2" android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:background="@drawable/touch">
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="true">
-        {tv('date', 13, tag='TextClock', extra='android:format12Hour="M月d日 EEE" android:format24Hour="M月d日 EEE"')}
-        {tv('ampm', 13, tag='TextClock', extra='android:layout_marginStart="6dp" android:format12Hour="a" android:format24Hour="&#160;"')}
-      </LinearLayout>
-      {tv('time', 44, tag='TextClock', w='match_parent', font=num, extra='android:format12Hour="h:mm" android:format24Hour="HH:mm" android:fontFeatureSettings="tnum"')}
-    </LinearLayout>
-    <LinearLayout android:id="@+id/now_box" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.45" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="4dp" android:background="@drawable/touch">
-      <ImageView android:id="@+id/now_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.38" android:layout_marginVertical="4dp" android:scaleType="fitCenter" android:importantForAccessibility="no"{f' android:src="@drawable/ic_{pre}_cloud_sun"' if demo else ''}/>
-      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="0.62" android:orientation="vertical" android:layout_marginStart="6dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="true">
-          {tv('now_temp', 28, True, text=DEMO['temp'] if demo else None)}
-          {tv('now_feel', 12, extra='android:layout_marginStart="4dp"', text=DEMO['feel'].replace(' ', '') if demo else None)}
-        </LinearLayout>
-        {tv('now_desc', 15, True, text=DEMO['desc'] if demo else None)}
-        {tv('now_range', 13, extra='android:layout_marginTop="2dp"', text='14°/9° 雨10%' if demo else None)}
-      </LinearLayout>
-    </LinearLayout>
-    <LinearLayout android:layout_width="52dp" android:layout_height="match_parent" android:orientation="vertical">
-      {key('place_box', 'pin', 'place', '萬華區')}
-      {key('refresh_box', 'refresh', 'updated', '13:10')}
-    </LinearLayout>
-  </LinearLayout>
-  <LinearLayout android:id="@+id/forecast" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:background="@drawable/touch">
-    {days}
-  </LinearLayout>
-</LinearLayout>
-'''.replace('><', '>\n<')
-    gap = 'android:layout_marginTop="3dp"'
-    return f'''<?xml version="1.0" encoding="utf-8"?>
-<!-- 由 tools/make_layouts.py 產生，請改產生器，不要直接改這裡 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:paddingHorizontal="6dp" android:paddingTop="2dp" android:paddingBottom="8dp" android:theme="@style/Widget{ui.capitalize()}">
-  <LinearLayout android:id="@+id/header" android:layout_width="match_parent" android:layout_height="40dp" android:orientation="horizontal" android:gravity="center_vertical">
-    <LinearLayout android:id="@+id/place_box" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:background="@drawable/touch">
-      <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ui_pin_{ui}" android:importantForAccessibility="no"/>
-      {tv('place', 16, True, extra='android:layout_marginStart="4dp"', text=T('place'))}
-    </LinearLayout>
-    <LinearLayout android:id="@+id/refresh_box" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="48dp" android:gravity="center" android:paddingHorizontal="8dp" android:background="@drawable/touch">
-      {tv('updated', 13, soft=True, extra='android:layout_marginEnd="6dp"', text=T('updated'))}
-      <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ui_refresh_{ui}" android:importantForAccessibility="no"/>
-    </LinearLayout>
-  </LinearLayout>
-  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.25" android:orientation="horizontal" android:baselineAligned="false">
-    <LinearLayout android:id="@+id/clock_box" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.4" android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:background="@drawable/touch">
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="true">
-        {tv('date', 14, tag='TextClock', extra='android:format12Hour="M月d日 EEE" android:format24Hour="M月d日 EEE"')}
-        {tv('ampm', 14, tag='TextClock', extra='android:layout_marginStart="6dp" android:format12Hour="a" android:format24Hour="&#160;"')}
-      </LinearLayout>
-      {tv('time', 46, tag='TextClock', w='match_parent', font=num, extra='android:format12Hour="h:mm" android:format24Hour="HH:mm" android:fontFeatureSettings="tnum"')}
-    </LinearLayout>
-    <LinearLayout android:id="@+id/now_box" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="4dp" android:background="@drawable/touch">
-      <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.7" android:orientation="vertical" android:gravity="center">
-        <ImageView android:id="@+id/now_icon" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:importantForAccessibility="no"{f' android:src="@drawable/ic_{pre}_cloud_sun"' if demo else ''}/>
-        {tv('now_temp', 28, True, w='match_parent', extra='android:gravity="center"', text=T('temp'))}
-      </LinearLayout>
-      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
-        {tv('now_desc', 17, True, text=T('desc'))}
-        {tv('now_feel', 13, extra=gap, text=T('feel'))}
-        {tv('now_hum', 13, extra=gap, text=T('hum'))}
-        {tv('now_press', 13, extra=gap, text=T('press'))}
-        {tv('now_wind', 13, extra=gap, text=T('wind'))}
-      </LinearLayout>
-    </LinearLayout>
-  </LinearLayout>
-  <LinearLayout android:id="@+id/forecast" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:orientation="horizontal" android:baselineAligned="false" android:background="@drawable/touch">
-    {fore}
-  </LinearLayout>
-</LinearLayout>
-'''.replace('><', '>\n<')
+        def key(b, ic, i, label): return box('fill', 0, f'{ID(b)} {wt(1)} {center} {TOUCH}', pic(i+'_icon', 20, 20, src=f'ui_{ic}_{ink}'), tv(i, 12, head, w='fill', extra=center, text=say(label)), down=True)
+        days = [box(0, 'fill', f'{ID(f"day{i}")} {wt(1)} {center}',
+                    pic(f'day{i}_icon', 0, 'fill', wt(.38)+' android:layout_marginVertical="3dp"', f'ic_pro_{ic}' if demo else None),
+                    box(0, 'wrap', wt(.62)+' android:layout_marginStart="3dp"', tv(f'day{i}_name', 14, head, text=say(d)), tv(f'day{i}_temp', 14, head, text=say(t.replace(' ', ''))), down=True))
+                for i, (d, ic, t, p) in enumerate(DAYS[1:])]
+        body = [box('fill', 0, wt(1.9)+' android:baselineAligned="false"', clockbox(1.2),
+                    box(0, 'fill', f'{ID("now_box")} {wt(1.45)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
+                        pic('now_icon', 0, 'fill', wt(.38)+' android:layout_marginVertical="4dp"', 'ic_pro_cloud_sun' if demo else None),
+                        box(0, 'wrap', wt(.62)+' android:layout_marginStart="6dp"',
+                            box('fill', 'wrap', 'android:baselineAligned="true"', tv('now_temp', 28, head, text=say('13°')), tv('now_feel', 12, extra='android:layout_marginStart="4dp"', text=say('體感9°'))),
+                            tv('now_desc', 15, head, text=say('多雲時陰')), tv('now_range', 13, extra='android:layout_marginTop="2dp"', text=say('14°/9° 雨10%')), down=True)),
+                    box(52, 'fill', '', key('place_box', 'pin', 'place', '萬華區'), key('refresh_box', 'refresh', 'updated', '13:10'), down=True)),
+                notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:baselineAligned="false" {TOUCH}', *days)]
+        pad = 'android:paddingVertical="4dp"'
+    else:
+        gap = 'android:layout_marginTop="3dp"'
+        tabs = [el('TextView', 0, 'fill', f'{ID(f"tab{i}")} {wt(1)} {center} android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="{head[0]}" android:textStyle="bold" '
+                   f'android:textColor="{c1}" android:textSize="14dp" android:layout_marginVertical="3dp" android:layout_marginEnd="4dp" {sh} android:background="@drawable/tab_off"') for i in range(4)]
+        top = box('fill', 40, f'{ID("header")} android:gravity="center_vertical"',
+                  box(0, 'fill', f'{ID("place_box")} {wt(1)} android:gravity="center_vertical" android:paddingHorizontal="6dp" {TOUCH}',
+                      pic('place_icon', 18, 18, src=f'ui_pin_{ink}'), tv('place', 16, head, extra='android:layout_marginStart="4dp"', text=say('臺北市 萬華區'))),
+                  box(0, 'fill', f'{ID("tabs")} {wt(1)} android:visibility="gone"', *tabs),
+                  box('wrap', 'fill', f'{ID("refresh_box")} {center} android:minWidth="44dp" android:paddingHorizontal="6dp" {TOUCH}',
+                      tv('updated', 13, soft=True, extra='android:layout_marginEnd="5dp"', text=say('13:10')), pic('refresh_icon', 20, 20, src=f'ui_refresh_{ink}')),
+                  box(40, 'fill', f'{ID("gear_box")} {center} {TOUCH}', pic('gear_icon', 20, 20, src=f'ui_gear_{ink}')))
+        days = [box(0, 'fill', f'{ID(f"day{i}")} {wt(1)} {center}', tv(f'day{i}_name', 14, head, w='fill', extra=center, text=say(d)),
+                    pic(f'day{i}_icon', 'fill', 0, wt(1)+' android:layout_marginVertical="2dp"', f'ic_pro_{ic}' if demo else None),
+                    tv(f'day{i}_temp', 14, head, w='fill', extra=center, text=say(t)), tv(f'day{i}_pop', 12, soft=True, w='fill', extra=center+' android:layout_marginTop="1dp"', text=say('雨 '+p)), down=True)
+                for i, (d, ic, t, p) in enumerate(DAYS)]
+        body = [top, box('fill', 0, wt(1.25)+' android:baselineAligned="false"',
+                    clockbox(1.4, tv('lunar', 13, w='fill', text=say('農曆十一月十九')), tv('alarm', 13, w='fill', extra='android:layout_marginTop="1dp"', text=say('鬧鐘 07:30'))),
+                    box(0, 'fill', f'{ID("now_box")} {wt(2)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
+                        box(0, 'fill', f'{wt(.7)} {center}', pic('now_icon', 'fill', 0, wt(1), 'ic_pro_cloud_sun' if demo else None), tv('now_temp', 28, head, w='fill', extra=center, text=say('13°')), down=True),
+                        box(0, 'wrap', wt(1)+' android:layout_marginStart="8dp"', tv('now_desc', 17, head, text=say('多雲時陰')), tv('now_feel', 13, extra=gap, text=say('體感 9°')), tv('now_hum', 13, extra=gap, text=say('濕度 54%')),
+                            tv('now_press', 13, extra=gap, text=say('氣壓 1028 hPa')), tv('now_wind', 13, extra=gap, text=say('東風 14km/h')), down=True))),
+                notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:layout_marginTop="4dp" android:baselineAligned="false" {TOUCH}', *days)]
+        pad = 'android:paddingTop="2dp" android:paddingBottom="8dp"'
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<!-- 由 tools/make_layouts.py 產生，請改產生器，不要直接改這裡 -->\n'
+            + box('fill', 'fill', f'{NS} android:id="@android:id/background" android:paddingHorizontal="6dp" {pad} android:theme="@style/Widget{ink.capitalize()}"' + (' android:background="@drawable/bg_preview"' if demo else ''), *body, down=True) + '\n')
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for ink in INK:
-        for st in FONT: open(f'{OUT}/compact_{ink}_{st}.xml', 'w').write(compact(st, ink))
-        for st in FONT: open(f'{OUT}/widget_{ink}_{st}.xml', 'w').write(build(st, ink))
-    for name, f in (('widget', build), ('compact', compact)):
-        open(f'{OUT}/{name}_preview.xml', 'w').write(f('pro', 'light', True).replace('android:paddingHorizontal="6dp"', 'android:background="@drawable/bg_preview" android:paddingHorizontal="6dp"', 1))
+    for f in glob.glob(OUT + '/*.xml'): os.remove(f)
+    for kind in ('full', 'compact'):
+        for ink in INK:
+            for f in ('pro', 'sans', 'serif', 'hand', 'mono'):
+                for w in ('light', 'normal', 'bold'): open(f'{OUT}/{kind}_{ink}_{f}_{w}.xml', 'w').write(build(kind == 'compact', ink, f, w))
+        open(f'{OUT}/{kind}_preview.xml', 'w').write(build(kind == 'compact', 'light', 'pro', 'normal', True))

@@ -35,6 +35,7 @@ final class Cwa {
         // 以下三項各自獨立，缺一項不影響其他資料
         try { hourly(w, net.get("/V8/C/W/Town/MOD/3hr/" + town.tid + "_3hr_PC.html"), now); } catch (IOException ignored) { }
         try { current(w, net.get("/Data/js/GT/TableData_GT_T_" + town.cid + ".js"), town.tid); } catch (IOException ignored) { }
+        try { alerts(w, net.get("/Data/js/warn/Warning_" + town.cid + ".js"), net, now); } catch (IOException ignored) { }
         observe(c, w, town, net);
         if (w.temp == null) throw new IOException("沒有目前氣溫");
         if (w.icon.isEmpty()) { w.icon = w.days.get(0).icon; w.desc = w.days.get(0).desc; }
@@ -58,6 +59,10 @@ final class Cwa {
             if (h.length < 3) continue;
             String[] s = h[2].substring(h[2].indexOf('_') + 1).split("H");
             if (s.length < 2 || !dates.containsKey(s[0])) continue;
+            if (h[0].equals("PC3_Po")) {
+                Integer pop = integer(m.group(2).replace("%", ""));
+                if (pop != null) try { w.rain.add(new Weather.Rain(f.parse(dates.get(s[0]) + " " + s[1]).getTime(), pop)); } catch (java.text.ParseException ignored) { }
+            }
             String start = dates.get(s[0]) + " " + s[1], old = key.get(h[0]);
             // 取「已經開始的最後一格」；都還沒開始就取第一格
             if (old == null || (start.compareTo(cur) <= 0 && start.compareTo(old) > 0)) { key.put(h[0], start); pick.put(h[0], m.group(2)); }
@@ -97,6 +102,37 @@ final class Cwa {
             }
         }
         for (Weather.Day d : days.values()) if (d.hi != null && d.lo != null) w.days.add(d);
+    }
+
+    private static final Pattern CODE = Pattern.compile("'(W\\d+)(?:-(\\d))?[^']*'");
+    private static final Pattern NOTICE = Pattern.compile("'(W\\d+)':\\{\\s*'C':\\{\\s*'title':'([^']*)',\\s*'issued':'[^']*',\\s*'validto':'([^']*)'");
+
+    /** 這個鄉鎮目前有效的特報。沒有特報時只讀一個小檔案 */
+    static void alerts(Weather w, String js, Net net, long now) throws IOException {
+        Matcher row = Pattern.compile("'" + w.tid + "'\\s*:\\s*\\[([^\\]]*)\\]").matcher(js);
+        if (!row.find()) throw new IOException("特報格式改變");
+        List<Weather.Alert> r = new ArrayList<>();
+        Map<String, String[]> all = new HashMap<>();
+        if (row.group(1).contains("'"))
+            for (Matcher m = NOTICE.matcher(net.get("/Data/js/warn/Warning_Content.js")); m.find(); ) all.put(m.group(1), new String[]{m.group(2), m.group(3)});
+        for (Matcher m = CODE.matcher(row.group(1)); m.find(); ) {
+            String[] info = all.get(m.group(1));
+            if (info == null) continue;
+            long until = now + 6 * 3600000L;                        // 沒寫截止時間（例如颱風警報）就保留到下次更新
+            try { until = format("yyyy/MM/dd HH:mm").parse(info[1]).getTime(); } catch (java.text.ParseException ignored) { }
+            r.add(new Weather.Alert(level(m.group(1), m.group(2), info[0]), until));
+        }
+        w.alerts = r;
+    }
+
+    /** 有分級的特報用等級名稱，與氣象署網站一致 */
+    private static String level(String code, String level, String title) {
+        if (level == null) return title;
+        int n = level.charAt(0) - '1';
+        String kind = code.equals("W25") ? "陸上強風" : code.equals("W28") ? "低溫" : code.equals("W29") ? "高溫" : null;
+        if (kind != null && n >= 0 && n < 3) return kind + "黃橙紅".charAt(n) + "色燈號";
+        if (code.equals("W26") && n >= 0 && n < 4) return new String[]{"大雨", "豪雨", "大豪雨", "超大豪雨"}[n] + "特報";
+        return title;
     }
 
     /** 鄉鎮即時氣溫、體感、濕度 */
