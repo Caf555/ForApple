@@ -9,15 +9,18 @@ final class Weather {
 
     /** 一則特報，until 之後不再顯示 */
     static final class Alert { final String title; final long until; Alert(String t, long u) { title = t; until = u; } }
+    /** 某個整點的預報 */
+    static final class Hour { final long start; final int temp; final String icon; Hour(long s, int t, String i) { start = s; temp = t; icon = i; } }
     /** 某個時段的降雨機率 */
     static final class Rain { final long start; final int pop; Rain(long s, int p) { start = s; pop = p; } }
 
-    String tid, place, desc = "", icon = "", windDir = "";
+    String tid, place, desc = "", icon = "", windDir = "", source = "";    // source：空白是氣象署，om 是 Open-Meteo
     Integer temp, feel, hum, press, wind;
     long time;
     final List<Day> days = new ArrayList<>();
     List<Alert> alerts;                       // null：這次沒抓到
     final List<Rain> rain = new ArrayList<>();
+    final List<Hour> hours = new ArrayList<>();
 
     String toJson() {
         try {
@@ -25,10 +28,11 @@ final class Weather {
                     .putOpt("temp", temp).putOpt("feel", feel).putOpt("hum", hum).putOpt("press", press).putOpt("wind", wind).put("time", time);
             JSONArray a = new JSONArray();
             for (Day d : days) a.put(new JSONObject().put("date", d.date).put("icon", d.icon).put("desc", d.desc).put("pop", d.pop).putOpt("hi", d.hi).putOpt("lo", d.lo));
-            JSONArray al = new JSONArray(), ra = new JSONArray();
+            JSONArray al = new JSONArray(), ra = new JSONArray(), ho = new JSONArray();
+            for (Hour x : hours) ho.put(new JSONArray().put(x.start).put(x.temp).put(x.icon));
             if (alerts != null) for (Alert x : alerts) al.put(new JSONObject().put("title", x.title).put("until", x.until));
             for (Rain x : rain) ra.put(new JSONArray().put(x.start).put(x.pop));
-            return o.put("days", a).put("alerts", al).put("rain", ra).toString();
+            return o.put("days", a).put("alerts", al).put("rain", ra).put("hours", ho).put("source", source).toString();
         } catch (JSONException e) { throw new IllegalStateException(e); }
     }
 
@@ -47,7 +51,9 @@ final class Weather {
                 d.hi = num(j, "hi"); d.lo = num(j, "lo"); w.days.add(d);
             }
             w.alerts = new ArrayList<>();
-            JSONArray al = o.optJSONArray("alerts"), ra = o.optJSONArray("rain");
+            JSONArray al = o.optJSONArray("alerts"), ra = o.optJSONArray("rain"), ho = o.optJSONArray("hours");
+            w.source = o.optString("source");
+            for (int i = 0; ho != null && i < ho.length(); i++) w.hours.add(new Hour(ho.getJSONArray(i).getLong(0), ho.getJSONArray(i).getInt(1), ho.getJSONArray(i).getString(2)));
             for (int i = 0; al != null && i < al.length(); i++) w.alerts.add(new Alert(al.getJSONObject(i).getString("title"), al.getJSONObject(i).getLong("until")));
             for (int i = 0; ra != null && i < ra.length(); i++) w.rain.add(new Rain(ra.getJSONArray(i).getLong(0), ra.getJSONArray(i).getInt(1)));
             return w;
@@ -59,6 +65,13 @@ final class Weather {
         List<String> r = new ArrayList<>();
         if (alerts != null) for (Alert a : alerts) if (a.until > now) r.add(a.title);
         return r;
+    }
+
+    /** 大約 n 小時後的整點預報：13:17 的 1 小時後是 14 時，13:40 的 1 小時後是 15 時 */
+    Hour after(long now, int n) {
+        long at = Math.round((now + n * 3600000L) / 3600000.0) * 3600000L;
+        for (Hour h : hours) if (Math.abs(h.start - at) < 1800001L) return h;   // 有些時區差半小時
+        return null;
     }
 
     static final int UMBRELLA = 50; static final long AHEAD = 12 * 3600000L;

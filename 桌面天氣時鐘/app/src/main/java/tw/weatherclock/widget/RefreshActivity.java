@@ -30,7 +30,7 @@ public class RefreshActivity extends Activity {
         switch (r) {
             case OK: return "天氣已更新";
             case NO_PLACE: return "還不知道您在哪裡：請到設定允許定位，或新增地點";
-            case OUTSIDE: return "目前位置不在臺灣，其他地點已更新";
+            case OUTSIDE: return "天氣已更新（不在臺灣，使用 Open-Meteo 天氣）";
             default: return "有地點更新失敗，請檢查網路後再試";
         }
     }

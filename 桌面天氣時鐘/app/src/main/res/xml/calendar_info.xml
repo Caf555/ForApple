@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="300dp" android:minHeight="340dp"
+    android:targetCellWidth="5" android:targetCellHeight="5"
+    android:minResizeWidth="250dp" android:minResizeHeight="110dp"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/big_light_pro_normal"
+    android:previewLayout="@layout/big_preview" android:previewImage="@drawable/calendar_preview_image"
+    android:description="@string/calendar_desc"
+    android:configure="tw.weatherclock.widget.SettingsActivity" android:widgetFeatures="reconfigurable"/>

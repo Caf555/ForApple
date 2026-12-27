@@ -30,13 +30,17 @@ final class Renderer {
         for (int id : ids(c)) update(c, m, id);
     }
 
-    /** 桌面上所有的工具，5×3 與 5×2 都算 */
+    static final Class<?>[] KINDS = {StripWidget.class, CompactWidget.class, WeatherWidget.class, CalendarWidget.class};
+    /** 這個工具原本是幾格高：1、2、3 或 5 */
+    static int rows(AppWidgetProviderInfo i) {
+        String n = i == null ? "" : i.provider.getClassName();
+        return n.equals(StripWidget.class.getName()) ? 1 : n.equals(CompactWidget.class.getName()) ? 2 : n.equals(CalendarWidget.class.getName()) ? 5 : 3;
+    }
+
+    /** 桌面上所有的工具，四種大小都算 */
     static int[] ids(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        int[] a = m.getAppWidgetIds(new ComponentName(c, WeatherWidget.class)), b = m.getAppWidgetIds(new ComponentName(c, CompactWidget.class));
-        int[] r = Arrays.copyOf(a, a.length + b.length);
-        System.arraycopy(b, 0, r, a.length, b.length);
-        return r;
+        return Arrays.stream(KINDS).flatMapToInt(k -> Arrays.stream(m.getAppWidgetIds(new ComponentName(c, k)))).toArray();
     }
 
     static void update(Context c, AppWidgetManager m, int id) {
@@ -44,68 +48,71 @@ final class Renderer {
         int minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH);
         int minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
         // 直拿時寬度最小、高度最大；橫拿相反
-        AppWidgetProviderInfo info = m.getAppWidgetInfo(id);
-        boolean two = info != null && info.provider.getClassName().equals(CompactWidget.class.getName());
-        int h = two ? 165 : 260;
-        RemoteViews tall = draw(c, id, minW > 0 ? minW : 340, maxH > 0 ? maxH : h, two);
-        RemoteViews flat = draw(c, id, maxW > 0 ? maxW : 340, minH > 0 ? minH : h, two);
+        int rows = rows(m.getAppWidgetInfo(id)), h = rows == 1 ? 80 : rows == 2 ? 165 : rows == 5 ? 440 : 260;
+        RemoteViews tall = draw(c, id, minW > 0 ? minW : 340, maxH > 0 ? maxH : h, rows);
+        RemoteViews flat = draw(c, id, maxW > 0 ? maxW : 340, minH > 0 ? minH : h, rows);
         m.updateAppWidget(id, new RemoteViews(flat, tall));
     }
 
-    /** 依高度選版面：拉矮就用精簡版，拉高就用完整版。two：從 5×2 放上來的，拉到明顯夠高才換成完整版 */
-    static RemoteViews draw(Context c, int widget, float w, float h, boolean two) {
-        return new Renderer(c, widget, w, h, h < (two ? 225 : 175)).v;
+    /** 依高度選版面：拉矮就換較精簡的，拉高就換較完整的。rows：從哪一款放上來的，拉到明顯夠高才換成更完整的版面 */
+    static RemoteViews draw(Context c, int widget, float w, float h, int rows) {
+        String kind = h < (rows == 1 ? 125 : 92) ? "strip" : h < (rows <= 2 ? 225 : 175) ? "compact" : rows == 5 && h >= 340 ? "big" : "full";
+        return new Renderer(c, widget, w, h, kind).v;
     }
 
     // ---------- 這次要畫的內容 ----------
     private final Context c;
     private final Store s;
     private final RemoteViews v;
-    private final boolean abroad;             // 這個標籤是目前位置，而且人在國外
+    private final boolean foreign;            // 國外的地點，天氣來自 Open-Meteo
+    private final TimeZone zone;
     private final long now = System.currentTimeMillis();
     private final List<Store.Slot> slots;
     private final Store.Slot slot;
     private final int widget;
     private final Weather d;
-    private final float w, h, x, one, z;      // x：寬度比例；one：x 但不超過 1；z：使用者選的字體大小
+    private final float w, h, x, one, z, t;   // x：寬度比例；one：x 但不超過 1；z：字體大小；t：時間大小
     private final Ruler num, txt, bold;
     private final List<String> alerts;
     private final Weather.Rain rain;
 
-    private Renderer(Context c, int widget, float w, float h, boolean small) {
+    private Renderer(Context c, int widget, float w, float h, String kind) {
         this.c = c; this.widget = widget; this.w = w; this.h = h;
         s = new Store(c);
         slots = s.slots();
         slot = slots.get(s.tab(widget));
-        abroad = slot.gps() && Store.abroad();
+        foreign = OpenMeteo.is(slot.tid) || (slot.gps() && Store.abroad());
+        zone = TimeZone.getTimeZone(slot.zone());
         d = s.weather(slot.tid);
-        x = w / 345; one = Math.min(1, x); z = s.scale();
+        x = w / 345; one = Math.min(1, x); z = s.scale(); t = s.clock();
         num = new Ruler(s.face(), s.weight(), 0); txt = new Ruler(s.face(), s.weight(), 1); bold = new Ruler(s.face(), s.weight(), 2);
         alerts = d == null || !s.show("alert") ? new ArrayList<>() : d.activeAlerts(now);
         rain = d == null || !s.show("rain") ? null : d.umbrella(now);
-        v = new RemoteViews(c.getPackageName(), res(c, "layout", (small ? "compact_" : "full_") + s.ink() + "_" + s.face() + "_" + s.weight()));
+        v = new RemoteViews(c.getPackageName(), res(c, "layout", kind + "_" + s.ink() + "_" + s.face() + "_" + s.weight()));
         v.setInt(android.R.id.background, "setBackgroundResource", res(c, "drawable", s.bg().equals("none") ? "bg_none" : "bg_" + s.ink() + "_" + s.bg()));
-        if (small) compact(); else full();
+        if (kind.equals("strip")) strip(); else if (kind.equals("compact")) compact(); else full(kind.equals("big"));
         taps();
     }
 
     // ==================== 5×3 完整版 ====================
-    private void full() {
+    private void full(boolean big) {
         header();
-        boolean strip = notice(true);
-        float body = h - 54 - (strip ? STRIP : 0);
-        List<Weather.Day> days = d == null ? new ArrayList<>() : coming(d, now);
+        boolean strip = notice(t <= 1.1f || h >= 230);                    // 矮的工具把時間放大時，提示改寫在天氣旁邊
+        String hint = strip ? "" : hint();
+        float body = (big ? (h - 60) * 2.25f / 4.15f : h - 54) - (strip ? STRIP : 0);
+        if (big) calendar((h - 60) * 1.9f / 4.15f);
+        List<Weather.Day> days = d == null ? new ArrayList<>() : coming(d, now, zone);
         boolean week = body >= 112 && !days.isEmpty();
-        float main = week ? body * 1.25f / 2.25f : body, fore = body - main;
+        float main = week ? tall(body, 1.25f / 2.25f, .62f, 50, w - 12, .57f, 30 + 2 * 10.5f * bold.height) : body, fore = body - main;
+        stack(main, big ? (h - 56) * 2.25f / 4.15f : h - 50);
         // 各欄可用寬度，對應 make_layouts.py 的比重與留白
-        float clockW = (w - 12) * 1.4f / 3.4f - 13, nowW = (w - 12) * 2 / 3.4f - 8, detailW = (nowW - 8) / 1.7f - 1, tempW = (nowW - 8) * .7f / 1.7f;
-        clock(clockW, main, true);
+        float share = clock(50, w - 12, main, .4f, .57f, true), nowW = w - 12 - share - 8, detailW = (nowW - 8) / 1.7f - 1, tempW = (nowW - 8) * .7f / 1.7f;
 
         // ----- 目前天氣：可省略的順序是氣壓、濕度、風 -----
-        String desc = abroad ? "臺灣以外" : d == null ? "尚無資料" : d.desc;
+        String desc = d == null ? "尚無資料" : d.desc;
         float want = 14.5f * x * z, ok = Math.max(9.6f, 12 * one * z);
         String[] line = new String[4];                               // 體感、濕度、氣壓、風
-        if (d == null) line[0] = abroad ? "只顯示時間" : slot.tid == null ? "請設定地點" : "請點更新";
+        if (d == null) line[0] = slot.tid == null && !foreign ? "請設定地點" : "請點更新";
         else {
             if (d.feel != null) line[0] = "體感 " + d.feel + "°";
             if (d.hum != null) line[1] = "濕度 " + d.hum + "%";
@@ -113,7 +120,8 @@ final class Renderer {
             if (d.wind != null) line[3] = pick(txt, detailW, ok, (d.windDir.isEmpty() ? "風速" : d.windDir) + " " + d.wind + "km/h", "風速 " + d.wind + "km/h", "風 " + d.wind + "km/h");
         }
         float size;
-        int[] drop = {2, 1, 3};
+        int[] drop = hint.isEmpty() ? new int[]{2, 1, 3} : new int[]{2, 3, 0};
+        if (!hint.isEmpty()) line[1] = hint;
         for (int k = 0; ; k++) {
             int n = 0; float fit = want;
             for (String t : line) if (t != null) { n++; fit = Math.min(fit, txt.fit(t, detailW)); }
@@ -133,7 +141,7 @@ final class Renderer {
         String temp = d == null ? "" : d.temp + "°";
         size(clamp(Math.min(Math.min(28 * x * z, main * .34f), bold.fit(temp, tempW)), 14, 56), R.id.now_temp);
         text(R.id.now_temp, temp);
-        icon(R.id.now_icon, abroad ? "" : d == null ? "cloud_sun" : d.icon);
+        icon(R.id.now_icon, d == null ? "cloud_sun" : d.icon);
 
         // ----- 預報：字放大時少顯示一天 -----
         v.setViewVisibility(R.id.forecast, week ? View.VISIBLE : View.GONE);
@@ -142,9 +150,9 @@ final class Renderer {
         String slash = z > 1.1f ? "/" : " / ";
         float dayW = (w - 12) / n - 6, day = Math.min(14 * x * z, bold.fit("28°" + slash + "28°", dayW));
         for (int i = 0; i < n; i++) day = Math.min(day, bold.fit(range(days.get(i), slash), dayW));
-        float full = (fore - 7) * .68f / (2 * bold.height + .9f * txt.height);
+        float full = Math.min((fore - 7) * .68f, fore - 7 - 23) / (2 * bold.height + .9f * txt.height);
         boolean pop = full >= Math.min(day, 11.5f * one * z);
-        day = clamp(Math.min(day, pop ? full : (fore - 7) * .66f / (2 * bold.height)), 9.5f, 26);
+        day = clamp(Math.min(day, pop ? full : Math.min((fore - 7) * .66f, fore - 7 - 21) / (2 * bold.height)), 9.5f, 26);
         for (int i = 0; i < 5; i++) {
             v.setViewVisibility(DAY[i], i < n ? View.VISIBLE : View.GONE);
             if (i >= n) continue;
@@ -169,14 +177,14 @@ final class Renderer {
         v.setViewVisibility(R.id.tabs, many ? View.VISIBLE : View.GONE);
         if (many) {
             float tabW = (w - 12 - right) / slots.size() - 6, size = 14.5f * x * z;
-            for (Store.Slot t : slots) size = Math.min(size, bold.fit(t.name, tabW));
+            for (Store.Slot t : slots) size = Math.min(size, bold.fit(label(t, "", tabW, 11), tabW));
             size = clamp(size, 9.5f, 20);
             for (int i = 0; i < TAB.length; i++) {
                 v.setViewVisibility(TAB[i], i < slots.size() ? View.VISIBLE : View.GONE);
                 if (i >= slots.size()) continue;
                 Store.Slot t = slots.get(i);
                 boolean on = t == slot;
-                v.setTextViewText(TAB[i], t.name);
+                v.setTextViewText(TAB[i], label(t, "", tabW, 11));
                 size(size, TAB[i]);
                 v.setInt(TAB[i], "setBackgroundResource", on ? res(c, "drawable", "tab_on_" + s.ink()) : R.drawable.tab_off);
                 Geo.Town g = t.tid == null ? null : Geo.byId(c, t.tid);
@@ -185,7 +193,7 @@ final class Renderer {
             }
         } else {
             Geo.Town g = slot.tid == null ? null : Geo.byId(c, slot.tid);
-            String place = abroad ? slot.name : g == null ? "點這裡設定地點" : slot.name.equals(g.name) ? g.label() : slot.name + "・" + g.name;
+            String place = foreign ? slot.name : g == null ? "點這裡設定地點" : slot.name.equals(g.name) ? g.label() : slot.name + "・" + g.name;
             v.setImageViewResource(R.id.place_icon, res(c, "drawable", "ui_" + slot.icon() + "_" + s.ink()));
             v.setTextViewText(R.id.place, place);
             size(clamp(Math.min(16 * x * z, bold.fit(place, w - 12 - right - 36)), 11, 24), R.id.place);
@@ -196,24 +204,149 @@ final class Renderer {
         v.setContentDescription(R.id.place_box, "地點。點一下開啟設定");
     }
 
+    // ==================== 5×5 行事曆 ====================
+    static final int[] EV = {R.id.ev0, R.id.ev1, R.id.ev2, R.id.ev3, R.id.ev4, R.id.ev5, R.id.ev6, R.id.ev7};
+    static final int[] EV_BAR = {R.id.ev0_bar, R.id.ev1_bar, R.id.ev2_bar, R.id.ev3_bar, R.id.ev4_bar, R.id.ev5_bar, R.id.ev6_bar, R.id.ev7_bar};
+    static final int[] EV_TEXT = {R.id.ev0_text, R.id.ev1_text, R.id.ev2_text, R.id.ev3_text, R.id.ev4_text, R.id.ev5_text, R.id.ev6_text, R.id.ev7_text};
+
+    private void calendar(float high) {
+        boolean ok = Agenda.allowed(c), grid = !s.calendar().equals("list"), h24 = DateFormat.is24HourFormat(c);
+        long today = Agenda.midnight(now, 0);
+        List<Agenda.Event> next = Agenda.query(c, now, today + Agenda.DAYS * 86400000L);
+        float monthW = (w - 12) * 1.15f / 2.15f - 4, listW = grid ? (w - 12 - 8) / 2.15f : w - 20;
+        v.setViewVisibility(R.id.month_box, grid ? View.VISIBLE : View.GONE);
+        if (grid) {
+            Calendar k = Calendar.getInstance(); k.setTimeInMillis(today); k.set(Calendar.DAY_OF_MONTH, 1);
+            long from = k.getTimeInMillis(); k.add(Calendar.MONTH, 1);
+            float dp = Math.min(3, c.getResources().getDisplayMetrics().density);
+            v.setImageViewBitmap(R.id.month, Agenda.month(monthW, high, dp, 15 * x * z, s.ink().equals("light"), bold.p.getTypeface(), now, Agenda.query(c, from, k.getTimeInMillis())));
+            v.setContentDescription(R.id.month_box, new SimpleDateFormat("yyyy年M月", Locale.TAIWAN).format(new Date(now)) + "月曆。點一下開啟行事曆");
+        }
+        float title = Math.min(clamp(14.5f * x * z, 11, 22), 32 / bold.height);
+        size(title, R.id.agenda_title);
+        v.setTextViewText(R.id.agenda_title, Store.abroad() ? "行程（手機時間）" : "行程");
+        if (Store.abroad()) size(clamp(Math.min(title, bold.fit("行程（手機時間）", listW - 52)), 9.5f, 22), R.id.agenda_title);
+
+        // 月曆旁邊較窄，時間與標題分兩行；只看行程時寫在同一行
+        float size = clamp(14.5f * x * z, 11, 24), small = Math.max(9.5f, size * .86f);
+        float row = grid ? small * txt.height + size * bold.height + 5 : size * bold.height + 7;
+        int n = Math.max(1, Math.min(EV.length, (int) ((high - 35) / row)));
+        for (int i = 0; i < EV.length; i++) {
+            boolean show = i < n && (i < next.size() || i == 0);
+            v.setViewVisibility(EV[i], show ? View.VISIBLE : View.GONE);
+            if (!show) continue;
+            v.setInt(EV_TEXT[i], "setMaxLines", grid ? 2 : 1);
+            if (i >= next.size()) {                                    // 沒有行程，或還沒允許讀取
+                String m = ok ? "近 " + Agenda.DAYS + " 天\n沒有行程" : "點這裡允許\n讀取行事曆";
+                if (!grid) m = m.replace("\n", "");
+                size(Math.min(size, txt.fit("點這裡允許", listW - 12)), EV_TEXT[i]);
+                v.setTextViewText(EV_TEXT[i], m);
+                v.setInt(EV_BAR[i], "setBackgroundColor", 0);
+                v.setOnClickPendingIntent(EV[i], ok ? calendarApp() : open(6, new Intent(c, SettingsActivity.class).setAction(SettingsActivity.ASK_EVENTS).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)));
+                continue;
+            }
+            Agenda.Event e = next.get(i);
+            String when = Agenda.when(e, now, h24);
+            SpannableString t = new SpannableString(when + (grid ? "\n" : "  ") + e.title);
+            t.setSpan(new android.text.style.RelativeSizeSpan((grid ? Math.min(small, txt.fit(when, listW - 16)) : small) / size), 0, when.length(), 0);
+            t.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), when.length(), t.length(), 0);
+            size(size, EV_TEXT[i]);
+            v.setTextViewText(EV_TEXT[i], t);
+            v.setInt(EV_BAR[i], "setBackgroundColor", e.color);
+            v.setContentDescription(EV[i], when + "，" + e.title);
+            v.setOnClickPendingIntent(EV[i], open(7, new Intent(c, OpenActivity.class).setAction(OpenActivity.EVENT).setData(android.net.Uri.parse("wc://event/" + e.id + "/" + e.begin))
+                    .putExtra("id", e.id).putExtra("begin", e.begin).putExtra("end", e.end)));
+        }
+        v.setOnClickPendingIntent(R.id.month_box, calendarApp());
+        v.setOnClickPendingIntent(R.id.agenda_box, calendarApp());
+        v.setOnClickPendingIntent(R.id.add_box, open(8, new Intent(c, OpenActivity.class).setAction(OpenActivity.ADD)));
+        v.setContentDescription(R.id.agenda_box, "行程。點一下開啟行事曆");
+        v.setContentDescription(R.id.add_box, "新增行程");
+    }
+    private PendingIntent calendarApp() { return open(5, new Intent(c, OpenActivity.class).setAction(OpenActivity.CALENDAR)); }
+
+    // ==================== 5×1 簡易版 ====================
+    private void strip() {
+        zones(R.id.time, R.id.date, R.id.ampm);
+        float high = h - 6, room = w - 12, unit = num.width("20:08", 1) / .96f;
+        // 時間用整排的高度，字級依設定；地點與目前天氣至少留 150
+        float digits = Math.min(Math.min(47 * x * t, high / num.height), (room - Math.min(165, room * .5f) - 9) / unit);
+        float share = digits * unit + 9, rest = room - share;
+        size(clamp(digits, 18, 130), R.id.time);
+        split(share);
+        // ----- 接下來兩小時：剩下的寬度夠才顯示 -----
+        Weather.Hour[] next = {d == null ? null : d.after(now, 1), d == null ? null : d.after(now, 2)};
+        int n = high < 50 || next[0] == null ? 0 : rest >= 208 * one && next[1] != null ? 2 : rest >= 178 * one ? 1 : 0;
+        float part = rest / (158 + 34 * n), hourW = 34 * part;
+        SimpleDateFormat f = new SimpleDateFormat("H", Locale.US); f.setTimeZone(zone);
+        int[][] id = {{R.id.hour1, R.id.hour1_name, R.id.hour1_icon, R.id.hour1_temp}, {R.id.hour2, R.id.hour2_name, R.id.hour2_icon, R.id.hour2_temp}};
+        for (int i = 0; i < 2; i++) {
+            v.setViewVisibility(id[i][0], i < n ? View.VISIBLE : View.GONE);
+            if (i >= n) continue;
+            String name = f.format(new Date(next[i].start)) + "時", temp = next[i].temp + "°";
+            float size = clamp(Math.min(Math.min(15 * x * z, Math.min(txt.fit("23時", hourW - 5), bold.fit("-10°", hourW - 4))), (high - 18) / (txt.height + bold.height)), 9.5f, 22);
+            size(size, id[i][1], id[i][3]);
+            v.setTextViewText(id[i][1], name); v.setTextViewText(id[i][3], temp);
+            icon(id[i][2], next[i].icon);
+            v.setContentDescription(id[i][0], name + "，" + next[i].temp + " 度");
+        }
+        // ----- 地點、日期（12 小時制多一行上午／下午）-----
+        boolean h24 = DateFormat.is24HourFormat(c);
+        float placeW = 70 * part - 7, rows = (high - 3) / ((h24 ? 1 : 2) * txt.height + 1.08f * bold.height);
+        float date = clamp(Math.min(Math.min(15 * x * z, rows), txt.fit("12/28 週三", placeW)), 9.5f, 24);
+        size(date, R.id.date, R.id.ampm);
+        v.setViewVisibility(R.id.ampm, h24 ? View.GONE : View.VISIBLE);
+        boolean many = slots.size() > 1;
+        String place = slot.tid == null && !many && !foreign ? "設定地點" : label(slot, many ? " ›" : "", placeW, 10);
+        size(clamp(Math.min(date * 1.08f, bold.fit(place, placeW)), 9.5f, 26), R.id.place);
+        v.setTextViewText(R.id.place, place);
+        placeTap(many);
+        // ----- 目前天氣 -----
+        float textW = (88 * part - 7) * .6f - 1;
+        boolean old = d == null || (s.failed(slot.tid) && now - d.time > 2 * 3600000L);
+        String alert = alerts.isEmpty() ? "" : alerts.get(0), temp = d == null ? "" : d.temp + "°", desc = old ? d == null ? "點此更新" : "未更新" : d.desc;
+        if (!old && !alert.isEmpty() && txt.fit(alert, textW) >= 10.5f) desc = alert;
+        float small = clamp(Math.min(Math.min(14 * x * z, txt.fit(desc, textW)), high * .4f / txt.height), 9.5f, 22);
+        size(small, R.id.now_desc);
+        size(clamp(Math.min(Math.min(26 * x * z, bold.fit(temp, textW)), (high - small * txt.height - 1) / bold.height), 12, 50), R.id.now_temp);
+        text(R.id.now_temp, temp); text(R.id.now_desc, desc);
+        icon(R.id.now_icon, d == null ? "cloud_sun" : d.icon);
+        v.setContentDescription(R.id.clock_box, slot.name + "日期與時間。點一下開啟鬧鐘");
+        refresh = old;
+    }
+    private boolean refresh;                  // 5×1 沒有更新按鈕；資料太舊時，點天氣就是更新
+
+    /** 目前位置的短地名：放得下就加上縣市（臺北中正區），外地人才知道在哪；放不下只寫行政區。自訂地點用使用者取的名稱 */
+    private String label(Store.Slot t, String tail, float width, float ok) {
+        Geo.Town g = t.gps() && t.tid != null ? Geo.byId(c, t.tid) : null;
+        return g == null ? t.name + tail : pick(bold, width, ok, g.county.substring(0, g.county.length() - 1) + g.name + tail, g.name + tail);
+    }
+
+    /** 5×1、5×2 的地點按鈕：多個地點時輪流切換，只有一個時開設定 */
+    private void placeTap(boolean many) {
+        Store.Slot next = slots.get((slots.indexOf(slot) + 1) % slots.size());
+        v.setOnClickPendingIntent(R.id.place_box, many ? switchTo(next) : settings());
+        v.setContentDescription(R.id.place_box, slot.name + (many ? "。點一下切換到 " + next.name : "。點一下開啟設定"));
+    }
+
     // ==================== 5×2 精簡版 ====================
     private void compact() {
-        boolean strip = h >= 150 && notice(true);
+        boolean strip = h >= (t > 1.1f ? 190 : 150) && notice(true);      // 時間放大時，提示改寫在天氣下方，不另外佔一條
         if (!strip) notice(false);
-        List<Weather.Day> days = d == null ? new ArrayList<>() : coming(d, now);
-        Weather.Day today = !days.isEmpty() && name(days.get(0).date, now).equals("今天") ? days.remove(0) : null;
+        List<Weather.Day> days = d == null ? new ArrayList<>() : coming(d, now, zone);
+        Weather.Day today = !days.isEmpty() && name(days.get(0).date, now, zone).equals("今天") ? days.remove(0) : null;
         float body = h - 9 - (strip ? STRIP : 0);
         boolean week = body >= 113 && !days.isEmpty();
-        float main = week ? body * 1.9f / 2.9f : body, fore = body - main, rest = w - 12 - 52;
-        float clockW = rest * 1.2f / 2.65f - 13, textW = (rest * 1.45f / 2.65f - 14) * .62f - 1;
-        clock(clockW, main, false);
+        float main = week ? tall(body, 1.9f / 2.9f, .73f, 47, w - 12 - 52, .64f, 0) : body, fore = body - main;
+        stack(main, h - 8);
+        float share = clock(47, w - 12 - 52, main, .42f, .64f, false), textW = (w - 12 - 52 - share - 14) * .62f - 1;
 
         // ----- 目前天氣 -----
-        float ok = Math.max(9.6f, 11 * one * z);
-        String temp = d == null ? "" : d.temp + "°", feel = d == null || d.feel == null ? "" : "體感" + d.feel + "°", desc = abroad ? "臺灣以外" : d == null ? slot.tid == null ? "請設定地點" : "點更新" : d.desc;
-        String brief = strip ? "" : !alerts.isEmpty() ? alerts.get(0) : rain != null ? umbrella(rain, true) : "";   // 太矮放不下提示條，就取代高低溫那一行
+        float ok = Math.max(9.6f, 11 * one * Math.min(z, 1.16f));
+        String temp = d == null ? "" : d.temp + "°", feel = d == null || d.feel == null ? "" : "體感" + d.feel + "°", desc = d == null ? slot.tid == null && !foreign ? "請設定地點" : "點更新" : d.desc;
+        String brief = strip ? "" : pick(txt, textW, ok, alerts.isEmpty() ? hint() : alerts.get(0), hint());   // 太矮放不下提示條，就取代高低溫那一行
         String range = !brief.isEmpty() ? brief : today == null ? "" : today.pop.isEmpty() ? range(today, "/") : pick(txt, textW, ok, range(today, "/") + " 雨" + today.pop + "%", range(today, "/"));
-        float big = clamp(Math.min(30 * x * z, main * .36f), 18, 56);
+        float big = clamp(Math.min(Math.min(30 * x * z, main * .36f), bold.fit(temp, textW)), 14, 56);
         float small = Math.min(14 * x * z, txt.fit(feel, textW - 5 - bold.width(temp, big)));
         if (small < Math.max(10, 10.5f * one * z)) {                  // 氣溫旁放不下，就接在天氣描述後面；再放不下就省略，不硬縮
             if (!feel.isEmpty() && bold.fit(desc + " " + feel, textW) >= 12 * one * z) desc += " " + feel;
@@ -225,7 +358,7 @@ final class Renderer {
         size(big, R.id.now_temp); size(small, R.id.now_feel); size(info, R.id.now_range);
         size(clamp(Math.min(info * 1.15f, bold.fit(desc, textW)), 9.5f, 30), R.id.now_desc);
         text(R.id.now_temp, temp); text(R.id.now_feel, feel); text(R.id.now_desc, desc); text(R.id.now_range, range);
-        icon(R.id.now_icon, abroad ? "" : d == null ? "cloud_sun" : d.icon);
+        icon(R.id.now_icon, d == null ? "cloud_sun" : d.icon);
 
         // ----- 明天起的預報 -----
         v.setViewVisibility(R.id.forecast, week ? View.VISIBLE : View.GONE);
@@ -243,32 +376,57 @@ final class Renderer {
         // ----- 右側按鈕：多個地點時輪流切換，只有一個時開設定 -----
         boolean many = slots.size() > 1;
         float tag = clamp(Math.min(12.5f * Math.min(z, 1.16f), (main / 2 - 21) / bold.height), 9.5f, 14);
-        String place = slot.tid == null && !many && !abroad ? "設定" : many ? slot.name + " ›" : slot.name, stamp = stamp();
+        String place = slot.tid == null && !many && !foreign ? "設定" : label(slot, many ? " ›" : "", 51, 9.8f), stamp = stamp();
         size(Math.min(tag, bold.fit(place, 51)), R.id.place); v.setTextViewText(R.id.place, place);
         size(Math.min(tag, bold.fit(stamp, 51)), R.id.updated); v.setTextViewText(R.id.updated, stamp);
         v.setImageViewResource(R.id.place_icon, res(c, "drawable", "ui_" + slot.icon() + "_" + s.ink()));
-        Store.Slot next = slots.get((slots.indexOf(slot) + 1) % slots.size());
-        v.setOnClickPendingIntent(R.id.place_box, many ? switchTo(next) : settings());
-        v.setContentDescription(R.id.place_box, slot.name + (many ? "。點一下切換到 " + next.name : "。點一下開啟設定"));
+        placeTap(many);
     }
 
     // ==================== 共用 ====================
-    /** 日期、時間；extras：下方加上農曆與下一個鬧鐘，擠到時間太小就依序省略 */
-    private void clock(float width, float main, boolean extras) {
-        // 時間跟著標籤的地點走。農曆以臺灣為準、鬧鐘以手機為準，時區不同時就不顯示，免得誤會
-        TimeZone zone = TimeZone.getTimeZone(slot.zone());
-        for (int id : new int[]{R.id.date, R.id.ampm, R.id.time}) v.setString(id, "setTimeZone", slot.zone());
-        boolean phone = zone.getOffset(now) == TimeZone.getDefault().getOffset(now);
-        float head = clamp(Math.min(Math.min(16 * x * z, main * .24f), txt.fit("12月28日 週三上午", width - 7)), 9.5f, 26);
-        String lunar = extras && !abroad && s.show("lunar") ? lunar(now) : "", alarm = extras && phone && s.show("alarm") ? alarm(c, now) : "";
-        float a = Math.min(head, txt.fit(lunar, width)), b = Math.min(head, txt.fit(alarm, width)), left = main - head * txt.height - 2, need = 34 * one;
-        if ((left - a(lunar, a) - a(alarm, b)) / num.height < need) lunar = "";
-        if ((left - a(alarm, b)) / num.height < need) alarm = "";
-        float digits = Math.min(Math.min(56 * x * Math.max(1, z), (left - a(lunar, a) - a(alarm, b)) / num.height), num.fit("20:08", width));
+    /**
+     * 日期、時間。時間的字級完全依設定（base 是「標準」的字級），時間區的寬度跟著時間走，右側天氣用剩下的寬度；
+     * lo、hi 是時間區最少、最多佔幾成。extras：下方加農曆與下一個鬧鐘，會擠到時間時就依序省略。回傳時間區的寬度。
+     */
+    private float clock(float base, float room, float main, float lo, float hi, boolean extras) {
+        zones(R.id.date, R.id.ampm, R.id.time);
+        float unit = num.width("20:08", 1) / .96f, most = room * hi;
+        float head = clamp(Math.min(16 * x * Math.min(z, 1.16f), main * .2f), 9.5f, 26);
+        float left = main - head * txt.height - 2;
+        float want = Math.min(Math.min(base * x * t, left / num.height), (most - 13) / unit);
+        float share = Math.max(room * lo, want * unit + 13), width = share - 13;
+        head = Math.max(9.5f, Math.min(head, txt.fit("12月28日 週三上午", width - 7)));
+        boolean taiwan = zone.getOffset(now) == Cwa.TAIPEI.getOffset(now), phone = zone.getOffset(now) == TimeZone.getDefault().getOffset(now);
+        // 農曆以臺灣為準、鬧鐘以手機為準，時區不同時就不顯示，免得誤會
+        String lunar = extras && taiwan && s.show("lunar") ? lunar(now) : "", alarm = extras && phone && s.show("alarm") ? alarm(c, now) : "";
+        float a = Math.min(head, txt.fit(lunar, width)), b = Math.min(head, txt.fit(alarm, width)), keep = want * .93f;
+        if ((left - a(lunar, a) - a(alarm, b)) / num.height < keep) lunar = "";
+        if ((left - a(alarm, b)) / num.height < keep) alarm = "";
+        float digits = Math.min(want, (left - a(lunar, a) - a(alarm, b)) / num.height);
         size(head, R.id.date, R.id.ampm);
-        size(clamp(digits, 20, 100), R.id.time);
+        size(clamp(digits, 18, 130), R.id.time);
         if (extras) { size(Math.max(9.5f, a), R.id.lunar); size(Math.max(9.5f, b), R.id.alarm); text(R.id.lunar, lunar); text(R.id.alarm, alarm); }
-        v.setContentDescription(R.id.clock_box, (Store.abroad() ? abroad ? "當地日期與時間。" : "臺灣日期與時間。" : "日期與時間。") + (lunar.isEmpty() ? "" : lunar + "。") + (alarm.isEmpty() ? "" : alarm + "。") + "點一下開啟鬧鐘");
+        split(share);
+        v.setContentDescription(R.id.clock_box, (Store.abroad() || foreign ? slot.name + "當地" : "") + "日期與時間。" + (lunar.isEmpty() ? "" : lunar + "。") + (alarm.isEmpty() ? "" : alarm + "。") + "點一下開啟鬧鐘");
+        return share;
+    }
+    /** 上半要多高：平常照比例 lo，時間放大而高度不夠時最多給到 hi，由預報讓出空間，但預報至少留 least */
+    private float tall(float body, float lo, float hi, float base, float room, float most, float least) {
+        float digits = Math.min(base * x * t, (room * most - 13) / (num.width("20:08", 1) / .96f));
+        return clamp((digits * num.height + Math.min(16 * x * Math.min(z, 1.16f), body * lo * .2f) * txt.height + 3) * 1.03f, body * lo, Math.max(body * lo, Math.min(body * hi, body - least)));
+    }
+    private void stack(float main, float frame) {
+        float dp = c.getResources().getDisplayMetrics().density;
+        v.setViewPadding(R.id.main_area, 0, 0, 0, Math.round(Math.max(0, frame - main) * dp));
+        v.setViewPadding(R.id.lower_area, 0, Math.round(main * dp), 0, 0);
+    }
+    /** 時間跟著標籤的地點走 */
+    private void zones(int... ids) { for (int id : ids) v.setString(id, "setTimeZone", slot.zone()); }
+    /** 時間區佔 share 寬，其餘給右側 */
+    private void split(float share) {
+        float dp = c.getResources().getDisplayMetrics().density;
+        v.setViewPadding(R.id.clock_area, 0, 0, Math.round((w - 12 - share) * dp), 0);
+        v.setViewPadding(R.id.now_area, Math.round(share * dp), 0, 0, 0);
     }
     private float a(String t, float size) { return t.isEmpty() ? 0 : size * txt.height + 1; }
 
@@ -299,13 +457,16 @@ final class Renderer {
         float size = clamp(Math.min(Math.min(want, b.fit(a + r, room)), (STRIP - 7) / b.height), 9.5f, 17);
         size(size, R.id.notice_alert, R.id.notice_rain);
         text(R.id.notice_alert, a); text(R.id.notice_rain, r);
-        v.setContentDescription(R.id.notice, (alerts.isEmpty() ? "" : "天氣特報：" + String.join("、", alerts) + "。") + (rain == null ? "" : umbrella(rain, false) + "，記得帶傘。") + "點一下開啟中央氣象署 App");
+        v.setContentDescription(R.id.notice, (alerts.isEmpty() ? "" : "天氣特報：" + String.join("、", alerts) + "。") + (rain == null ? "" : umbrella(rain, false) + "，記得帶傘。") + (foreign ? "" : "點一下開啟中央氣象署 App"));
         return true;
     }
 
+    /** 最短的提示：「低溫橙燈」或「15時雨60%」 */
+    private String hint() { return !alerts.isEmpty() ? alerts.get(0).replace("色燈號", "燈").replace("特報", "") : rain != null ? umbrella(rain, true) : ""; }
+
     private String umbrella(Weather.Rain r, boolean brief) {
         if (r.start <= now) return brief ? "降雨" + r.pop + "%" : "帶傘！降雨 " + r.pop + "%";
-        Calendar k = Calendar.getInstance(Cwa.TAIPEI); int today = k.get(Calendar.DAY_OF_YEAR);
+        Calendar k = Calendar.getInstance(zone); int today = k.get(Calendar.DAY_OF_YEAR);
         k.setTimeInMillis(r.start);
         String t = k.get(Calendar.HOUR_OF_DAY) + "時";
         return brief ? t + "雨" + r.pop + "%" : (k.get(Calendar.DAY_OF_YEAR) == today ? "" : "明天 ") + t + "後降雨 " + r.pop + "%";
@@ -314,11 +475,12 @@ final class Renderer {
     /** 平常顯示更新時間；抓不到新資料時明講，不讓人誤以為是最新的 */
     private String stamp() {
         if (d == null) return "更新";
-        return s.failed(slot.tid) ? "未更新" : Cwa.format(now - d.time > 12 * 3600000L ? "M/d" : "HH:mm").format(new Date(d.time));
+        String at = new SimpleDateFormat(now - d.time > 12 * 3600000L ? "M/d" : "HH:mm", Locale.TAIWAN).format(new Date(d.time));
+        return s.failed(slot.tid) ? "未更新" : !foreign && !d.source.isEmpty() ? "備援 " + at : at;      // 臺灣地點不是氣象署資料時要讓人知道
     }
 
     private void day(int i, Weather.Day t, String slash) {
-        String name = name(t.date, now);
+        String name = name(t.date, now, zone);
         v.setTextViewText(NAME[i], name);
         v.setTextViewText(TEMP[i], range(t, slash));
         icon(ICON[i], t.icon);
@@ -326,14 +488,17 @@ final class Renderer {
     }
 
     private void taps() {
-        PendingIntent cwa = open(2, new Intent(c, OpenActivity.class).setAction(OpenActivity.WEATHER));
+        String app = refresh ? "更新" : foreign ? "開啟 Google 天氣" : "開啟中央氣象署 App";
+        PendingIntent cwa = refresh ? open(4, new Intent(c, RefreshActivity.class)) : !foreign ? open(2, new Intent(c, OpenActivity.class).setAction(OpenActivity.WEATHER))
+                : open(9, new Intent(c, OpenActivity.class).setAction(OpenActivity.ABROAD).setData(android.net.Uri.parse("wc://abroad/" + slot.key)).putExtra("name", slot.gps() ? "" : slot.name));
+        v.setOnClickPendingIntent(R.id.hour1, cwa); v.setOnClickPendingIntent(R.id.hour2, cwa);
         v.setOnClickPendingIntent(R.id.clock_box, open(1, new Intent(c, OpenActivity.class).setAction(OpenActivity.CLOCK)));
         v.setOnClickPendingIntent(R.id.now_box, cwa);
         v.setOnClickPendingIntent(R.id.forecast, cwa);
         v.setOnClickPendingIntent(R.id.notice, cwa);
         v.setOnClickPendingIntent(R.id.refresh_box, open(4, new Intent(c, RefreshActivity.class)));
-        v.setContentDescription(R.id.refresh_box, d == null ? "更新天氣" : "更新天氣。上次更新 " + Cwa.format("M月d日 HH:mm").format(new Date(d.time)));
-        if (d != null) v.setContentDescription(R.id.now_box, slot.name + "目前天氣 " + d.desc + "，氣溫 " + d.temp + " 度" + (d.feel == null ? "" : "，體感 " + d.feel + " 度") + (d.hum == null ? "" : "，濕度 " + d.hum + "%") + "。點一下開啟中央氣象署 App");
+        v.setContentDescription(R.id.refresh_box, d == null ? "更新天氣" : "更新天氣。上次更新 " + new SimpleDateFormat("M月d日 HH:mm", Locale.TAIWAN).format(new Date(d.time)) + (d.source.isEmpty() ? "" : "，資料來自 Open-Meteo"));
+        if (d != null) v.setContentDescription(R.id.now_box, slot.name + "目前天氣 " + d.desc + "，氣溫 " + d.temp + " 度" + (d.feel == null ? "" : "，體感 " + d.feel + " 度") + (d.hum == null ? "" : "，濕度 " + d.hum + "%") + "。點一下" + app);
     }
 
     private PendingIntent settings() { return open(3, new Intent(c, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)); }
@@ -372,17 +537,18 @@ final class Renderer {
         return t[t.length - 1];
     }
 
-    /** 過了午夜，昨天的預報就不再顯示 */
-    static List<Weather.Day> coming(Weather d, long now) {
-        String today = Cwa.format("yyyy-MM-dd").format(new Date(now));
+    /** 過了當地午夜，昨天的預報就不再顯示 */
+    static List<Weather.Day> coming(Weather d, long now, TimeZone zone) {
+        String today = today(now, zone);
         List<Weather.Day> r = new ArrayList<>();
         for (Weather.Day x : d.days) if (x.date.compareTo(today) >= 0) r.add(x);
         return r;
     }
+    private static String today(long now, TimeZone zone) { SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US); f.setTimeZone(zone); return f.format(new Date(now)); }
 
-    static String name(String date, long now) {
-        if (date.equals(Cwa.format("yyyy-MM-dd").format(new Date(now)))) return "今天";
-        Calendar k = Calendar.getInstance(Cwa.TAIPEI);
+    static String name(String date, long now, TimeZone zone) {
+        if (date.equals(today(now, zone))) return "今天";
+        Calendar k = Calendar.getInstance(zone);
         k.set(Integer.parseInt(date.substring(0, 4)), Integer.parseInt(date.substring(5, 7)) - 1, Integer.parseInt(date.substring(8)), 12, 0);
         return "週" + "日一二三四五六".charAt(k.get(Calendar.DAY_OF_WEEK) - 1);
     }

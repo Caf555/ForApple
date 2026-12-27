@@ -5,7 +5,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** 368 個鄉鎮市區的代碼與界線、測站位置。定位後在手機裡直接比對，座標不會傳到網路上。 */
+/** 368 個鄉鎮市區的代碼與界線、測站位置。定位後在手機裡直接比對，不需要把座標傳到網路上。 */
 final class Geo {
     static final class Town {
         String tid, cid, county, name; double lon, lat;
@@ -94,7 +94,7 @@ final class Geo {
         return Math.hypot((lon1 - lon2) * 111.32 * Math.cos(Math.toRadians(lat1)), (lat1 - lat2) * 110.9);
     }
 
-    private static List<String[]> table(Context c, String name) {
+    static List<String[]> table(Context c, String name) {
         List<String[]> r = new ArrayList<>();
         try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getAssets().open(name), StandardCharsets.UTF_8))) {
             for (String l; (l = in.readLine()) != null; ) if (!l.isEmpty()) r.add(l.split("\t"));

@@ -1,6 +1,7 @@
 """產生桌面工具的版面。
 用法：python3 make_layouts.py   （輸出到 app/src/main/res/layout/）
-檔名：full（5×3）或 compact（5×2）＋ light 白字／dark 深字 ＋ 字型 ＋ 粗細，共 60 個，外加兩個預覽。
+檔名：strip（5×1）、compact（5×2）、full（5×3）、big（5×5）＋ light 白字／dark 深字 ＋ 字型 ＋ 粗細，共 120 個，外加四個預覽。
+時間區的寬度要跟著字體大小變，但桌面工具不能在執行時改比重，所以時間區與右側疊成兩層，由 Renderer.java 設定兩層的留白來分配寬度。
 桌面工具執行時不能換字型，所以每種組合各做一個版面。字級、要不要顯示，由 Renderer.java 決定。
 時間與日期用 TextClock，由系統自己走動，不耗電。"""
 import glob, os
@@ -28,8 +29,19 @@ wt = lambda v: f'android:layout_weight="{v}"'
 ID = lambda i: f'android:id="@+id/{i}"'
 TOUCH = 'android:background="@drawable/touch"'
 
-def build(small, ink, font, weight, demo=False):
+def layers(clock, *rest):
+    """上層是右側內容、下層是時間區；留白只是預設值，實際寬度由 Renderer.java 設定"""
+    return el('FrameLayout', 'fill', 'fill', '', el('FrameLayout', 'fill', 'fill', f'{ID("clock_area")} android:paddingEnd="194dp"', clock),
+              box('fill', 'fill', f'{ID("now_area")} android:paddingStart="140dp" android:baselineAligned="false"', *rest))
+
+def halves(weight, main, rest, upper, *lower):
+    """上半是時間與目前天氣，下半是提示條與預報；同樣用留白分配高度"""
+    return el('FrameLayout', 'fill', 0, wt(weight), el('FrameLayout', 'fill', 'fill', f'{ID("main_area")} android:paddingBottom="{rest}dp"', upper),
+              box('fill', 'fill', f'{ID("lower_area")} android:paddingTop="{main}dp"', *lower, down=True))
+
+def build(kind, ink, font, weight, demo=False):
     c1, c2, sh = INK[ink]; num, txt, head = fonts(font, weight); say = lambda s: s if demo else None
+    small, big = kind == 'compact', kind == 'big'
     def tv(i, size, f=txt, soft=False, w='wrap', tag='TextView', extra='', text=None):
         return el(tag, w, 'wrap', f'{ID(i)} android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="{f[0]}" '
                   f'android:textStyle="{"bold" if f[1] else "normal"}" android:textColor="{c2 if soft else c1}" android:textSize="{size}dp" {sh} {extra}' + (f' android:text="{text}"' if text else ''))
@@ -41,23 +53,34 @@ def build(small, ink, font, weight, demo=False):
                                       'android:ellipsize="end" android:includeFontPadding="false" android:paddingHorizontal="9dp" android:paddingVertical="3dp" android:layout_marginEnd="6dp" android:visibility="gone"')
     notice = box('fill', 28, f'{ID("notice")} android:gravity="center_vertical" android:paddingHorizontal="4dp" android:visibility="gone"',
                  pill('notice_alert', 'pill_alert', '#FF3A2500'), pill('notice_rain', 'pill_rain', '#FF0B345E'))
-    clockbox = lambda weight, *more: box(0, 'fill', f'{ID("clock_box")} {wt(weight)} android:gravity="center_vertical" android:paddingHorizontal="6dp" {TOUCH}',
+    clockbox = lambda *more: box('fill', 'fill', f'{ID("clock_box")} android:gravity="center_vertical" android:paddingHorizontal="6dp" {TOUCH}',
         box('fill', 'wrap', 'android:baselineAligned="true"', clock('date', 14, 'M月d日 EEE', 'M月d日 EEE'), clock('ampm', 14, 'a', '&#160;', extra='android:layout_marginStart="6dp"')),
         clock('time', 46, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"'), *more, down=True)
-    if small:
+    if kind == 'strip':
+        def hour(i, h, ic, t): return box(0, 'fill', f'{ID(f"hour{i}")} {wt(34)} {center} {TOUCH}', tv(f'hour{i}_name', 13, w='fill', extra=center, text=say(h)),
+                                          pic(f'hour{i}_icon', 'fill', 0, wt(1)+' android:layout_marginVertical="1dp"', f'ic_pro_{ic}' if demo else None), tv(f'hour{i}_temp', 14, head, w='fill', extra=center, text=say(t)), down=True)
+        body = [layers(box('fill', 'fill', f'{ID("clock_box")} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}', clock('time', 46, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"')),
+                    box(0, 'fill', f'{ID("place_box")} {wt(70)} android:gravity="center_vertical" android:paddingHorizontal="3dp" {TOUCH}',
+                        tv('place', 14, head, w='fill', text=say('萬華區')), clock('date', 13, 'M/d EEE', 'M/d EEE', w='fill', extra='android:layout_marginTop="1dp"'), clock('ampm', 13, 'a', '&#160;', w='fill'), down=True),
+                    box(0, 'fill', f'{ID("now_box")} {wt(88)} android:gravity="center_vertical" android:paddingHorizontal="2dp" {TOUCH}',
+                        pic('now_icon', 0, 'fill', wt(.4)+' android:layout_marginVertical="4dp"', 'ic_pro_cloud_sun' if demo else None),
+                        box(0, 'wrap', wt(.6)+' android:layout_marginStart="3dp"', tv('now_temp', 24, head, w='fill', text=say('13°')), tv('now_desc', 12, w='fill', text=say('多雲')), down=True)),
+                    hour(1, '14時', 'cloud_sun', '14°'), hour(2, '15時', 'sun_cloud', '13°'))]
+        pad = 'android:paddingVertical="3dp"'
+    elif small:
         def key(b, ic, i, label): return box('fill', 0, f'{ID(b)} {wt(1)} {center} {TOUCH}', pic(i+'_icon', 20, 20, src=f'ui_{ic}_{ink}'), tv(i, 12, head, w='fill', extra=center, text=say(label)), down=True)
         days = [box(0, 'fill', f'{ID(f"day{i}")} {wt(1)} {center}',
                     pic(f'day{i}_icon', 0, 'fill', wt(.38)+' android:layout_marginVertical="3dp"', f'ic_pro_{ic}' if demo else None),
                     box(0, 'wrap', wt(.62)+' android:layout_marginStart="3dp"', tv(f'day{i}_name', 14, head, text=say(d)), tv(f'day{i}_temp', 14, head, text=say(t.replace(' ', ''))), down=True))
                 for i, (d, ic, t, p) in enumerate(DAYS[1:])]
-        body = [box('fill', 0, wt(1.9)+' android:baselineAligned="false"', clockbox(1.2),
-                    box(0, 'fill', f'{ID("now_box")} {wt(1.45)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
+        body = [halves(1, 99, 53, layers(clockbox(),
+                    box(0, 'fill', f'{ID("now_box")} {wt(1)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
                         pic('now_icon', 0, 'fill', wt(.38)+' android:layout_marginVertical="4dp"', 'ic_pro_cloud_sun' if demo else None),
                         box(0, 'wrap', wt(.62)+' android:layout_marginStart="6dp"',
-                            box('fill', 'wrap', 'android:baselineAligned="true"', tv('now_temp', 28, head, text=say('13°')), tv('now_feel', 12, extra='android:layout_marginStart="4dp"', text=say('體感9°'))),
+                            box('fill', 'wrap', 'android:baselineAligned="true"', tv('now_temp', 28, head, text=say('13°')), tv('now_feel', 12, extra='android:layout_marginStart="4dp"', text=None)),
                             tv('now_desc', 15, head, text=say('多雲時陰')), tv('now_range', 13, extra='android:layout_marginTop="2dp"', text=say('14°/9° 雨10%')), down=True)),
                     box(52, 'fill', '', key('place_box', 'pin', 'place', '萬華區'), key('refresh_box', 'refresh', 'updated', '13:10'), down=True)),
-                notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:baselineAligned="false" {TOUCH}', *days)]
+                notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:baselineAligned="false" {TOUCH}', *days))]
         pad = 'android:paddingVertical="4dp"'
     else:
         gap = 'android:layout_marginTop="3dp"'
@@ -74,22 +97,34 @@ def build(small, ink, font, weight, demo=False):
                     pic(f'day{i}_icon', 'fill', 0, wt(1)+' android:layout_marginVertical="2dp"', f'ic_pro_{ic}' if demo else None),
                     tv(f'day{i}_temp', 14, head, w='fill', extra=center, text=say(t)), tv(f'day{i}_pop', 12, soft=True, w='fill', extra=center+' android:layout_marginTop="1dp"', text=say('雨 '+p)), down=True)
                 for i, (d, ic, t, p) in enumerate(DAYS)]
-        body = [top, box('fill', 0, wt(1.25)+' android:baselineAligned="false"',
-                    clockbox(1.4, tv('lunar', 13, w='fill', text=say('農曆十一月十九')), tv('alarm', 13, w='fill', extra='android:layout_marginTop="1dp"', text=say('鬧鐘 07:30'))),
-                    box(0, 'fill', f'{ID("now_box")} {wt(2)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
+        body = [top, halves(2.25, 116 if big else 114, 92 if big else 96, layers(
+                    clockbox(tv('lunar', 13, w='fill', text=say('農曆十一月十九')), tv('alarm', 13, w='fill', extra='android:layout_marginTop="1dp"', text=say('鬧鐘 07:30'))),
+                    box(0, 'fill', f'{ID("now_box")} {wt(1)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
                         box(0, 'fill', f'{wt(.7)} {center}', pic('now_icon', 'fill', 0, wt(1), 'ic_pro_cloud_sun' if demo else None), tv('now_temp', 28, head, w='fill', extra=center, text=say('13°')), down=True),
                         box(0, 'wrap', wt(1)+' android:layout_marginStart="8dp"', tv('now_desc', 17, head, text=say('多雲時陰')), tv('now_feel', 13, extra=gap, text=say('體感 9°')), tv('now_hum', 13, extra=gap, text=say('濕度 54%')),
                             tv('now_press', 13, extra=gap, text=say('氣壓 1028 hPa')), tv('now_wind', 13, extra=gap, text=say('東風 14km/h')), down=True))),
-                notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:layout_marginTop="4dp" android:baselineAligned="false" {TOUCH}', *days)]
+                notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:layout_marginTop="4dp" android:baselineAligned="false" {TOUCH}', *days))]
         pad = 'android:paddingTop="2dp" android:paddingBottom="8dp"'
+        if big:
+            def event(i):
+                t = [('今天 14:00', '專案會議'), ('明天 09:30', '看牙醫'), ('週三 全天', '家人生日')]
+                return box('fill', 'wrap', f'{ID(f"ev{i}")} android:gravity="center_vertical" android:paddingVertical="2dp" android:visibility="{"visible" if demo and i < 3 else "gone"}" {TOUCH}',
+                           pic(f'ev{i}_bar', 4, 'fill', 'android:background="#FF5E93F5"'), tv(f'ev{i}_text', 14, w='fill', extra='android:layout_marginStart="6dp"', text=say('\\n'.join(t[i % 3]))).replace('android:maxLines="1"', 'android:maxLines="2"'))
+            month = pic('month', 'fill', 'fill', src='month_preview' if demo else None)
+            body.append(box('fill', 0, f'{ID("calendar")} {wt(1.9)} android:layout_marginTop="6dp" android:baselineAligned="false"',
+                            box(0, 'fill', f'{ID("month_box")} {wt(1.15)} {TOUCH}', month),
+                            box(0, 'fill', f'{wt(1)} android:layout_marginStart="8dp"',
+                                box('fill', 34, 'android:gravity="center_vertical"', box(0, 'fill', f'{ID("agenda_box")} {wt(1)} android:gravity="center_vertical" android:paddingStart="4dp" {TOUCH}', tv('agenda_title', 14, head, text=say('行程'))),
+                                    box(44, 'fill', f'{ID("add_box")} {center} {TOUCH}', pic('add_icon', 20, 20, src=f'ui_plus_{ink}'))),
+                                *[event(i) for i in range(8)], down=True)))
     return ('<?xml version="1.0" encoding="utf-8"?>\n<!-- 由 tools/make_layouts.py 產生，請改產生器，不要直接改這裡 -->\n'
             + box('fill', 'fill', f'{NS} android:id="@android:id/background" android:paddingHorizontal="6dp" {pad} android:theme="@style/Widget{ink.capitalize()}"' + (' android:background="@drawable/bg_preview"' if demo else ''), *body, down=True) + '\n')
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(OUT + '/*.xml'): os.remove(f)
-    for kind in ('full', 'compact'):
+    for kind in ('strip', 'compact', 'full', 'big'):
         for ink in INK:
             for f in ('pro', 'sans', 'serif', 'hand', 'mono'):
-                for w in ('light', 'normal', 'bold'): open(f'{OUT}/{kind}_{ink}_{f}_{w}.xml', 'w').write(build(kind == 'compact', ink, f, w))
-        open(f'{OUT}/{kind}_preview.xml', 'w').write(build(kind == 'compact', 'light', 'pro', 'normal', True))
+                for w in ('light', 'normal', 'bold'): open(f'{OUT}/{kind}_{ink}_{f}_{w}.xml', 'w').write(build(kind, ink, f, w))
+        open(f'{OUT}/{kind}_preview.xml', 'w').write(build(kind, 'light', 'pro', 'normal', True))

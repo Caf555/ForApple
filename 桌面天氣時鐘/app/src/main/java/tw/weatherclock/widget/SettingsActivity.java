@@ -14,14 +14,16 @@ import java.util.*;
 
 /** 設定畫面：上方即時預覽，下方選圖示、字體、背景、地點、要顯示的資訊。所有選項點了立刻生效。 */
 public class SettingsActivity extends Activity {
-    private static final int ASK_LOCATION = 1, ASK_BACKGROUND = 2;
+    private static final int ASK_LOCATION = 1, ASK_BACKGROUND = 2, ASK_CALENDAR = 3;
+    static final String ASK_EVENTS = "tw.weatherclock.widget.ASK_EVENTS";
     private static final String[] STYLE_NAME = {"可愛", "專業", "經典", "剪紙"};
     private Store store;
     private float dp;
-    private LinearLayout page, placeArea;
+    private LinearLayout page, placeArea, eventArea;
     private FrameLayout preview;
     private TextView status;
-    private boolean two;                       // 預覽 5×2
+    private int rows = 3;                      // 預覽 5×幾
+    private boolean wantEvents;                // 等定位權限問完，再問行事曆
     /** 在預覽上點標籤也會切換 */
     private final SharedPreferences.OnSharedPreferenceChangeListener tabs = (p, k) -> { if ("tab_0".equals(k)) redraw(); };
     private final List<Runnable> marks = new ArrayList<>();
@@ -34,15 +36,26 @@ public class SettingsActivity extends Activity {
         int id = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         if (id != 0) setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
         android.appwidget.AppWidgetProviderInfo info = id == 0 ? null : AppWidgetManager.getInstance(this).getAppWidgetInfo(id);
-        two = b != null ? b.getBoolean("two") : info != null && info.provider.getClassName().equals(CompactWidget.class.getName());
+        rows = b != null ? b.getInt("rows") : Renderer.rows(info);
+        wantEvents = b == null && !Agenda.allowed(this) && (rows == 5 || ASK_EVENTS.equals(getIntent().getAction()));
         build(id != 0);
         getSharedPreferences("weatherclock", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(tabs);
-        if (store.auto() && !Locator.allowed(this) && b == null) askLocation(); else refresh();
+        if (store.auto() && !Locator.allowed(this) && b == null) askLocation(); else { refresh(); askEvents(); }
     }
 
-    @Override protected void onResume() { super.onResume(); showPlace(); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (ASK_EVENTS.equals(i.getAction()) && !Agenda.allowed(this)) { wantEvents = true; askEvents(); }
+    }
+    private void askEvents() {
+        if (!wantEvents) return;
+        wantEvents = false;
+        requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, ASK_CALENDAR);
+    }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("two", two); }
+    @Override protected void onResume() { super.onResume(); showPlace(); showEvents(); }
+
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("rows", rows); }
 
     @Override protected void onDestroy() {
         getSharedPreferences("weatherclock", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(tabs);
@@ -73,13 +86,13 @@ public class SettingsActivity extends Activity {
 
         if (!adding) {
             LinearLayout size = card("預覽大小"), pick = new LinearLayout(this);
-            String[] names = {"5×3 完整", "5×2 精簡"};
-            for (int i = 0; i < 2; i++) {
-                boolean small = i == 1;
+            String[] names = {"5×1", "5×2", "5×3", "5×5"};
+            for (int i = 0; i < 4; i++) {
+                int n = new int[]{1, 2, 3, 5}[i];
                 TextView t = chip(names[i]);
                 t.setContentDescription("預覽" + names[i]);
-                t.setOnClickListener(v -> { two = small; redraw(); });
-                marks.add(() -> t.setSelected(two == small));
+                t.setOnClickListener(v -> { rows = n; redraw(); });
+                marks.add(() -> t.setSelected(rows == n));
                 pick.addView(t, weight(i));
             }
             size.addView(pick);
@@ -106,6 +119,8 @@ public class SettingsActivity extends Activity {
         LinearLayout f = card("字體");
         f.addView(text("大小（選大或特大時，會省略次要資訊，讓字放得下）", 15, false));
         choices(f, "size", store::size, new String[]{"小", "標準", "大", "特大"}, new String[]{"s", "m", "l", "xl"});
+        f.addView(text("時間的大小（可以單獨放大）", 15, false), top(12));
+        choices(f, "time", store::time, new String[]{"跟著上面", "標準", "大", "特大"}, new String[]{"auto", "m", "l", "xl"});
         f.addView(text("字型", 15, false), top(12));
         choices(f, "font", store::font, new String[]{"跟隨風格", "黑體", "明體"}, new String[]{"auto", "sans", "serif"});
         choices(f, "font", store::font, new String[]{"手寫感", "等寬數字"}, new String[]{"hand", "mono"});
@@ -121,19 +136,23 @@ public class SettingsActivity extends Activity {
         LinearLayout info = card("要顯示的資訊");
         toggle(info, "alert", "天氣特報", "氣象署對您的鄉鎮發布特報時才出現");
         toggle(info, "rain", "帶傘提醒", "12 小時內降雨機率達 " + Weather.UMBRELLA + "% 時才出現");
-        toggle(info, "lunar", "農曆與節氣", "只在 5×3 顯示");
-        toggle(info, "alarm", "下一個鬧鐘", "只在 5×3 顯示，有設定鬧鐘才出現");
+        toggle(info, "lunar", "農曆與節氣", "只在 5×3、5×5 顯示");
+        toggle(info, "alarm", "下一個鬧鐘", "只在 5×3、5×5 顯示，有設定鬧鐘才出現");
 
+        eventArea = card("行事曆（5×5）");
         placeArea = card("地點（最多 4 個，桌面上點標籤切換）");
         status = text("", 15, false);
 
         if (!adding && Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported()) {
             LinearLayout add = card("放到桌面");
             add.addView(text("按下按鈕後選「新增」。也可以長按桌面空白處 → 小工具 → 天氣時鐘。放好後長按工具可拉動邊框調整大小。", 15, false));
-            add.addView(button("放 5×3 完整版到桌面", false, v -> AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, WeatherWidget.class), null, null)), top(10));
-            add.addView(button("放 5×2 精簡版到桌面", false, v -> AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, CompactWidget.class), null, null)), top(8));
+            String[] label = {"5×1 簡易版", "5×2 精簡版", "5×3 完整版", "5×5 行事曆版"};
+            for (int i = 0; i < 4; i++) {
+                Class<?> k = Renderer.KINDS[i];
+                add.addView(button("放 " + label[i] + "到桌面", false, v -> AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, k), null, null)), top(8));
+            }
         }
-        TextView src = text("天氣資料來源：交通部中央氣象署。這是個人製作的工具，並非官方 App。定位只在手機內比對鄉鎮，不會上傳座標。", 13, false);
+        TextView src = text("天氣資料來源：交通部中央氣象署。這是個人製作的工具，並非官方 App。在臺灣時，定位只在手機內比對鄉鎮，不會上傳座標。\n國外天氣與地名搜尋：Weather data by Open-Meteo.com（CC BY 4.0，地名資料 GeoNames）。查詢時只送出約 10 公里範圍的概略位置。\n行事曆只在手機內讀取，不會存檔或上傳。", 13, false);
         src.setTextColor(0xFF5A667A);
         src.setPadding(px(8), px(14), px(8), 0);
         page.addView(src);
@@ -142,7 +161,21 @@ public class SettingsActivity extends Activity {
         bl.setMargins(px(16), px(8), px(16), px(12));
         root.addView(button("完成", true, v -> finish()), bl);
         setContentView(root);
-        showPlace(); redraw();
+        showPlace(); showEvents(); redraw();
+    }
+
+    private void showEvents() {
+        if (eventArea == null) return;
+        while (eventArea.getChildCount() > 1) eventArea.removeViewAt(1);
+        if (!Agenda.allowed(this)) {
+            eventArea.addView(text("允許後，5×5 會顯示手機行事曆的行程（包含已同步到手機的 Google 日曆）。只讀取、不修改。若系統不再詢問，請到手機設定開啟權限。", 15, false));
+            eventArea.addView(button("允許讀取行事曆", false, v -> { wantEvents = true; askEvents(); }), top(10));
+            eventArea.addView(button("到手機設定開啟權限", false, v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))), top(8));
+        } else {
+            choices(eventArea, "calendar", store::calendar, new String[]{"月曆＋行程", "只看行程（字較寬鬆）"}, new String[]{"both", "list"});
+            eventArea.addView(text("顯示未來 " + Agenda.DAYS + " 天的行程。不想看到的行事曆，請在行事曆 App 裡取消勾選。", 13, false), top(8));
+            for (Runnable m : marks) m.run();
+        }
     }
 
     private void showPlace() {
@@ -151,7 +184,7 @@ public class SettingsActivity extends Activity {
         List<Store.Slot> saved = store.places();
         boolean auto = store.auto() || saved.isEmpty();
         placeArea.addView(status);
-        placeArea.addView(check("目前位置", "自動定位。出國時顯示當地時間", auto, on -> {
+        placeArea.addView(check("目前位置", "自動定位。出國時顯示當地時間與天氣", auto, on -> {
             if (!on && store.places().isEmpty()) { status.setText("請先新增一個地點，才能關閉目前位置。"); showPlace(); return; }
             store.set("auto", on); changed();
             if (on && !Locator.allowed(this)) askLocation(); else if (on) refresh();
@@ -182,7 +215,7 @@ public class SettingsActivity extends Activity {
         im.setImageResource(Renderer.res(this, "drawable", "ui_" + p.icon() + "_dark"));
         row.addView(im, px(24), px(24));
         Geo.Town t = Geo.byId(this, p.tid);
-        TextView name = text(p.name + (t == null ? "" : "\n" + t.label()), 16, true);
+        TextView name = text(p.name + "\n" + (t != null ? t.label() : "國外・當地時間 " + clock(p.zone)), 16, true);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1); l.leftMargin = px(8);
         row.addView(name, l);
         Button b = button("修改", false, v -> edit(p));
@@ -191,7 +224,13 @@ public class SettingsActivity extends Activity {
         return row;
     }
 
-    /** 新增或修改地點：名稱、縣市、鄉鎮 */
+    private static String clock(String zone) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("M/d HH:mm", Locale.TAIWAN);
+        f.setTimeZone(TimeZone.getTimeZone(zone));
+        return f.format(new Date());
+    }
+
+    /** 新增或修改地點：名稱，加上臺灣的縣市與鄉鎮，或國外城市 */
     private void edit(Store.Slot old) {
         List<Geo.Town> all = Geo.towns(this), list = new ArrayList<>();
         List<String> counties = new ArrayList<>(new LinkedHashSet<>(map(all)));
@@ -218,7 +257,60 @@ public class SettingsActivity extends Activity {
         name.setText(old != null ? old.name : first);
         box.addView(name); box.addView(quick, top(6));
         Spinner county = spinner("縣市", counties), town = spinner("鄉鎮市區", Collections.emptyList());
-        box.addView(county, top(12)); box.addView(town, top(4));
+        // ----- 臺灣／國外 -----
+        LinearLayout home = column(), away = column(), pick = new LinearLayout(this);
+        home.addView(county); home.addView(town, top(4));
+        boolean[] abroad = {old != null && OpenMeteo.is(old.tid)};
+        TextView[] side = {chip("臺灣"), chip("國外城市")};
+        List<OpenMeteo.City> found = new ArrayList<>();
+        Spinner city = spinner("國外城市清單", Collections.emptyList());
+        EditText query = new EditText(this);
+        query.setSingleLine(); query.setTextSize(17); query.setMinHeight(px(50)); query.setHint("城市或國家，例如：東京"); query.setContentDescription("搜尋國外城市");
+        TextView tip = text("", 14, false);
+        boolean[] typed = {old != null};                    // 使用者自己取了名稱，就不要跟著城市改
+        Runnable fill = () -> {
+            List<String> n = new ArrayList<>();
+            for (OpenMeteo.City x : found) n.add(x.toString());
+            city.setAdapter(adapter(n));
+        };
+        Runnable show = () -> {
+            for (int i = 0; i < 2; i++) side[i].setSelected((i == 1) == abroad[0]);
+            home.setVisibility(abroad[0] ? View.GONE : View.VISIBLE); away.setVisibility(abroad[0] ? View.VISIBLE : View.GONE);
+            quick.setVisibility(abroad[0] ? View.GONE : View.VISIBLE);
+        };
+        for (int i = 0; i < 2; i++) { boolean a = i == 1; side[i].setOnClickListener(v -> { abroad[0] = a; show.run(); if (a && !typed[0] && city.getSelectedItemPosition() >= 0) name.setText(brief(found.get(city.getSelectedItemPosition()).name)); }); pick.addView(side[i], weight(i)); }
+        found.addAll(OpenMeteo.builtin(this, "")); 
+        if (old != null && abroad[0]) for (int i = 0; i < found.size(); i++) if (found.get(i).tid.equals(old.tid)) { Collections.swap(found, 0, i); break; }
+        fill.run();
+        city.setOnItemSelectedListener(new Picked(i -> { if (abroad[0] && !typed[0]) name.setText(brief(found.get(i).name)); }));
+        query.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence x, int a, int b, int n) { }
+            @Override public void afterTextChanged(android.text.Editable e) {
+                List<OpenMeteo.City> l = OpenMeteo.builtin(SettingsActivity.this, e.toString());
+                found.clear(); found.addAll(l); fill.run();
+                tip.setText(l.isEmpty() ? "內建清單沒有這個城市。請改打英文名稱，再按「上網搜尋」。" : "找到 " + l.size() + " 個，請在下方選擇。");
+            }
+        });
+        Button web = button("上網搜尋（請打英文）", false, v -> {
+            String q = query.getText().toString();
+            if (q.trim().length() < 2) { tip.setText("請先輸入城市的英文名稱。"); return; }
+            tip.setText("搜尋中…");
+            new Thread(() -> {
+                List<OpenMeteo.City> l = null;
+                try { l = OpenMeteo.search(q, OpenMeteo.HTTP); } catch (java.io.IOException ignored) { }
+                List<OpenMeteo.City> got = l;
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    if (got == null) { tip.setText("搜尋失敗，請檢查網路後再試。"); return; }
+                    tip.setText(got.isEmpty() ? "找不到，請確認英文拼法。" : "找到 " + got.size() + " 個，請在下方選擇。");
+                    if (!got.isEmpty()) { found.clear(); found.addAll(got); fill.run(); }
+                });
+            }).start();
+        });
+        away.addView(query); away.addView(tip, top(2)); away.addView(city, top(4)); away.addView(web, top(6));
+        box.addView(pick, top(12)); box.addView(home, top(8)); box.addView(away, top(8));
+        show.run();
         county.setOnItemSelectedListener(new Picked(i -> {
             list.clear();
             List<String> n = new ArrayList<>();
@@ -232,6 +324,14 @@ public class SettingsActivity extends Activity {
         sv.addView(box);
         AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(old == null ? "新增地點" : "修改地點").setView(sv).setNegativeButton("取消", null)
                 .setPositiveButton("儲存", (d, x) -> {
+                    if (abroad[0]) {
+                        int k = city.getSelectedItemPosition();
+                        if (k < 0 || k >= found.size()) return;
+                        OpenMeteo.City to = found.get(k);
+                        String n = name.getText().toString().trim();
+                        save(old, new Store.Slot(old != null ? old.key : "p" + System.currentTimeMillis(), n.isEmpty() ? brief(to.name) : n, to.tid, to.zone));
+                        return;
+                    }
                     int i = town.getSelectedItemPosition();
                     if (i < 0 || i >= list.size()) return;
                     Geo.Town t = list.get(i);
@@ -242,6 +342,9 @@ public class SettingsActivity extends Activity {
         if (old != null) b.setNeutralButton("刪除", (d, x) -> save(old, null));
         b.show();
     }
+
+    /** 標籤放得下的短名稱：去掉括號，最多 5 個字 */
+    private static String brief(String n) { n = n.replaceAll("（.*", ""); return n.length() > 5 ? n.substring(0, 5) : n; }
 
     private void save(Store.Slot old, Store.Slot now) {
         List<Store.Slot> l = store.places();
@@ -266,12 +369,15 @@ public class SettingsActivity extends Activity {
         g.setCornerRadius(px(24));
         preview.setBackground(g);
         preview.removeAllViews();
-        int high = two ? 166 : 258;
-        preview.getLayoutParams().height = px(high + 14);
+        android.content.res.Configuration k = getResources().getConfiguration();
+        float w = k.screenWidthDp - 32, high = rows == 1 ? 84 : rows == 2 ? 166 : rows == 3 ? 258 : 440;
+        float fit = Math.min(1, Math.max(200, k.screenHeightDp * .42f) / high);      // 5×5 太高，縮小顯示，才留得下空間給選項
+        preview.getLayoutParams().height = px(high * fit + 14);
         preview.requestLayout();
-        float w = getResources().getConfiguration().screenWidthDp - 32;
-        View v = Renderer.draw(this, 0, w, high, two).apply(this, preview);
-        preview.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        View v = Renderer.draw(this, 0, w, high, rows).apply(this, preview);
+        v.setPivotX(px(w) / 2f); v.setPivotY(0); v.setScaleX(fit); v.setScaleY(fit);
+        preview.setClipChildren(false);
+        preview.addView(v, new FrameLayout.LayoutParams(px(w), px(high), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         for (Runnable r : marks) r.run();
     }
 
@@ -283,8 +389,9 @@ public class SettingsActivity extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 Geo.Town t = store.tid() == null ? null : Geo.byId(this, store.tid());
+                boolean away = OpenMeteo.is(store.tid());
                 boolean gps = store.auto() || store.places().isEmpty();
-                status.setText(r == Updater.Result.OK ? gps && t != null ? "已更新。目前位置：" + t.label() : "已更新。"
+                status.setText(r == Updater.Result.OUTSIDE || (r == Updater.Result.OK && gps && away) ? "已更新。目前位置在臺灣以外，使用 Open-Meteo 天氣。" : r == Updater.Result.OK ? gps && t != null ? "已更新。目前位置：" + t.label() : "已更新。"
                         : r == Updater.Result.NO_PLACE && Locator.allowed(this) ? "暫時定位不到，請到窗邊再試，或新增一個地點。" : RefreshActivity.message(r));
                 redraw();
             });
@@ -294,8 +401,10 @@ public class SettingsActivity extends Activity {
     private void askLocation() { requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, ASK_LOCATION); }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-        showPlace();
+        showPlace(); showEvents();
         if (code == ASK_LOCATION && Locator.allowed(this)) refresh();
+        if (code == ASK_LOCATION) askEvents();
+        if (code == ASK_CALENDAR) { redraw(); Renderer.updateAll(this); Updater.schedule(this); }
     }
 
     // ---------- 小零件 ----------

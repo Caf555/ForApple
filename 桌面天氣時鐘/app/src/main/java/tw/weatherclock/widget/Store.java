@@ -12,12 +12,13 @@ final class Store {
 
     /** 一個標籤：目前位置，或自訂地點 */
     static final class Slot {
-        final String key, name, tid;
-        Slot(String key, String name, String tid) { this.key = key; this.name = name; this.tid = tid; }
-        /** 這個地點的時區：預存地點都在臺灣；目前位置跟著手機，出國時就是當地時間 */
-        String zone() { return gps() ? TimeZone.getDefault().getID() : "Asia/Taipei"; }
+        final String key, name, tid, zone;      // tid：鄉鎮代碼，或國外的 om:緯度,經度
+        Slot(String key, String name, String tid) { this(key, name, tid, "Asia/Taipei"); }
+        Slot(String key, String name, String tid, String zone) { this.key = key; this.name = name; this.tid = tid; this.zone = zone; }
+        /** 這個地點的時區：預存地點固定；目前位置跟著手機，出國時就是當地時間 */
+        String zone() { return gps() ? TimeZone.getDefault().getID() : zone; }
         boolean gps() { return key.equals(GPS); }
-        String icon() { return gps() ? "pin" : name.contains("家") ? "home" : name.contains("班") || name.contains("公司") ? "work" : "star"; }
+        String icon() { return !gps() && OpenMeteo.is(tid) ? "star" : gps() ? "pin" : name.contains("家") ? "home" : name.contains("班") || name.contains("公司") ? "work" : "star"; }
     }
 
     private final Context c;
@@ -42,7 +43,7 @@ final class Store {
         e.commit();
     }
 
-    /** 手機時間和臺灣不同，代表人在國外：目前位置沒有氣象署天氣，只顯示當地時間 */
+    /** 手機時間和臺灣不同，代表人在國外；定位更新前，不能再用臺灣的鄉鎮當作目前位置 */
     static boolean abroad() {
         long now = System.currentTimeMillis();
         return TimeZone.getDefault().getOffset(now) != Cwa.TAIPEI.getOffset(now);
@@ -55,6 +56,13 @@ final class Store {
     String font() { return p.getString("font", "auto"); }
     String weight() { return p.getString("weight", "normal"); }
     float scale() { switch (size()) { case "s": return .88f; case "l": return 1.16f; case "xl": return 1.34f; default: return 1; } }
+    /** 時間的倍率。「跟著字體大小」時依字體大小，也可以單獨指定 */
+    float clock() {
+        String t = time().equals("auto") ? size() : time();
+        switch (t) { case "s": return .8f; case "l": return 1.24f; case "xl": return 1.5f; default: return 1; }
+    }
+    String time() { return p.getString("time", "auto"); }
+    String calendar() { return p.getString("calendar", "both"); }
     /** 實際使用的字型；「跟隨風格」時依圖示風格決定 */
     String face() {
         if (!font().equals("auto")) return font();
@@ -69,20 +77,20 @@ final class Store {
         List<Slot> r = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(p.getString("places", "[]"));
-            for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); r.add(new Slot(o.getString("key"), o.getString("name"), o.getString("tid"))); }
+            for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); r.add(new Slot(o.getString("key"), o.getString("name"), o.getString("tid"), o.optString("zone", "Asia/Taipei"))); }
         } catch (JSONException ignored) { }
         return r;
     }
     void places(List<Slot> l) { set("places", json(l)); }
     private static String json(List<Slot> l) {
         JSONArray a = new JSONArray();
-        try { for (Slot s : l) a.put(new JSONObject().put("key", s.key).put("name", s.name).put("tid", s.tid)); } catch (JSONException e) { throw new IllegalStateException(e); }
+        try { for (Slot s : l) a.put(new JSONObject().put("key", s.key).put("name", s.name).put("tid", s.tid).put("zone", s.zone)); } catch (JSONException e) { throw new IllegalStateException(e); }
         return a.toString();
     }
     List<Slot> slots() {
         List<Slot> r = new ArrayList<>(places());
         if (auto() || r.isEmpty()) {
-            String tid = abroad() ? null : tid();
+            String tid = abroad() && !OpenMeteo.is(tid()) ? null : tid();
             Geo.Town t = tid == null ? null : Geo.byId(c, tid);
             r.add(0, new Slot(GPS, t == null ? "目前位置" : t.name, tid));
         }

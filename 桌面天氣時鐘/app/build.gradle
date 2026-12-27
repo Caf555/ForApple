@@ -7,8 +7,8 @@ android {
         applicationId 'tw.weatherclock.widget'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
     // 簽章檔不放進儲存庫。用環境變數指定：WC_KEYSTORE（檔案路徑）、WC_PASSWORD
     signingConfigs {
@@ -29,7 +29,7 @@ android {
     }
     compileOptions { sourceCompatibility 17; targetCompatibility 17 }
     dependenciesInfo { includeInApk false }
-    testOptions { unitTests { includeAndroidResources true; all { maxHeapSize '2g'; maxParallelForks 3; systemProperty 'shots', System.getenv('WC_SHOTS') ?: '' } } }
+    testOptions { unitTests { includeAndroidResources true; all { maxHeapSize '2g'; maxParallelForks 4; systemProperty 'shots', System.getenv('WC_SHOTS') ?: '' } } }
     lint { abortOnError false; checkReleaseBuilds false }
 }
 

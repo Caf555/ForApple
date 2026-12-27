@@ -24,6 +24,7 @@ public class LiveTest extends WidgetBase {
         for (Geo.Town t : Geo.towns(c)) {
             if (!seen.add(t.cid)) continue;
             Weather w = Cwa.load(c, t, Cwa.HTTP, System.currentTimeMillis());
+            assertNotNull("逐時", w.after(System.currentTimeMillis(), 1)); assertNotNull("逐時", w.after(System.currentTimeMillis(), 2));
             assertNotNull("特報", w.alerts); assertTrue("降雨機率", w.rain.size() > 10);
             System.out.println(w.place + " " + w.activeAlerts(System.currentTimeMillis()) + " " + w.temp + "° 體感" + w.feel + " 濕" + w.hum + " " + w.press + "hPa " + w.windDir + w.wind + " " + w.desc + "/" + w.icon + " " + w.days.size() + "天");
             assertTrue(w.place, w.days.size() >= 6 && w.hum != null && w.feel != null && w.wind != null && !w.icon.isEmpty());

@@ -4,6 +4,7 @@
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+  <uses-permission android:name="android.permission.READ_CALENDAR"/>
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
   <uses-feature android:name="android.hardware.location" android:required="false"/>
   <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
@@ -33,10 +34,22 @@
         <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+      <intent-filter>
+        <action android:name="android.intent.action.PROVIDER_CHANGED"/>
+        <data android:scheme="content" android:host="com.android.calendar"/>
+      </intent-filter>
     </receiver>
     <receiver android:name=".CompactWidget" android:exported="true" android:label="@string/compact_name">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/compact_info"/>
+    </receiver>
+    <receiver android:name=".StripWidget" android:exported="true" android:label="@string/strip_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/strip_info"/>
+    </receiver>
+    <receiver android:name=".CalendarWidget" android:exported="true" android:label="@string/calendar_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/calendar_info"/>
     </receiver>
     <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
   </application>

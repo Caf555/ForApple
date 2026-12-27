@@ -54,11 +54,21 @@ final class Cwa {
         SimpleDateFormat f = format("yyyy-MM-dd HH");
         String cur = f.format(new Date(now));
         Map<String, String> pick = new HashMap<>(), key = new HashMap<>();
+        TreeMap<Long, Integer> temps = new TreeMap<>(); Map<Long, String> icons = new HashMap<>();
         for (Matcher m = CELL.matcher(html); m.find(); ) {
             String[] h = m.group(1).trim().split("\\s+");
             if (h.length < 3) continue;
             String[] s = h[2].substring(h[2].indexOf('_') + 1).split("H");
             if (s.length < 2 || !dates.containsKey(s[0])) continue;
+            if (h[0].equals("PC3_T") || h[0].equals("PC3_Wx")) for (int i = 2; i < h.length; i++) {   // 一格可能涵蓋好幾個小時
+                String[] q = h[i].substring(h[i].indexOf('_') + 1).split("H");
+                if (q.length < 2 || !dates.containsKey(q[0])) continue;
+                try {
+                    long at = f.parse(dates.get(q[0]) + " " + q[1]).getTime();
+                    Integer t = integer(first(CELSIUS, m.group(2)));
+                    if (h[0].equals("PC3_Wx")) icons.put(at, Weather.iconFor(first(TITLE, m.group(2)), m.group(2).contains("/night/"))); else if (t != null) temps.put(at, t);
+                } catch (java.text.ParseException ignored) { }
+            }
             if (h[0].equals("PC3_Po")) {
                 Integer pop = integer(m.group(2).replace("%", ""));
                 if (pop != null) try { w.rain.add(new Weather.Rain(f.parse(dates.get(s[0]) + " " + s[1]).getTime(), pop)); } catch (java.text.ParseException ignored) { }
@@ -67,6 +77,7 @@ final class Cwa {
             // 取「已經開始的最後一格」；都還沒開始就取第一格
             if (old == null || (start.compareTo(cur) <= 0 && start.compareTo(old) > 0)) { key.put(h[0], start); pick.put(h[0], m.group(2)); }
         }
+        for (Map.Entry<Long, Integer> e : temps.entrySet()) w.hours.add(new Weather.Hour(e.getKey(), e.getValue(), icons.getOrDefault(e.getKey(), "")));
         String wx = pick.getOrDefault("PC3_Wx", "");
         w.desc = first(TITLE, wx); w.icon = Weather.iconFor(w.desc, wx.contains("/night/"));
         w.temp = integer(first(CELSIUS, pick.getOrDefault("PC3_T", "")));
