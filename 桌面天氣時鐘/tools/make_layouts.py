@@ -63,22 +63,22 @@ def build(kind, ink, font, weight, demo=False):
                     box(0, 'fill', f'{ID("place_box")} {wt(70)} android:gravity="center_vertical" android:paddingHorizontal="3dp" {TOUCH}',
                         tv('place', 14, head, w='fill', text=say('萬華區')), clock('date', 13, 'M/d EEE', 'M/d EEE', w='fill', extra='android:layout_marginTop="1dp"'), clock('ampm', 13, 'a', '&#160;', w='fill'), down=True),
                     box(0, 'fill', f'{ID("now_box")} {wt(88)} android:gravity="center_vertical" android:paddingHorizontal="2dp" {TOUCH}',
-                        pic('now_icon', 0, 'fill', wt(.4)+' android:layout_marginVertical="4dp"', 'ic_pro_cloud_sun' if demo else None),
-                        box(0, 'wrap', wt(.6)+' android:layout_marginStart="3dp"', tv('now_temp', 24, head, w='fill', text=say('13°')), tv('now_desc', 12, w='fill', text=say('多雲')), down=True)),
+                        pic('now_icon', 0, 'fill', wt(.42)+' android:layout_marginVertical="2dp"', 'ic_pro_cloud_sun' if demo else None),
+                        box(0, 'wrap', wt(.58)+' android:layout_marginStart="3dp"', tv('now_temp', 24, head, w='fill', text=say('13°')), tv('now_desc', 12, w='fill', text=say('多雲')), down=True)),
                     hour(1, '14時', 'cloud_sun', '14°'), hour(2, '15時', 'sun_cloud', '13°'))]
         pad = 'android:paddingVertical="3dp"'
     elif small:
         def key(b, ic, i, label): return box('fill', 0, f'{ID(b)} {wt(1)} {center} {TOUCH}', pic(i+'_icon', 20, 20, src=f'ui_{ic}_{ink}'), tv(i, 12, head, w='fill', extra=center, text=say(label)), down=True)
         days = [box(0, 'fill', f'{ID(f"day{i}")} {wt(1)} {center}',
-                    pic(f'day{i}_icon', 0, 'fill', wt(.38)+' android:layout_marginVertical="3dp"', f'ic_pro_{ic}' if demo else None),
-                    box(0, 'wrap', wt(.62)+' android:layout_marginStart="3dp"', tv(f'day{i}_name', 14, head, text=say(d)), tv(f'day{i}_temp', 14, head, text=say(t.replace(' ', ''))), down=True))
+                    pic(f'day{i}_icon', 0, 'fill', wt(.4)+' android:layout_marginVertical="1dp"', f'ic_pro_{ic}' if demo else None),
+                    box(0, 'wrap', wt(.6)+' android:layout_marginStart="3dp" android:layout_marginEnd="3dp"', tv(f'day{i}_name', 13 if demo else 14, head, text=say(d)), tv(f'day{i}_temp', 12 if demo else 14, head, text=say(t.replace(' ', ''))), down=True))
                 for i, (d, ic, t, p) in enumerate(DAYS[1:])]
         body = [halves(1, 99, 53, layers(clockbox(),
                     box(0, 'fill', f'{ID("now_box")} {wt(1)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
-                        pic('now_icon', 0, 'fill', wt(.38)+' android:layout_marginVertical="4dp"', 'ic_pro_cloud_sun' if demo else None),
-                        box(0, 'wrap', wt(.62)+' android:layout_marginStart="6dp"',
+                        pic('now_icon', 0, 'fill', wt(.4)+' android:layout_marginVertical="2dp"', 'ic_pro_cloud_sun' if demo else None),
+                        box(0, 'wrap', wt(.6)+' android:layout_marginStart="6dp"',
                             box('fill', 'wrap', 'android:baselineAligned="true"', tv('now_temp', 28, head, text=say('13°')), tv('now_feel', 12, extra='android:layout_marginStart="4dp"', text=None)),
-                            tv('now_desc', 15, head, text=say('多雲時陰')), tv('now_range', 13, extra='android:layout_marginTop="2dp"', text=say('14°/9° 雨10%')), down=True)),
+                            tv('now_desc', 15, head, text=say('多雲時陰')), tv('now_range', 12 if demo else 13, extra='android:layout_marginTop="2dp"', text=say('14°/9° 雨10%')), down=True)),
                     box(52, 'fill', '', key('place_box', 'pin', 'place', '萬華區'), key('refresh_box', 'refresh', 'updated', '13:10'), down=True)),
                 notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:baselineAligned="false" {TOUCH}', *days))]
         pad = 'android:paddingVertical="4dp"'
@@ -100,8 +100,8 @@ def build(kind, ink, font, weight, demo=False):
         body = [top, halves(2.25, 116 if big else 114, 92 if big else 96, layers(
                     clockbox(tv('lunar', 13, w='fill', text=say('農曆十一月十九')), tv('alarm', 13, w='fill', extra='android:layout_marginTop="1dp"', text=say('鬧鐘 07:30'))),
                     box(0, 'fill', f'{ID("now_box")} {wt(1)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
-                        box(0, 'fill', f'{wt(.7)} {center}', pic('now_icon', 'fill', 0, wt(1), 'ic_pro_cloud_sun' if demo else None), tv('now_temp', 28, head, w='fill', extra=center, text=say('13°')), down=True),
-                        box(0, 'wrap', wt(1)+' android:layout_marginStart="8dp"', tv('now_desc', 17, head, text=say('多雲時陰')), tv('now_feel', 13, extra=gap, text=say('體感 9°')), tv('now_hum', 13, extra=gap, text=say('濕度 54%')),
+                        box(0, 'fill', f'{wt(.8)} {center}', pic('now_icon', 'fill', 0, wt(1)+' android:layout_marginVertical="3dp"', 'ic_pro_cloud_sun' if demo else None), tv('now_temp', 28, head, w='fill', extra=center, text=say('13°')), down=True),
+                        box(0, 'wrap', wt(1)+' android:layout_marginStart="6dp"', tv('now_desc', 17, head, text=say('多雲時陰')), tv('now_feel', 13, extra=gap, text=say('體感 9°')), tv('now_hum', 13, extra=gap, text=say('濕度 54%')),
                             tv('now_press', 13, extra=gap, text=say('氣壓 1028 hPa')), tv('now_wind', 13, extra=gap, text=say('東風 14km/h')), down=True))),
                 notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:layout_marginTop="4dp" android:baselineAligned="false" {TOUCH}', *days))]
         pad = 'android:paddingTop="2dp" android:paddingBottom="8dp"'

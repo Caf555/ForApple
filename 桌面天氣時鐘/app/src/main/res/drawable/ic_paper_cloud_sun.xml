@@ -1,4 +1,5 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="92dp" android:height="86.5dp" android:viewportWidth="92" android:viewportHeight="86.5">
+<group android:translateX="-2.5" android:translateY="-0.5">
 <group android:translateX="1.1" android:translateY="2">
 <path android:pathData="M60.91,13.56L63.72,6.39L66.22,6.62L69.16,13.6L69.75,13.97L75.56,8.84L77.95,10.33L76.49,18.26L77.22,18.26L84.81,17.14L85.87,19.21L81.13,25.44L81.43,25.64L88.64,28.85L88.42,31.32L81.29,34.26L81.28,34.72L86.03,40.49L84.5,42.84L77.17,41.69L76.56,42L77.62,49.88L75.42,50.78L69.67,46.23L69.02,46.11L66.33,53.28L63.46,53.4L60.87,46.44L60.57,46.34L54.5,50.81L52.4,49.69L53.1,41.82L53.17,41.62L45.18,42.88L43.84,40.6L49.09,34.39L48.76,34.27L41.64,31.3L41.34,28.91L48.54,25.82L48.72,25.27L44.16,19.52L45.19,17.01L52.78,18.21L53.27,17.86L51.91,10.09L54.64,8.84L60.3,13.87z" android:fillColor="#1D2A3C" android:strokeColor="#1D2A3C" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillAlpha=".07" android:strokeAlpha=".07"/>
 </group>
@@ -77,4 +78,5 @@
 <path android:pathData="M28.01,80.79L23.65,79.82L20.02,77.81L16.86,74.36L15.49,70.4L15.2,66.19L16.43,61.96L19.06,58.22L22.21,56.24L26.55,54.67L28.21,50.9L31.21,47.59L34.25,45L38.21,43.46L42.49,42.44L46.69,42.95L50.67,44.5L54.23,46.69L57.57,50.08L59.64,54L60.34,58.07L64.51,59.5L67.53,62.13L69.19,66.26L69.74,70.17L68.65,74.38L66.17,77.46L62.61,79.56L58.51,80.43z" android:fillColor="#FFFFFF" android:fillAlpha=".75" android:strokeAlpha=".75"/>
 </group>
 <path android:pathData="M28.01,80.79L23.65,79.82L20.02,77.81L16.86,74.36L15.49,70.4L15.2,66.19L16.43,61.96L19.06,58.22L22.21,56.24L26.55,54.67L28.21,50.9L31.21,47.59L34.25,45L38.21,43.46L42.49,42.44L46.69,42.95L50.67,44.5L54.23,46.69L57.57,50.08L59.64,54L60.34,58.07L64.51,59.5L67.53,62.13L69.19,66.26L69.74,70.17L68.65,74.38L66.17,77.46L62.61,79.56L58.51,80.43z" android:fillColor="#FFFDF6"/>
+</group>
 </vector>

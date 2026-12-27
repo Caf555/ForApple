@@ -108,11 +108,11 @@ final class Renderer {
         float main = week ? tall(body, 1.25f / 2.25f, .66f, 50, w - 12, .57f, lunar.isEmpty() && alarm.isEmpty() ? 0 : lunar.isEmpty() || alarm.isEmpty() || t > 1.1f ? 1 : 2, 30 + 2 * 10.5f * bold.height) : body, fore = body - main;
         stack(main, big ? (h - 56) * 2.25f / 4.15f : h - 50);
         // 各欄可用寬度，對應 make_layouts.py 的比重與留白
-        float share = clock(50, w - 12, main, .4f, .57f, true), nowW = w - 12 - share - 8, detailW = (nowW - 8) / 1.7f - 1, tempW = (nowW - 8) * .7f / 1.7f;
+        float share = clock(50, w - 12, main, .4f, .57f, true), nowW = w - 12 - share - 8, detailW = (nowW - 6) / 1.8f - 1, tempW = (nowW - 6) * .8f / 1.8f;
 
         // ----- 目前天氣：可省略的順序是氣壓、濕度、風 -----
         String desc = d == null ? "尚無資料" : d.desc;
-        float want = 14.5f * x * z, ok = Math.max(9.6f, 12 * one * z);
+        float want = 16.5f * x * z, ok = Math.max(9.6f, 12 * one * z);
         String[] line = new String[4];                               // 體感、濕度、氣壓、風
         if (d == null) line[0] = slot.tid == null && !foreign ? "請設定地點" : "請點更新";
         else {
@@ -127,7 +127,7 @@ final class Renderer {
         for (int k = 0; ; k++) {
             int n = 0; float fit = want;
             for (String t : line) if (t != null) { n++; fit = Math.min(fit, txt.fit(t, detailW)); }
-            size = Math.min(fit, (main - 1 - 3 * n) / (1.2f * bold.height + n * txt.height));
+            size = Math.min(fit, (main - 4 - 3 * n) / (1.2f * bold.cjk[2] + n * txt.cjk[2]));
             if (size >= ok || k == drop.length) break;
             if (drop[k] == 1 && line[1] != null && line[0] != null) {  // 濕度併到體感那一行
                 String both = line[0] + " 濕度" + d.hum + "%";
@@ -136,13 +136,13 @@ final class Renderer {
             line[drop[k]] = null;
         }
         size = clamp(size, 9.5f, 28);
-        size(size, R.id.now_feel, R.id.now_hum, R.id.now_press, R.id.now_wind);
-        size(Math.min(size * 1.2f, Math.max(Math.max(9.5f, size * .75f), bold.fit(desc, detailW))), R.id.now_desc);
-        text(R.id.now_desc, desc);
-        text(R.id.now_feel, line[0]); text(R.id.now_hum, line[1]); text(R.id.now_press, line[2]); text(R.id.now_wind, line[3]);
+        int rows = 0; for (String t : line) if (t != null) rows++;     // 高度有剩就均分到行距
+        lead = clamp((main - 4 - 3 * rows - size * (1.2f * bold.cjk[2] + rows * txt.cjk[2])) / (rows + 1), 0, size * .45f);
+        line(R.id.now_desc, bold, Math.min(size * 1.2f, Math.max(Math.max(9.5f, size * .75f), bold.fit(desc, detailW))), desc);
+        line(R.id.now_feel, txt, size, line[0]); line(R.id.now_hum, txt, size, line[1]); line(R.id.now_press, txt, size, line[2]); line(R.id.now_wind, txt, size, line[3]);
+        lead = 0;
         String temp = d == null ? "" : d.temp + "°";
-        size(clamp(Math.min(Math.min(28 * x * z, main * .34f), bold.fit(temp, tempW)), 14, 56), R.id.now_temp);
-        text(R.id.now_temp, temp);
+        line(R.id.now_temp, bold, clamp(Math.min(Math.min(32 * x * z, main * .36f), bold.fit(temp, tempW)), 14, 62), temp);
         icon(R.id.now_icon, d == null ? "cloud_sun" : d.icon);
 
         // ----- 預報：字放大時少顯示一天 -----
@@ -150,18 +150,17 @@ final class Renderer {
         if (!week) return;
         int n = Math.min(z > 1.1f ? 4 : 5, days.size());
         String slash = z > 1.1f ? "/" : " / ";
-        float dayW = (w - 12) / n - 6, day = Math.min(14 * x * z, bold.fit("28°" + slash + "28°", dayW));
+        float dayW = (w - 12) / n - 6, day = Math.min(15.5f * x * z, bold.fit("28°" + slash + "28°", dayW));
         for (int i = 0; i < n; i++) day = Math.min(day, bold.fit(range(days.get(i), slash), dayW));
-        float full = Math.min((fore - 7) * .68f, fore - 7 - 23) / (2 * bold.height + .9f * txt.height);
+        float two = bold.cjk[2] + bold.latin[2], full = Math.min((fore - 7) * .6f, fore - 7 - 24) / (two + .9f * txt.cjk[2]);   // 其餘的高度都給圖示
         boolean pop = full >= Math.min(day, 11.5f * one * z);
-        day = clamp(Math.min(day, pop ? full : Math.min((fore - 7) * .66f, fore - 7 - 21) / (2 * bold.height)), 9.5f, 26);
+        day = clamp(Math.min(day, pop ? full : Math.min((fore - 7) * .56f, fore - 7 - 22) / two), 9.5f, 28);
         for (int i = 0; i < 5; i++) {
             v.setViewVisibility(DAY[i], i < n ? View.VISIBLE : View.GONE);
             if (i >= n) continue;
             Weather.Day t = days.get(i);
-            size(day, NAME[i], TEMP[i]); size(day * .9f, POP[i]);
-            day(i, t, slash);
-            v.setTextViewText(POP[i], t.pop.isEmpty() ? "雨" : "雨 " + t.pop + "%");   // 較遠的日期沒有降雨機率，留白但保持對齊
+            day(i, t, slash, day);
+            line(POP[i], txt, day * .9f, t.pop.isEmpty() ? "雨" : "雨 " + t.pop + "%");   // 較遠的日期沒有降雨機率，留白但保持對齊
             v.setViewVisibility(POP[i], !pop ? View.GONE : t.pop.isEmpty() ? View.INVISIBLE : View.VISIBLE);
         }
     }
@@ -286,9 +285,8 @@ final class Renderer {
             v.setViewVisibility(id[i][0], i < n ? View.VISIBLE : View.GONE);
             if (i >= n) continue;
             String name = f.format(new Date(next[i].start)) + "時", temp = next[i].temp + "°";
-            float size = clamp(Math.min(Math.min(15 * x * z, Math.min(txt.fit("23時", hourW - 5), bold.fit("-10°", hourW - 4))), (high - 18) / (txt.height + bold.height)), 9.5f, 22);
-            size(size, id[i][1], id[i][3]);
-            v.setTextViewText(id[i][1], name); v.setTextViewText(id[i][3], temp);
+            float size = clamp(Math.min(Math.min(15 * x * z, Math.min(txt.fit("23時", hourW - 5), bold.fit("-10°", hourW - 4))), high * .58f / (txt.cjk[2] + bold.latin[2])), 9.5f, 24);
+            line(id[i][1], txt, size, name); line(id[i][3], bold, size, temp);
             icon(id[i][2], next[i].icon);
             v.setContentDescription(id[i][0], name + "，" + next[i].temp + " 度");
         }
@@ -304,14 +302,13 @@ final class Renderer {
         v.setTextViewText(R.id.place, place);
         placeTap(many);
         // ----- 目前天氣 -----
-        float textW = (88 * part - 7) * .6f - 1;
+        float textW = (88 * part - 7) * .58f - 1;
         boolean old = d == null || (s.failed(slot.tid) && now - d.time > 2 * 3600000L);
         String alert = alerts.isEmpty() ? "" : alerts.get(0), temp = d == null ? "" : d.temp + "°", desc = old ? d == null ? "點此更新" : "未更新" : d.desc;
         if (!old && !alert.isEmpty() && txt.fit(alert, textW) >= 10.5f) desc = alert;
-        float small = clamp(Math.min(Math.min(14 * x * z, txt.fit(desc, textW)), high * .4f / txt.height), 9.5f, 22);
-        size(small, R.id.now_desc);
-        size(clamp(Math.min(Math.min(26 * x * z, bold.fit(temp, textW)), (high - small * txt.height - 1) / bold.height), 12, 50), R.id.now_temp);
-        text(R.id.now_temp, temp); text(R.id.now_desc, desc);
+        float small = clamp(Math.min(Math.min(14 * x * z, txt.fit(desc, textW)), high * .4f / txt.cjk[2]), 9.5f, 24);
+        lead = Math.min(3, high * .05f); line(R.id.now_desc, txt, small, desc); lead = 0;
+        line(R.id.now_temp, bold, clamp(Math.min(Math.min(29 * x * z, bold.fit(temp, textW)), (high - small * txt.cjk[2] - 4) / bold.latin[2]), 12, 54), temp);
         icon(R.id.now_icon, d == null ? "cloud_sun" : d.icon);
         v.setContentDescription(R.id.clock_box, slot.name + "日期與時間。點一下開啟鬧鐘");
         refresh = old;
@@ -341,7 +338,7 @@ final class Renderer {
         boolean week = body >= 113 && !days.isEmpty();
         float main = week ? tall(body, 1.9f / 2.9f, .73f, 47, w - 12 - 52, .64f, 0, 0) : body, fore = body - main;
         stack(main, h - 8);
-        float share = clock(47, w - 12 - 52, main, .42f, .64f, false), textW = (w - 12 - 52 - share - 14) * .62f - 1;
+        float share = clock(47, w - 12 - 52, main, .42f, .64f, false), textW = (w - 12 - 52 - share - 14) * .6f - 1;
 
         // ----- 目前天氣 -----
         float ok = Math.max(9.6f, 11 * one * Math.min(z, 1.16f));
@@ -354,24 +351,26 @@ final class Renderer {
             if (!feel.isEmpty() && bold.fit(desc + " " + feel, textW) >= 12 * one * z) desc += " " + feel;
             feel = ""; small = 12;
         }
-        float room = main - 3 - big * bold.height, info = Math.min(Math.min(14.5f * x * z, txt.fit(range, textW)), room / (1.15f * bold.height + txt.height));
-        if (info < ok && brief.isEmpty() && room / (1.15f * bold.height) > info) { range = ""; info = Math.min(14.5f * x * z, room / (1.15f * bold.height)); }
+        float room = main - 3 - big * bold.latin[2], info = Math.min(Math.min(16 * x * z, txt.fit(range, textW)), room / (1.15f * bold.cjk[2] + txt.cjk[2]));
+        if (info < ok && brief.isEmpty() && room / (1.15f * bold.cjk[2]) > info) { range = ""; info = Math.min(16 * x * z, room / (1.15f * bold.cjk[2])); }
         info = clamp(info, 9.5f, 26);
-        size(big, R.id.now_temp); size(small, R.id.now_feel); size(info, R.id.now_range);
-        size(clamp(Math.min(info * 1.15f, bold.fit(desc, textW)), 9.5f, 30), R.id.now_desc);
-        text(R.id.now_temp, temp); text(R.id.now_feel, feel); text(R.id.now_desc, desc); text(R.id.now_range, range);
+        line(R.id.now_temp, bold, big, temp); line(R.id.now_feel, txt, small, feel);
+        lead = clamp((room - 2 - info * (1.15f * bold.cjk[2] + (range.isEmpty() ? 0 : txt.cjk[2]))) / 3, 0, info * .35f);
+        line(R.id.now_range, txt, info, range);
+        line(R.id.now_desc, bold, clamp(Math.min(info * 1.15f, bold.fit(desc, textW)), 9.5f, 30), desc);
+        lead = 0;
         icon(R.id.now_icon, d == null ? "cloud_sun" : d.icon);
 
         // ----- 明天起的預報 -----
         v.setViewVisibility(R.id.forecast, week ? View.VISIBLE : View.GONE);
         int n = Math.min(z > 1.1f ? 3 : 4, days.size());
         if (week) {
-            float dayW = ((w - 12) / n - 3) * .62f - 1, day = Math.min(15 * x * z, bold.fit("28°/28°", dayW));
+            float dayW = ((w - 12) / n - 6) * .6f - 1, day = Math.min(16.5f * x * z, bold.fit("28°/28°", dayW));
             for (int i = 0; i < n; i++) day = Math.min(day, bold.fit(range(days.get(i), "/"), dayW));
-            day = clamp(Math.min(day, (fore - 2) / (2 * bold.height)), 9.5f, 26);
+            day = clamp(Math.min(day, (fore - 2) / (bold.cjk[2] + bold.latin[2])), 9.5f, 28);
             for (int i = 0; i < 4; i++) {
                 v.setViewVisibility(DAY[i], i < n ? View.VISIBLE : View.GONE);
-                if (i < n) { size(day, NAME[i], TEMP[i]); day(i, days.get(i), "/"); }
+                if (i < n) day(i, days.get(i), "/", day);
             }
         }
 
@@ -435,6 +434,16 @@ final class Renderer {
     }
     /** 時間跟著標籤的地點走 */
     private void zones(int... ids) { for (int id : ids) v.setString(id, "setTimeZone", slot.zone()); }
+    /** 圖示旁的文字：設定內容與字級，並收掉行上下的空白，讓圖示能放大 */
+    private float lead;                                              // 額外行距（dp）
+    private void line(int id, Ruler r, float size, String t) {
+        text(id, t);
+        if (t == null || t.isEmpty()) return;
+        float px = size * c.getResources().getDisplayMetrics().density;
+        float[] e = t.codePoints().anyMatch(k -> k >= 0x2E80) ? r.cjk : r.latin;
+        size(size, id);
+        v.setViewPadding(id, 0, Math.round(lead * c.getResources().getDisplayMetrics().density) - (int) (e[0] * px), 0, -(int) (e[1] * px));
+    }
     private void time(float size) {
         float px = size * c.getResources().getDisplayMetrics().density;
         size(size, R.id.time);
@@ -503,10 +512,10 @@ final class Renderer {
         return s.failed(slot.tid) ? "未更新" : !foreign && !d.source.isEmpty() ? "備援 " + at : at;      // 臺灣地點不是氣象署資料時要讓人知道
     }
 
-    private void day(int i, Weather.Day t, String slash) {
+    private void day(int i, Weather.Day t, String slash, float size) {
         String name = name(t.date, now, zone);
-        v.setTextViewText(NAME[i], name);
-        v.setTextViewText(TEMP[i], range(t, slash));
+        line(NAME[i], bold, size, name);
+        line(TEMP[i], bold, size, range(t, slash));
         icon(ICON[i], t.icon);
         v.setContentDescription(DAY[i], name + " " + t.desc + "，最高 " + t.hi + " 度，最低 " + t.lo + " 度" + (t.pop.isEmpty() ? "" : "，降雨機率 " + t.pop + "%"));
     }
@@ -537,6 +546,8 @@ final class Renderer {
     static final class Ruler {
         final TextPaint p = new TextPaint();
         final float height, above, below;
+        /** 中文行、純數字行：上方、下方的空白，與收掉空白後的行高 */
+        final float[] cjk, latin;
         /** role：0 時間、1 內文、2 標題 */
         Ruler(String face, String weight, int role) {
             boolean sans = face.equals("sans") || face.equals("pro");
@@ -550,12 +561,20 @@ final class Renderer {
             StaticLayout.Builder l = StaticLayout.Builder.obtain(t, 0, t.length(), p, 10000).setIncludePad(false);
             if (Build.VERSION.SDK_INT >= 28) l.setUseLineSpacingFromFallbacks(true);
             StaticLayout box = l.build();
+            cjk = tight("週國體0("); latin = tight("0°/%-(");
             if (role > 0) { above = below = 0; height = box.getHeight() / 100f; return; }
             // 數字上下字型自帶的空白（手寫字型特別多）收掉，只留一點放陰影，省下的高度給時間和下方的農曆、鬧鐘
             Rect r = new Rect(); p.getTextBounds("0123456789:", 0, 11, r);
             float base = box.getLineBaseline(0);
             above = Math.max(0, (base + r.top) / 100 - .09f); below = Math.max(0, (box.getHeight() - base - r.bottom) / 100 - .09f);
             height = box.getHeight() / 100f - above - below;
+        }
+        private float[] tight(String t) {
+            StaticLayout.Builder l = StaticLayout.Builder.obtain(t, 0, t.length(), p, 10000).setIncludePad(false);
+            if (Build.VERSION.SDK_INT >= 28) l.setUseLineSpacingFromFallbacks(true);
+            StaticLayout box = l.build(); Rect r = new Rect(); p.getTextBounds(t, 0, t.length(), r);
+            float base = box.getLineBaseline(0), up = Math.max(0, (base + r.top) / 100 - .06f), down = Math.max(0, (box.getHeight() - base - r.bottom) / 100 - .06f);
+            return new float[]{up, down, box.getHeight() / 100f - up - down};
         }
         float width(String t, float size) { return p.measureText(t) * size / 100; }
         float fit(String t, float width) { return t.isEmpty() ? 1000 : Math.max(0, width) * .96f / p.measureText(t) * 100; }

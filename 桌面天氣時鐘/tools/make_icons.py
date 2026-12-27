@@ -180,13 +180,22 @@ def draw(st, kind):
     if kind == 'snow': return top + st.flakes([(29, 69), (49, 78), (69, 69)])
     return top + st.drops([(26, 69), (72, 69)]) + st.bolt(48, 66)
 
+# 每種圖示實際畫到的範圍（左、上、右、下；五套風格取最大），輸出時裁掉四周空白，同樣的位置就能顯示得更大
+BOX = dict(sun=(6, 6, 90.5, 90.5), moon=(14, 14, 82, 83.5), sun_cloud=(4.5, .5, 91.5, 88.5), moon_cloud=(4.5, 12, 80, 88.5), cloud_sun=(2.5, .5, 94.5, 87), cloud_moon=(2.5, 8, 87.5, 87),
+           overcast=(.5, 17.5, 95, 86.5), fog=(6.5, 4.5, 94, 96), sun_rain=(4.5, 0, 91.5, 94.5), moon_rain=(4.5, 3.5, 87.5, 94.5), rain=(8.5, 8.5, 88, 93.5), snow=(8.5, 8.5, 88, 93.5), thunder=(8.5, 8.5, 88, 96))
+def frame(kind):
+    """裁切框：太小的圖形（月亮）最多放大到 72 格，免得一排裡大小差太多"""
+    a, b, c, d = BOX[kind]; w, h = max(c-a, 72), max(d-b, 72)
+    return (a+c-w)/2, (b+d-h)/2, w, h
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     styles = dict(cute=Cute(), classic=Classic(), paper=Paper(), pro=Pro(), prodark=Pro('#33425E', '#C98500', '#1C72C4', '#8A6A00'))
     for name, st in styles.items():
         for k in KINDS:
+            x, y, w, h = frame(k)
             open(f'{OUT}/ic_{name}_{k}.xml', 'w').write(
                 '<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" '
-                'android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">\n'
-                + draw(st, k).replace('><', '>\n<') + '\n</vector>\n')
+                f'android:width="{n(w)}dp" android:height="{n(h)}dp" android:viewportWidth="{n(w)}" android:viewportHeight="{n(h)}">\n<group android:translateX="{n(-x)}" android:translateY="{n(-y)}">\n'
+                + draw(st, k).replace('><', '>\n<') + '\n</group>\n</vector>\n')
     print(len(styles)*len(KINDS), '個圖示')

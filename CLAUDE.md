@@ -33,6 +33,7 @@
 - 專案在 `桌面天氣時鐘/`（原生 Android、Java、沒有外部套件），說明與指令見該資料夾的 `README.md`
 - 圖示與版面由 `tools/make_icons.py`、`tools/make_layouts.py` 產生，不要直接改 `res/drawable/ic_*` 與 `res/layout/`；欄寬比重改了，`Renderer.java` 的欄寬計算也要一起改
 - 有四款：5×1（`StripWidget`、`strip_*`）、5×2（`CompactWidget`、`compact_*`）、5×3（`WeatherWidget`、`full_*`）、5×5 行事曆（`CalendarWidget`、`big_*`），`Renderer.draw` 依實際高度選版面；時間優先：時間區的寬高由 `Renderer` 的 `split`／`stack` 用留白分配，`clockSize` 測試會確認時間跟著設定變大；測試的 `layouts` 會檢查各尺寸有沒有字被裁切
+- 圖示四周的空白由 `make_icons.py` 的 `BOX` 裁掉，改了圖形要重量範圍；圖示旁的文字用 `Renderer.line()` 設定，會收掉行上下的空白
 - 桌面工具不能在執行時換字型，所以每種「文字顏色 × 字型 × 粗細」各有一個版面檔；`make_layouts.py` 的 `fonts` 與 `Renderer.java` 的 `Ruler` 要一致
 - 時間用 `Store.Slot.zone()` 的時區：自訂地點用該地時區，目前位置跟手機。農曆查 `Almanac.java` 的表，不要改用 Android 內建農曆（2027 年春節會錯一天）
 - 臺灣地點顯示到鄉鎮市區，不要顯示到里
