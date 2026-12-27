@@ -3,7 +3,7 @@
 時間與日期用 TextClock，由系統自己走動，不耗電。字級由 Renderer.java 依實際大小調整。"""
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res/layout')
-FONT = dict(cute=('casual', 'casual'), pro=('sans-serif-light', 'sans-serif'), classic=('sans-serif', 'sans-serif'), retro=('serif', 'serif'))
+FONT = dict(cute=('casual', 'casual'), pro=('sans-serif-light', 'sans-serif'), classic=('sans-serif', 'sans-serif'), retro=('serif', 'serif'), paper=('serif', 'serif'))
 INK = dict(light=('#FFFFFFFF', '#FFE3E9F2', 'android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"'),
            dark=('#FF1B2436', '#FF38445A', 'android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4"'))
 DEMO = dict(place='臺北市 萬華區', updated='更新', temp='13°', desc='多雲時陰', feel='體感 9°', hum='濕度 54%', press='氣壓 1028 hPa', wind='東風 14km/h')

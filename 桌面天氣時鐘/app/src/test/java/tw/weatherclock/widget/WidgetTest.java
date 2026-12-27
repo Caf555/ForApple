@@ -74,7 +74,7 @@ public class WidgetTest {
         String[][] t = {{"晴", "sun"}, {"晴時多雲", "sun_cloud"}, {"多雲時晴", "cloud_sun"}, {"多雲時陰", "cloud_sun"}, {"陰時多雲", "overcast"}, {"陰短暫雨", "rain"},
                 {"多雲午後短暫雷陣雨", "thunder"}, {"晴午後短暫陣雨", "sun_rain"}, {"多雲有霧", "fog"}, {"陰有雨或雪", "snow"}};
         for (String[] x : t) assertEquals(x[0], x[1], Weather.iconFor(x[0], false));
-        for (String s : new String[]{"cute", "pro", "prodark", "classic", "retro"}) for (boolean night : new boolean[]{true, false}) for (String[] x : t)
+        for (String s : new String[]{"cute", "pro", "prodark", "classic", "retro", "paper"}) for (boolean night : new boolean[]{true, false}) for (String[] x : t)
             assertNotEquals(0, Renderer.res(c, "drawable", "ic_" + s + "_" + Weather.iconFor(x[0], night)));
     }
 
@@ -136,6 +136,10 @@ public class WidgetTest {
         for (int i = 0; i < w.days.size(); i++) w.days.get(i).date = Cwa.format("yyyy-MM-dd").format(new Date(System.currentTimeMillis() + i * 86400000L));
         List<String> bad = new ArrayList<>();
         Store s = new Store(c);
+        for (String ink : new String[]{"light", "dark"}) {      // 剪紙風格（樣稿階段，尚未放進設定選單）
+            s.set("ink", ink); s.set("style", "paper"); s.set("bg", "none"); s.set("weather", w.toJson());
+            shot("paper_" + ink, new int[]{345, 260}, ink, bad); shot("paper_" + ink, new int[]{345, 160, 2}, ink, bad);
+        }
         int[][] sizes = {{345, 260}, {300, 200}, {390, 300}, {345, 340}, {260, 190}, {600, 200}, {345, 130},
                 {345, 160, 2}, {345, 140, 2}, {300, 135, 2}, {390, 190, 2}, {345, 220, 2}, {260, 130, 2}, {600, 112, 2}, {345, 165}};
         for (int[] z : sizes) for (String ink : new String[]{"light", "dark"}) for (String st : Store.STYLES) {

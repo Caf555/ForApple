@@ -224,7 +224,7 @@ final class Renderer {
         final TextPaint p = new TextPaint();
         final float height;
         Ruler(String style, boolean bold) {
-            String f = style.equals("cute") ? "casual" : style.equals("retro") ? "serif" : style.equals("light") ? "sans-serif-light" : "sans-serif";
+            String f = style.equals("cute") ? "casual" : style.equals("retro") || style.equals("paper") ? "serif" : style.equals("light") ? "sans-serif-light" : "sans-serif";
             p.setTypeface(Typeface.create(f, bold ? Typeface.BOLD : Typeface.NORMAL));
             p.setTextSize(100);
             String s = style.equals("light") ? "20:08" : "20:08月";

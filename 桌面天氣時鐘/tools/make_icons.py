@@ -1,7 +1,7 @@
 """產生四種風格的天氣圖示（Android 向量圖，背景全透明）。
 用法：python3 make_icons.py   （輸出到 app/src/main/res/drawable/）
 風格：cute 可愛、pro 專業（另有 prodark 給淺色桌布用）、classic 經典、retro 復古"""
-import math, os
+import math, os, random
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res/drawable')
 KINDS = ['sun', 'moon', 'sun_cloud', 'moon_cloud', 'cloud_sun', 'cloud_moon', 'overcast',
          'rain', 'sun_rain', 'moon_rain', 'thunder', 'fog', 'snow']
@@ -104,6 +104,57 @@ class Retro:
     def flakes(s, pts): return ''.join(P(flake(x, y+5, 6), stroke=s.INK, w=5.4)+P(flake(x, y+5, 6), stroke=s.CREAM, w=2.6) for x, y in pts)
     def fog(s, ls): return ''.join(P(line(*l), stroke=s.INK, w=7.5)+P(line(*l), stroke=c, w=4) for l, c in zip(ls, (s.CREAM, s.GOLD, s.TEAL)))
 
+class Paper:
+    """剪紙：柔和紙感。每一層是一張色紙：淡淡的影子、受光的紙邊、略帶手剪稜角的輪廓"""
+    CREAM, WHITE, CORAL, GOLD, SUN, MIST, BLUE, DUSK = '#FBF1DE', '#FFFDF6', '#EE7F66', '#EDB23C', '#F9D274', '#A9C6D8', '#5E93B5', '#8195AC'
+    @staticmethod
+    def arc(x, y, r, a, b, step=4.2):
+        k = max(2, round(abs(b-a)*r/step)); return [(x+r*math.cos(a+(b-a)*i/k), y+r*math.sin(a+(b-a)*i/k)) for i in range(k+1)]
+    def snip(s, pts, amt=.42):
+        """手剪感：每個轉折微微偏移，用固定亂數，重新產生時結果相同"""
+        r = random.Random(round(sum(x*3+y*7 for x, y in pts)*10))
+        return 'M' + 'L'.join(f'{n(x+r.uniform(-amt, amt))},{n(y+r.uniform(-amt, amt))}' for x, y in pts) + 'z'
+    def sheet(s, d, color, lift=1.0, edge='#FFFFFF'):
+        sh = ''.join(f'<group android:translateX="{n(dx*lift)}" android:translateY="{n(dy*lift)}">' + P(d, '#1D2A3C', '#1D2A3C', w*lift, alpha=a) + '</group>'
+                     for dx, dy, w, a in ((1.1, 2.0, 3.0, '.07'), (.9, 1.6, 1.6, '.10'), (.6, 1.1, .4, '.14')))
+        return sh + '<group android:translateX="-0.45" android:translateY="-0.55">' + P(d, edge, alpha='.75') + '</group>' + P(d, color)
+    def disc(s, x, y, r): return s.snip(s.arc(x, y, r, 0, 2*math.pi)[:-1])
+    def cloudpts(s, x, y, k, g=0):
+        a, b, c = [(x+px*k, y+py*k, r*k+g) for px, py, r in ((17, -17, 17), (37, -27, 23), (57, -15, 15))]
+        p, q = meet(a, b), meet(b, c); at = lambda o, t: math.atan2(t[1]-o[1], t[0]-o[0])
+        return s.arc(*a, math.pi/2, at(a, p)+2*math.pi) + s.arc(*b, at(b, p), at(b, q))[1:] + s.arc(*c, at(c, q), math.pi/2)[1:]
+    def sun(s, x, y, r, **_):
+        k = 12; pts = []
+        for i in range(k):                                          # 外圈：一張剪成光芒的珊瑚色紙
+            t = i*2*math.pi/k - math.pi/2
+            pts += [(x+q*math.cos(t+o), y+q*math.sin(t+o)) for q, o in ((r*1.24, -.25), (r*1.74, -.055), (r*1.74, .055), (r*1.24, .25))]
+        cuts = ''.join('M' + 'L'.join(f'{n(x+q*math.cos(t+o))},{n(y+q*math.sin(t+o))}' for q, o in ((r*.9, 0), (r*.73, .11), (r*.52, 0), (r*.73, -.11))) + 'z'
+                       for t in (i*2*math.pi/8 for i in range(8)))  # 中層鏤空：露出底下的珊瑚色
+        return s.sheet(s.snip(pts, .25), s.CORAL) + s.sheet(s.disc(x, y, r*1.08), s.GOLD, .8) + (P(cuts, s.CORAL) if r > 16 else '') + s.sheet(s.disc(x, y, r*(.44 if r > 16 else .62)), s.SUN, .6)
+    def crescent(s, x, y, r):
+        c = (x+r*.42, y-r*.36); q = r*.80; d = math.hypot(c[0]-x, c[1]-y); m = math.atan2(c[1]-y, c[0]-x)
+        u = math.acos((r*r+d*d-q*q)/(2*r*d)); v = math.acos((q*q+d*d-r*r)/(2*q*d))
+        return s.snip(s.arc(x, y, r, m+u, m+2*math.pi-u) + s.arc(*c, q, m+math.pi+v, m+math.pi-v)[1:-1], .3)
+    def moon(s, x, y, r, **_):
+        inner = s.crescent(x-r*.2, y+r*.17, r*.7)
+        return s.sheet(s.crescent(x, y, r), s.GOLD) + s.sheet(inner, s.SUN, .55)
+    def cloud(s, x, y, k, tone=0, front=True):
+        back, mid = [(s.MIST, s.CREAM), (s.BLUE, s.DUSK)][tone]
+        low = s.cloudpts(x+9*k, y-1.5*k, k*.76)
+        return s.sheet(s.snip(s.cloudpts(x, y, k)), back) + s.sheet(s.snip(s.cloudpts(x+1.5*k, y, k*.9)), mid, .9) + s.sheet(s.snip(low, .3), s.WHITE if not tone else s.MIST, .6)
+    def bits(s, shape, pts, back, front): return ''.join(s.sheet(shape(x, y, 1), back, .7) + P(shape(x, y+1.6, .62), front) for x, y in pts)
+    def drops(s, pts): return ''.join(s.sheet(drop(x, y-1, 8.6), s.BLUE, .7) + P(drop(x-.3, y+4.2, 4.4), s.MIST) for x, y in pts)
+    def bolt(s, x, y): return s.sheet(bolt(x, y-3, 1.18), s.CORAL, .9) + s.sheet(bolt(x+.2, y+1, .8), s.SUN, .5)
+    def flakes(s, pts):
+        def star(x, y, r, q): return 'M' + 'L'.join(f'{n(x+(r if i%2 == 0 else q)*math.cos(i*math.pi/6-math.pi/2))},{n(y+(r if i%2 == 0 else q)*math.sin(i*math.pi/6-math.pi/2))}' for i in range(12)) + 'z'
+        return ''.join(s.sheet(star(x, y+5, 7.6, 3.6), s.BLUE, .6) + P(star(x, y+5, 5.4, 2.1), s.WHITE) for x, y in pts)
+    def fog(s, ls):
+        r = ''
+        for (x1, y1, x2, _), c in zip(ls, (s.MIST, s.CREAM, s.BLUE)):   # 波浪紙條
+            k = 14; top = [(x1-3+(x2-x1+6)*i/k, y1-3+1.5*math.sin(i*.9)) for i in range(k+1)]
+            r += s.sheet(s.snip(top + [(a, b+5.6) for a, b in reversed(top)], .2), c, .7)
+        return r
+
 class Pro:
     line_art = True
     def __init__(s, cloud='#FFFFFF', sun='#FFD257', rain='#7CCBFF', moon='#FFE9A8'): s.c, s.s, s.r, s.m = cloud, sun, rain, moon
@@ -143,7 +194,7 @@ def draw(st, kind):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    styles = dict(cute=Cute(), classic=Classic(), retro=Retro(), pro=Pro(), prodark=Pro('#33425E', '#C98500', '#1C72C4', '#8A6A00'))
+    styles = dict(cute=Cute(), classic=Classic(), retro=Retro(), paper=Paper(), pro=Pro(), prodark=Pro('#33425E', '#C98500', '#1C72C4', '#8A6A00'))
     for name, st in styles.items():
         for k in KINDS:
             open(f'{OUT}/ic_{name}_{k}.xml', 'w').write(
