@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 tools/make_layouts.py 產生，請改產生器，不要直接改這裡 -->
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:paddingHorizontal="6dp" android:paddingVertical="1dp" android:theme="@style/WidgetDark">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:orientation="vertical" android:id="@+id/rows" android:layout_weight="1"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/more" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FF1B2436" android:textSize="13dp" android:shadowColor="#99FFFFFF" android:shadowDx="0" android:shadowDy="0" android:shadowRadius="4" android:gravity="center" android:paddingVertical="3dp" android:visibility="gone"/>
+</LinearLayout>

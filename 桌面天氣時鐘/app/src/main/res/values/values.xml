@@ -1,0 +1,33 @@
+<resources>
+  <string name="app_name">天氣時鐘</string>
+  <string name="full_name">天氣時鐘 5×3 完整版</string>
+  <string name="compact_name">天氣時鐘 5×2 精簡版</string>
+  <string name="strip_name">天氣時鐘 5×1 簡易版</string>
+  <string name="calendar_name">天氣時鐘 5×5 行事曆版</string>
+  <string name="world_name">天氣時鐘 5×N 多地點時鐘</string>
+  <string name="world_desc">每個地點一排，同時顯示各地的時間與天氣</string>
+  <string name="demo_air"><font fgcolor="#FF4FDB7C">●</font>空氣42</string>
+  <string name="demo_air_word"><font fgcolor="#FF4FDB7C">●</font>空氣良好 42</string>
+  <string name="demo_wet">濕61% <font fgcolor="#FF4FDB7C">●</font>空氣42</string>
+  <string name="strip_desc">地點、當地日期時間與目前天氣，只佔一排</string>
+  <string name="calendar_desc">時間、詳細天氣、月曆與近期行程</string>
+  <string name="widget_desc">時間、詳細天氣與五日預報</string>
+  <string name="compact_desc">時間、目前天氣與未來四天，字大省空間</string>
+  <color name="launcher_bg">#FF2B4A8B</color>
+  <style name="WidgetLight" parent="android:Theme.DeviceDefault"/>
+  <style name="WidgetDark" parent="android:Theme.DeviceDefault.Light"/>
+  <style name="App" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+    <item name="android:windowBackground">@color/page</item>
+    <item name="android:statusBarColor">@color/page</item>
+    <item name="android:navigationBarColor">@color/page</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:colorAccent">#FF2A5BD7</item>
+  </style>
+  <color name="page">#FFE9EEF6</color>
+  <style name="Popup" parent="android:Theme.DeviceDefault.Light.Dialog.NoActionBar">
+    <item name="android:windowIsFloating">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowCloseOnTouchOutside">true</item>
+    <item name="android:backgroundDimAmount">0.25</item>
+  </style>
+</resources>
