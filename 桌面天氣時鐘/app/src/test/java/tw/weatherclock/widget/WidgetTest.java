@@ -306,7 +306,7 @@ public class WidgetTest extends WidgetBase {
         long now = System.currentTimeMillis();
         s.places(List.of(new Store.Slot("p1", "東京", "om:35.7,139.7", "Asia/Tokyo")));
         s.weather(OpenMeteo.parse("om:35.7,139.7", openMeteo(now), now)); s.tidy();
-        c.getSystemService(android.app.AlarmManager.class).setAlarmClock(new android.app.AlarmManager.AlarmClockInfo(now + 30 * 3600000L, null), android.app.PendingIntent.getActivity(c, 9, new Intent(), android.app.PendingIntent.FLAG_IMMUTABLE));
+        c.getSystemService(android.app.AlarmManager.class).setAlarmClock(new android.app.AlarmManager.AlarmClockInfo(Agenda.midnight(now, 3) - 120000L, null), android.app.PendingIntent.getActivity(c, 9, new Intent(), android.app.PendingIntent.FLAG_IMMUTABLE));   // 下午11:58，最長的寫法
         List<String> bad = new ArrayList<>(), miss = new ArrayList<>();
         for (String tab : new String[]{"gps", "p1"}) for (String font : new String[]{"auto", "hand"}) for (String key : new String[]{"size", "time"}) for (String v : new String[]{"m", "l", "xl"}) {
             s.tab(1, tab); s.set("font", font); s.set(key, v);

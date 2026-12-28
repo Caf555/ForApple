@@ -78,6 +78,7 @@ final class Renderer {
     private final Ruler num, txt, bold;
     private final List<String> alerts;
     private final Weather.Rain rain;
+    private final Integer hum, aqi;           // 濕度、空氣品質；沒資料、太舊或使用者關閉時是 null
 
     private Renderer(Context c, int widget, float w, float h, String kind, int at) {      // at：多地點時鐘的第幾個地點
         this.c = c; this.widget = widget; this.w = w; this.h = h;
@@ -91,6 +92,8 @@ final class Renderer {
         num = new Ruler(s.face(), s.weight(), 0); txt = new Ruler(s.face(), s.weight(), 1); bold = new Ruler(s.face(), s.weight(), 2);
         alerts = d == null || !s.show("alert") ? new ArrayList<>() : d.activeAlerts(now);
         rain = d == null || !s.show("rain") ? null : d.umbrella(now);
+        hum = d == null || !s.show("hum") ? null : d.hum;
+        aqi = d == null || !s.show("air") || now - d.aqiTime > Air.KEEP ? null : d.aqi;
         v = new RemoteViews(c.getPackageName(), res(c, "layout", kind + "_" + s.ink() + (kind.equals("world") ? "" : "_" + s.face() + "_" + s.weight())));
         if (at >= 0) { row(at); taps(); return; }
         v.setInt(android.R.id.background, "setBackgroundResource", res(c, "drawable", s.bg().equals("none") ? "bg_none" : "bg_" + s.ink() + "_" + s.bg()));
@@ -114,34 +117,35 @@ final class Renderer {
         // 各欄可用寬度，對應 make_layouts.py 的比重與留白
         float share = clock(50, w - 12, main, .4f, .57f, true), nowW = w - 12 - share - 8, detailW = (nowW - 6) / 1.8f - 1, tempW = (nowW - 6) * .8f / 1.8f;
 
-        // ----- 目前天氣：可省略的順序是氣壓、濕度、風 -----
+        // ----- 目前天氣：放不下時先省略氣壓，再省略風 -----
         String desc = d == null ? "尚無資料" : d.desc;
         float want = 16.5f * x * z, ok = Math.max(9.6f, 12 * one * z);
-        String[] line = new String[4];                               // 體感、濕度、氣壓、風
+        String[] line = new String[4];                               // 體感＋濕度、空氣、氣壓、風；併不下時是體感、濕度、空氣、風
         if (d == null) line[0] = slot.tid == null && !foreign ? "請設定地點" : "請點更新";
         else {
             if (d.feel != null) line[0] = "體感 " + d.feel + "°";
-            if (d.hum != null) line[1] = "濕度 " + d.hum + "%";
-            if (d.press != null) line[2] = pick(txt, detailW, ok, "氣壓 " + d.press + " hPa", d.press + " hPa");
+            String both = d.feel == null || hum == null ? null : pick(txt, detailW, ok, "體感 " + d.feel + "°  濕度 " + hum + "%", "體感 " + d.feel + "° 濕" + hum + "%"), air = air(txt, detailW, ok);
+            boolean one = hum == null || d.feel == null || txt.fit(both, detailW) >= ok;
+            if (one) { line[0] = both != null ? both : hum != null ? "濕度 " + hum + "%" : line[0]; line[1] = air; } else { line[1] = "濕度 " + hum + "%"; line[2] = air; }
+            if (d.press != null && line[2] == null) line[2] = pick(txt, detailW, ok, "氣壓 " + d.press + " hPa", d.press + " hPa");
             if (d.wind != null) line[3] = pick(txt, detailW, ok, (d.windDir.isEmpty() ? "風速" : d.windDir) + " " + d.wind + "km/h", "風速 " + d.wind + "km/h", "風 " + d.wind + "km/h");
         }
         float size;
-        int[] drop = hint.isEmpty() ? new int[]{2, 1, 3} : new int[]{2, 3, 0};
-        if (!hint.isEmpty()) line[1] = hint;
+        int[] drop = hint.isEmpty() ? new int[]{2, 3, 1} : new int[]{3, 1};
+        boolean apart = line[1] != null && line[1].startsWith("濕度") && aqi != null;
+        if (apart) drop = new int[]{3, 0};
+        if (!hint.isEmpty()) line[apart ? 3 : 2] = hint;
+        if (!hint.isEmpty() && apart) drop = new int[]{0, 1};
         for (int k = 0; ; k++) {
             int n = 0; float fit = want;
             for (String t : line) if (t != null) { n++; fit = Math.min(fit, txt.fit(t, detailW)); }
-            size = Math.min(fit, (main - 4 - 3 * n) / (1.2f * bold.cjk[2] + n * txt.cjk[2]));
+            size = Math.min(fit, (main - 5 - 3 * n) / (1.2f * bold.cjk[2] + n * txt.cjk[2]));
             if (size >= ok || k == drop.length) break;
-            if (drop[k] == 1 && line[1] != null && line[0] != null) {  // 濕度併到體感那一行
-                String both = line[0] + " 濕度" + d.hum + "%";
-                if (txt.fit(both, detailW) >= ok) line[0] = both;
-            }
             line[drop[k]] = null;
         }
         size = clamp(size, 9.5f, 28);
         int rows = 0; for (String t : line) if (t != null) rows++;     // 高度有剩就均分到行距
-        lead = clamp((main - 4 - 3 * rows - size * (1.2f * bold.cjk[2] + rows * txt.cjk[2])) / (rows + 1), 0, size * .45f);
+        lead = clamp((main - 7 - 3 * rows - size * (1.2f * bold.cjk[2] + rows * txt.cjk[2])) / (rows + 1), 0, size * .45f);
         line(R.id.now_desc, bold, Math.min(size * 1.2f, Math.max(Math.max(9.5f, size * .75f), bold.fit(desc, detailW))), desc);
         line(R.id.now_feel, txt, size, line[0]); line(R.id.now_hum, txt, size, line[1]); line(R.id.now_press, txt, size, line[2]); line(R.id.now_wind, txt, size, line[3]);
         lead = 0;
@@ -294,6 +298,7 @@ final class Renderer {
         // ----- 接下來兩小時：剩下的寬度夠才顯示 -----
         Weather.Hour[] next = {d == null ? null : d.after(now, 1), d == null ? null : d.after(now, 2)};
         int n = high < 50 || next[0] == null ? 0 : rest >= 208 * one && next[1] != null ? 2 : rest >= 178 * one ? 1 : 0;
+        while (n > 0 && aqi != null && txt.fit("●空氣" + aqi, (88 * rest / (158 + 34 * n) - 7) * .58f - 1) < 9.7f) n--;   // 先讓濕度與空氣放得下
         float part = rest / (158 + 34 * n), hourW = 34 * part;
         SimpleDateFormat f = new SimpleDateFormat("H", Locale.US); f.setTimeZone(zone);
         int[][] id = {{R.id.hour1, R.id.hour1_name, R.id.hour1_icon, R.id.hour1_temp}, {R.id.hour2, R.id.hour2_name, R.id.hour2_icon, R.id.hour2_temp}};
@@ -323,14 +328,40 @@ final class Renderer {
         now((88 * part - 7) * .58f - 1, high, x);
         v.setContentDescription(R.id.clock_box, slot.name + "日期與時間。點一下開啟鬧鐘");
     }
+    /** 空氣品質的寫法：圓點是官方分級的顏色，放得下再加上「良好、普通」等字 */
+    private String air(Ruler r, float width, float ok) { return aqi == null ? null : pick(r, width, ok, "●空氣" + Air.WORD[Air.level(aqi)] + " " + aqi, "●空氣 " + aqi, "●空氣" + aqi); }
+    /** 濕度與空氣：一行放得下就寫一行，否則最多 most 行 */
+    private String[] wet(float width, float ok, int most) {
+        String h = hum == null ? null : pick(txt, width, ok, "濕度 " + hum + "%", "濕" + hum + "%"), a = air(txt, width, 10.5f);
+        if (most < 1 || (h == null && a == null)) return new String[0];
+        if (h == null || a == null) return new String[]{h == null ? a : h};
+        String one = pick(txt, width, Math.max(ok, 10.5f), "濕度 " + hum + "%  " + a, "濕" + hum + "% " + a, "濕" + hum + "% ●空氣" + aqi);
+        return txt.fit(one, width) >= ok ? new String[]{one} : most > 1 ? new String[]{h, a} : new String[]{a};
+    }
+
     /** 5×1 與多地點時鐘的目前天氣：圖示、氣溫、描述 */
     private void now(float textW, float high, float x) {
         boolean old = d == null || (s.failed(slot.tid) && now - d.time > 2 * 3600000L);
         String alert = alerts.isEmpty() ? "" : alerts.get(0), temp = d == null ? "" : d.temp + "°", desc = old ? d == null ? "點此更新" : "未更新" : d.desc;
         if (!old && !alert.isEmpty() && txt.fit(alert, textW) >= 10.5f) desc = alert;
-        float small = clamp(Math.min(Math.min(14 * x * z, txt.fit(desc, textW)), high * .4f / txt.cjk[2]), 9.5f, 24);
-        lead = Math.min(3, high * .05f); line(R.id.now_desc, txt, small, desc); lead = 0;
-        line(R.id.now_temp, bold, clamp(Math.min(Math.min(29 * x * z, bold.fit(temp, textW)), (high - small * txt.cjk[2] - 4) / bold.latin[2]), 12, 54), temp);
+        // 氣溫、天氣、濕度、空氣。放不下就省略天氣文字（圖示已經表達），特報與「未更新」不省略；再放不下才省略濕度與空氣
+        boolean must = old || (!alerts.isEmpty() && desc.equals(alert));
+        float top = Math.min(29 * x * z, bold.fit(temp, textW)), least = Math.min(top, Math.max(15, high * .27f)) * bold.latin[2], ok = 9.6f, small = 0;
+        String[] line = null;
+        for (int k = old ? 4 : 0; k < 5 && line == null; k++) {      // 0 全部、1 省略天氣文字、2 只加空氣、3 只有空氣、4 只有天氣文字
+            if (must && (k == 1 || k == 3)) continue;
+            String[] wet = k == 4 ? new String[0] : k < 2 ? wet(textW, ok, 2) : aqi == null ? new String[0] : new String[]{air(txt, textW, 10.5f)};
+            if (k < 4 && wet.length == 0) continue;
+            List<String> l = new ArrayList<>(Arrays.asList(wet));
+            if (k % 2 == 0) l.add(0, desc);
+            float f = Math.min(14 * x * z, (high - 3 - least - 1.5f * l.size()) / l.size() / txt.cjk[2]);
+            for (String t : l) f = Math.min(f, txt.fit(t, textW));
+            if (f >= ok || k == 4) { small = clamp(f, 9.5f, 24); if (k % 2 == 1) l.add(0, ""); line = l.toArray(new String[0]); }
+        }
+        int n = 0; for (String t : line) if (!t.isEmpty()) n++;
+        lead = n > 1 ? 1.5f : Math.min(3, high * .05f);
+        line(R.id.now_desc, txt, small, line[0]); line(R.id.now_hum, txt, small, line.length > 1 ? line[1] : ""); line(R.id.now_air, txt, small, line.length > 2 ? line[2] : ""); lead = 0;
+        line(R.id.now_temp, bold, clamp(Math.min(top, (high - n * (small * txt.cjk[2] + 1.5f) - 3) / bold.latin[2]), 12, 54), temp);
         icon(R.id.now_icon, d == null ? "cloud_sun" : d.icon);
         refresh = old;
     }
@@ -354,7 +385,7 @@ final class Renderer {
         float dp = c.getResources().getDisplayMetrics().density, one = w / 333, left = 14, room = w - left, unit = num.width("20:08", 1) / .96f;
         // ----- 時間與日期 -----
         String longest = DateFormat.is24HourFormat(c) ? "12/28 週三" : "上午 12/28 週三";
-        float word = (txt.width("晴時多雲", 10) / .96f + 5) / .58f + 6;       // 天氣欄至少放得下四個字
+        float word = (Math.max(txt.width("晴時多雲", 10), aqi == null ? 0 : txt.width("●空氣" + (aqi > 99 ? "199" : "99"), 9.8f)) / .96f + 5) / .58f + 6;       // 天氣欄至少放得下四個字，或空氣品質
         float max = Math.min(room * (t > 1.1f ? .46f : .42f), room - word - 82 * one) - 8, date = clamp(Math.min(Math.min(14 * one * z, high() * .27f / txt.height), txt.fit(longest, max)), 9.5f, 20);
         float digits = clamp(Math.min(Math.min(42 * one * t, max / unit), (high() - date * txt.height) / num.height), 16, 90);
         float share = Math.max(digits * unit, txt.width(longest, date) / .96f) + 8, placeW = Math.min((room - share) * .54f, room - share - word) - 4, nowW = room - share - placeW - 4;
@@ -439,7 +470,15 @@ final class Renderer {
             if (!feel.isEmpty() && bold.fit(desc + " " + feel, textW) >= 12 * one * z) desc += " " + feel;
             feel = ""; small = 12;
         }
-        float room = main - 3 - big * bold.latin[2], info = Math.min(Math.min(16 * x * z, txt.fit(range, textW)), room / (1.15f * bold.cjk[2] + txt.cjk[2]));
+        // 濕度與空氣：一行「濕61% ●空氣62」；放不下就分兩行，再不行只留空氣，最後才省略
+        float room = main - 3 - big * bold.latin[2]; int rows = 1 + (range.isEmpty() ? 0 : 1);
+        String[] wet = wet(textW, Math.max(9.6f, 10.5f * one), Math.min(2, (int) (room / Math.max(10, ok) / txt.cjk[2] - .15f) - rows));
+        room -= wet.length * 1.5f;
+        float tiny = 100; for (String l : wet) tiny = Math.min(tiny, txt.fit(l, textW));
+        tiny = Math.min(Math.min(14 * x * z, tiny), room / (rows + wet.length + .15f) / txt.cjk[2]);
+        line(R.id.now_hum, txt, tiny, wet.length > 0 ? wet[0] : ""); line(R.id.now_air, txt, tiny, wet.length > 1 ? wet[1] : "");
+        if (wet.length > 0) room -= wet.length * tiny * txt.cjk[2];
+        float info = Math.min(Math.min(16 * x * z, txt.fit(range, textW)), room / (1.15f * bold.cjk[2] + txt.cjk[2]));
         if (info < ok && brief.isEmpty() && room / (1.15f * bold.cjk[2]) > info) { range = ""; info = Math.min(16 * x * z, room / (1.15f * bold.cjk[2])); }
         info = clamp(info, 9.5f, 26);
         line(R.id.now_temp, bold, big, temp); line(R.id.now_feel, txt, small, feel);
@@ -497,11 +536,11 @@ final class Renderer {
         head = Math.max(9.5f, Math.min(head, txt.fit("12月28日 週三上午", width - 7)));
         float digits = want;
         if (extras) {
-            // 農曆與鬧鐘：先試兩行，再試併成一行，最後才只留一項。放大的時間最多讓出 12%
+            // 農曆與鬧鐘：先試兩行，再試併成一行，再試小一點的兩行，最後才只留一項。放大的時間最多讓出 12%
             String both = lunar.replace("農曆", "") + " " + alarm.replace("鬧鐘 ", "鬧鐘");
             boolean two = !lunar.isEmpty() && !alarm.isEmpty();
-            String[][] tries = two ? new String[][]{{lunar, alarm}, {both, ""}, {"", alarm}, {lunar, ""}} : new String[][]{{lunar, alarm}};
-            float[] least = {two ? 11.5f * one : 9.5f, 9.5f, 9.5f, 9.5f};
+            String[][] tries = two ? new String[][]{{lunar, alarm}, {both, ""}, {lunar, alarm}, {"", alarm}, {lunar, ""}} : new String[][]{{lunar, alarm}};
+            float[] least = {two ? 11.5f * one : 9.5f, 9.5f, 9.5f, 9.5f, 9.5f};
             String[] use = {"", ""}; float line = 9.5f;
             for (int k = 0; k < tries.length; k++) {
                 int n = (tries[k][0].isEmpty() ? 0 : 1) + (tries[k][1].isEmpty() ? 0 : 1);
@@ -629,7 +668,7 @@ final class Renderer {
         v.setOnClickPendingIntent(R.id.notice, cwa);
         v.setOnClickPendingIntent(R.id.refresh_box, open(4, new Intent(c, RefreshActivity.class)));
         v.setContentDescription(R.id.refresh_box, d == null ? "更新天氣" : "更新天氣。上次更新 " + new SimpleDateFormat("M月d日 HH:mm", Locale.TAIWAN).format(new Date(d.time)) + (d.source.isEmpty() ? "" : "，資料來自 Open-Meteo"));
-        if (d != null) v.setContentDescription(R.id.now_box, slot.name + "目前天氣 " + d.desc + "，氣溫 " + d.temp + " 度" + (d.feel == null ? "" : "，體感 " + d.feel + " 度") + (d.hum == null ? "" : "，濕度 " + d.hum + "%") + "。點一下" + app);
+        if (d != null) v.setContentDescription(R.id.now_box, slot.name + "目前天氣 " + d.desc + "，氣溫 " + d.temp + " 度" + (d.feel == null ? "" : "，體感 " + d.feel + " 度") + (hum == null ? "" : "，濕度 " + hum + "%") + (aqi == null ? "" : "，空氣品質 " + aqi + "，" + Air.FULL[Air.level(aqi)] + (d.aqiSite.isEmpty() ? "" : "，" + d.aqiSite + "測站")) + "。點一下" + app);
     }
 
     private PendingIntent settings() { return open(3, new Intent(c, SettingsActivity.class).setData(android.net.Uri.parse("wc://settings/" + widget)).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)); }
@@ -706,7 +745,15 @@ final class Renderer {
         int r = name.isEmpty() ? 0 : res(c, "drawable", "ic_" + set + "_" + name);
         v.setImageViewResource(id, r == 0 ? android.R.color.transparent : r);
     }
-    private void text(int id, String t) { v.setTextViewText(id, t == null ? "" : t); v.setViewVisibility(id, t == null || t.isEmpty() ? View.GONE : View.VISIBLE); }
+    private void text(int id, String t) {
+        CharSequence show = t == null ? "" : t;
+        int at = t == null ? -1 : t.indexOf('●');
+        if (at >= 0 && aqi != null) {                                  // 空氣品質的圓點著色
+            SpannableString p = new SpannableString(t);
+            p.setSpan(new android.text.style.ForegroundColorSpan((s.ink().equals("light") ? Air.LIGHT : Air.DARK)[Air.level(aqi)]), at, at + 1, 0);
+            show = p;
+        }
+        v.setTextViewText(id, show); v.setViewVisibility(id, t == null || t.isEmpty() ? View.GONE : View.VISIBLE); }
     private void size(float dp, int... ids) { for (int id : ids) v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, dp); }
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
     static int res(Context c, String type, String name) { return c.getResources().getIdentifier(name, type, "tw.weatherclock.widget"); }

@@ -6,6 +6,9 @@
   <string name="calendar_name">天氣時鐘 5×5 行事曆版</string>
   <string name="world_name">天氣時鐘 5×N 多地點時鐘</string>
   <string name="world_desc">每個地點一排，同時顯示各地的時間與天氣</string>
+  <string name="demo_air"><font fgcolor="#FF4FDB7C">●</font>空氣42</string>
+  <string name="demo_air_word"><font fgcolor="#FF4FDB7C">●</font>空氣良好 42</string>
+  <string name="demo_wet">濕61% <font fgcolor="#FF4FDB7C">●</font>空氣42</string>
   <string name="strip_desc">地點、當地日期時間與目前天氣，只佔一排</string>
   <string name="calendar_desc">時間、詳細天氣、月曆與近期行程</string>
   <string name="widget_desc">時間、詳細天氣與五日預報</string>

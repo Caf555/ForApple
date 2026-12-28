@@ -148,6 +148,8 @@ public class SettingsActivity extends Activity {
         LinearLayout info = card("要顯示的資訊");
         toggle(info, "alert", "天氣特報", "氣象署對您的鄉鎮發布特報時才出現");
         toggle(info, "rain", "帶傘提醒", "12 小時內降雨機率達 " + Weather.UMBRELLA + "% 時才出現");
+        toggle(info, "hum", "濕度", "5×1 太矮時會省略");
+        toggle(info, "air", "空氣品質", "圓點顏色照官方分級：綠 良好（50 以下）、黃 普通（51～100）、橙 稍差（101～150，敏感族群要注意）、紅 不良（151～200）、紫 很差（201～300）、深紅 危害（301 以上）");
         toggle(info, "lunar", "農曆與節氣", "只在 5×3、5×5 顯示");
         toggle(info, "alarm", "下一個鬧鐘", "只在 5×3、5×5 顯示，有設定鬧鐘才出現");
 
@@ -165,7 +167,7 @@ public class SettingsActivity extends Activity {
             }
             add.addView(text("5×N 會依地點數量決定高度，例如 3 個地點就是 5×3。放好之後才增減地點，請長按工具拉動邊框調整。", 13, false), top(8));
         }
-        TextView src = text("天氣資料來源：交通部中央氣象署。這是個人製作的工具，並非官方 App。在臺灣時，定位只在手機內比對鄉鎮，不會上傳座標。\n國外天氣與地名搜尋：Weather data by Open-Meteo.com（CC BY 4.0，地名資料 GeoNames）。查詢時只送出約 10 公里範圍的概略位置。\n行事曆只在手機內讀取，不會存檔或上傳。", 13, false);
+        TextView src = text("天氣資料來源：交通部中央氣象署。空氣品質：環境部空氣品質監測網，每小時更新；國外是 Open-Meteo 的推估值（CAMS）。這是個人製作的工具，並非官方 App。在臺灣時，定位只在手機內比對鄉鎮，不會上傳座標。\n國外天氣與地名搜尋：Weather data by Open-Meteo.com（CC BY 4.0，地名資料 GeoNames）。查詢時只送出約 10 公里範圍的概略位置。\n行事曆只在手機內讀取，不會存檔或上傳。", 13, false);
         src.setTextColor(0xFF5A667A);
         src.setPadding(px(8), px(14), px(8), 0);
         page.addView(src);

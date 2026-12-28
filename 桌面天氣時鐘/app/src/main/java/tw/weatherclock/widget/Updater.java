@@ -35,6 +35,7 @@ final class Updater {
         // 同縣市的地點共用檔案，不重複下載
         Map<String, String> got = new HashMap<>();
         Cwa.Net net = path -> { String t = got.get(path); if (t == null) got.put(path, t = Cwa.HTTP.get(path)); return t; };
+        OpenMeteo.Net air = url -> { String t = got.get(url); if (t == null) got.put(url, t = OpenMeteo.HTTP.get(url)); return t; };
         for (String tid : want) {
             Geo.Town town = Geo.byId(c, tid);
             if (town == null && !OpenMeteo.is(tid)) continue;
@@ -42,6 +43,7 @@ final class Updater {
             try {
                 Weather w = town == null ? OpenMeteo.load(tid, OpenMeteo.HTTP, System.currentTimeMillis()) : taiwan(c, town, net, old);
                 if (w.alerts == null && old != null) w.alerts = old.alerts;    // 特報沒抓到就沿用，過期會自動消失
+                Air.load(c, w, town, air, old, System.currentTimeMillis());
                 s.weather(w);
                 s.failed(tid, false);
                 if (gps && tid.equals(here)) s.set("tid", here);               // 換了地方，資料到手才切換

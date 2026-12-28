@@ -41,4 +41,5 @@
 - 畫面上只能出現「目前選到的地點」的地區（`areas` 測試會檢查）：沒選到的標籤只寫名稱，目前位置寫「目前位置」
 - 國外與氣象署讀不到時用 `OpenMeteo.java`（代碼 `om:緯度,經度`）；國外城市清單由 `tools/make_cities.py` 產生，譯名用臺灣慣用寫法
 - 天氣取自中央氣象署網站頁面，解析在 `Cwa.java`；改完執行 `LC_ALL=C.UTF-8 gradle testReleaseUnitTest`（加 `WC_LIVE=1` 連線測 22 縣市）
+- 空氣品質在 `Air.java`：臺灣讀環境部 `airtw.moenv.gov.tw/json/AQI/Taiwan_年月日時.json`（免金鑰），鄉鎮對應測站在 `assets/air.tsv`，由 `tools/make_air.py` 產生（要一分多鐘）；國外用 Open-Meteo。各款寫法用 `Renderer` 的 `air()`、`wet()`，「●」會自動依分級上色；`AirTest` 檢查每一款都看得到
 - 簽章檔（.jks）與密碼由使用者保管，絕對不要放進儲存庫

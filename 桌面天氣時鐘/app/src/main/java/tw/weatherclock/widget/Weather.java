@@ -16,7 +16,9 @@ final class Weather {
 
     String tid, place, desc = "", icon = "", windDir = "", source = "";    // source：空白是氣象署，om 是 Open-Meteo
     Integer temp, feel, hum, press, wind;
-    long time;
+    Integer aqi;                              // 空氣品質指標
+    long time, aqiTime;
+    String aqiSite = "";                      // 測站名稱；空白是 Open-Meteo 的推估
     final List<Day> days = new ArrayList<>();
     List<Alert> alerts;                       // null：這次沒抓到
     final List<Rain> rain = new ArrayList<>();
@@ -25,7 +27,7 @@ final class Weather {
     String toJson() {
         try {
             JSONObject o = new JSONObject().put("tid", tid).put("place", place).put("desc", desc).put("icon", icon).put("windDir", windDir)
-                    .putOpt("temp", temp).putOpt("feel", feel).putOpt("hum", hum).putOpt("press", press).putOpt("wind", wind).put("time", time);
+                    .putOpt("temp", temp).putOpt("feel", feel).putOpt("hum", hum).putOpt("press", press).putOpt("wind", wind).put("time", time).putOpt("aqi", aqi).put("aqiTime", aqiTime).put("aqiSite", aqiSite);
             JSONArray a = new JSONArray();
             for (Day d : days) a.put(new JSONObject().put("date", d.date).put("icon", d.icon).put("desc", d.desc).put("pop", d.pop).putOpt("hi", d.hi).putOpt("lo", d.lo));
             JSONArray al = new JSONArray(), ra = new JSONArray(), ho = new JSONArray();
@@ -44,6 +46,7 @@ final class Weather {
             w.tid = o.getString("tid"); w.place = o.getString("place"); w.desc = o.optString("desc"); w.icon = o.optString("icon");
             w.windDir = o.optString("windDir"); w.temp = num(o, "temp"); w.feel = num(o, "feel"); w.hum = num(o, "hum");
             w.press = num(o, "press"); w.wind = num(o, "wind"); w.time = o.getLong("time");
+            w.aqi = num(o, "aqi"); w.aqiTime = o.optLong("aqiTime"); w.aqiSite = o.optString("aqiSite");
             JSONArray a = o.getJSONArray("days");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject j = a.getJSONObject(i); Day d = new Day();

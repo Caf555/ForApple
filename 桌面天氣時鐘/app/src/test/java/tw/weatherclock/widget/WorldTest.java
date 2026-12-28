@@ -23,7 +23,7 @@ public class WorldTest extends WidgetBase {
         String zrh = OpenMeteo.builtin(c, "蘇黎世").get(0).tid, oka = OpenMeteo.builtin(c, "沖繩").get(0).tid;
         all = List.of(new Store.Slot("p1", "蘇黎世", zrh, "Europe/Zurich"), new Store.Slot("p2", "沖繩", oka, "Asia/Tokyo"), new Store.Slot("p3", "上班", "6300200"),
                 new Store.Slot("p4", "出差客戶那", "om:28.6,77.2", "Asia/Kolkata"), new Store.Slot("p5", "加德滿都", "om:27.7,85.3", "Asia/Kathmandu"));
-        for (Store.Slot p : all) { Weather x = p.tid.startsWith("om") ? OpenMeteo.parse(p.tid, openMeteo(now), now) : sample(); x.tid = p.tid; if (p.key.equals("p1")) { x.temp = -12; } s.weather(x); }
+        for (Store.Slot p : all) { Weather x = p.tid.startsWith("om") ? OpenMeteo.parse(p.tid, openMeteo(now), now) : sample(); x.tid = p.tid; if (p.key.equals("p1")) { x.temp = -12; } air(x, new int[]{42, 88, 137, 168, 245}[p.key.charAt(1) - '1']); s.weather(x); }
         return s;
     }
 

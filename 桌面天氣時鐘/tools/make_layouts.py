@@ -69,7 +69,7 @@ def build(kind, ink, font, weight, demo=False):
             inner('clock_area', box('fill', 'fill', f'{ID("clock_box")} android:gravity="center_vertical" {TOUCH}', clock('time', 38, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"' + tz), clock('date', 13, 'a M/d EEE', 'M/d EEE', w='fill', extra=tz), down=True)),
             inner('now_area', box('fill', 'fill', f'{ID("now_box")} android:gravity="center_vertical" android:paddingEnd="4dp" {TOUCH}',
                 pic('now_icon', 0, 'fill', wt(.42)+' android:layout_marginVertical="2dp"', f'ic_pro_{t[4]}' if demo else None),
-                box(0, 'wrap', wt(.58)+' android:layout_marginStart="3dp"', tv('now_temp', 22, head, w='fill', text=say(t[2])), tv('now_desc', 12, w='fill', text=say(t[3])), down=True)))) + '\n'
+                box(0, 'wrap', wt(.58)+' android:layout_marginStart="3dp"', tv('now_temp', 20 if demo else 22, head, w='fill', text=say(t[2])), tv('now_desc', 10 if demo else 12, w='fill', text=say(t[3])), tv('now_hum', 10 if demo else 12, w='fill', text=say('濕61%')), tv('now_air', 10 if demo else 12, w='fill', text=say('@string/demo_air')), down=True)))) + '\n'
     if kind == 'world':
         rows = [build('row', ink, font, weight, x) for x in (('臺北萬華區', '目前位置', '13°', '多雲', 'cloud_sun', 0, 'Asia/Taipei'), ('東京', '快 1 小時', '9°', '晴', 'sun', 1, 'Asia/Tokyo'), ('蘇黎世', '慢 7 小時', '6°', '陰', 'overcast', 2, 'Europe/Zurich'))] if demo else []
         body = [box('fill', 0, f'{ID("rows")} {wt(1)}', *rows, down=True),
@@ -83,8 +83,8 @@ def build(kind, ink, font, weight, demo=False):
                         tv('place', 14, head, w='fill', text=say('萬華區')).replace('android:maxLines="1"', TWO), clock('date', 13, 'M/d EEE', 'M/d EEE', w='fill', extra='android:layout_marginTop="1dp"'), clock('ampm', 13, 'a', '&#160;', w='fill'), down=True),
                     box(0, 'fill', f'{ID("now_box")} {wt(88)} android:gravity="center_vertical" android:paddingHorizontal="2dp" {TOUCH}',
                         pic('now_icon', 0, 'fill', wt(.42)+' android:layout_marginVertical="2dp"', 'ic_pro_cloud_sun' if demo else None),
-                        box(0, 'wrap', wt(.58)+' android:layout_marginStart="3dp"', tv('now_temp', 24, head, w='fill', text=say('13°')), tv('now_desc', 12, w='fill', text=say('多雲')), down=True)),
-                    hour(1, '14時', 'cloud_sun', '14°'), hour(2, '15時', 'sun_cloud', '13°'))]
+                        box(0, 'wrap', wt(.58)+' android:layout_marginStart="3dp"', tv('now_temp', 20 if demo else 24, head, w='fill', text=say('13°')), tv('now_desc', 10 if demo else 12, w='fill', text=say('多雲')), tv('now_hum', 10 if demo else 12, w='fill', text=say('濕61%')), tv('now_air', 10 if demo else 12, w='fill', text=say('@string/demo_air')), down=True)),
+                    hour(1, '14時', 'cloud_sun', '14°'), None if demo else hour(2, '15時', 'sun_cloud', '13°'))]
         pad = 'android:paddingVertical="3dp"'
     elif small:
         def key(b, ic, i, label): return box('fill', 0, f'{ID(b)} {wt(1)} {center} {TOUCH}', pic(i+'_icon', 20, 20, src=f'ui_{ic}_{ink}'), tv(i, 12, head, w='fill', extra=center, text=say(label)).replace('android:maxLines="1"', TWO if i == 'place' else 'android:maxLines="1"'), down=True)
@@ -97,7 +97,7 @@ def build(kind, ink, font, weight, demo=False):
                         pic('now_icon', 0, 'fill', wt(.4)+' android:layout_marginVertical="2dp"', 'ic_pro_cloud_sun' if demo else None),
                         box(0, 'wrap', wt(.6)+' android:layout_marginStart="6dp"',
                             box('fill', 'wrap', 'android:baselineAligned="true"', tv('now_temp', 28, head, text=say('13°')), tv('now_feel', 12, extra='android:layout_marginStart="4dp"', text=None)),
-                            tv('now_desc', 15, head, text=say('多雲時陰')), tv('now_range', 12 if demo else 13, extra='android:layout_marginTop="2dp"', text=say('14°/9° 雨10%')), down=True)),
+                            tv('now_desc', 15, head, text=say('多雲時陰')), tv('now_range', 12 if demo else 13, extra='android:layout_marginTop="2dp"', text=say('14°/9° 雨10%')), tv('now_hum', 10 if demo else 12, text=say('@string/demo_wet')), tv('now_air', 12), down=True)),
                     box(52, 'fill', '', key('place_box', 'pin', 'place', '萬華區'), key('refresh_box', 'refresh', 'updated', '13:10'), down=True)),
                 notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:baselineAligned="false" {TOUCH}', *days))]
         pad = 'android:paddingVertical="4dp"'
@@ -120,7 +120,7 @@ def build(kind, ink, font, weight, demo=False):
                     clockbox(tv('lunar', 13, w='fill', text=say('農曆十一月十九')), tv('alarm', 13, w='fill', extra='android:layout_marginTop="1dp"', text=say('鬧鐘 07:30'))),
                     box(0, 'fill', f'{ID("now_box")} {wt(1)} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}',
                         box(0, 'fill', f'{wt(.8)} {center}', pic('now_icon', 'fill', 0, wt(1)+' android:layout_marginVertical="3dp"', 'ic_pro_cloud_sun' if demo else None), tv('now_temp', 28, head, w='fill', extra=center, text=say('13°')), down=True),
-                        box(0, 'wrap', wt(1)+' android:layout_marginStart="6dp"', tv('now_desc', 17, head, text=say('多雲時陰')), tv('now_feel', 13, extra=gap, text=say('體感 9°')), tv('now_hum', 13, extra=gap, text=say('濕度 54%')),
+                        box(0, 'wrap', wt(1)+' android:layout_marginStart="6dp"', tv('now_desc', 17, head, text=say('多雲時陰')), tv('now_feel', 13, extra=gap, text=say('體感 9° 濕54%')), tv('now_hum', 13, extra=gap, text=say('@string/demo_air_word')),
                             tv('now_press', 13, extra=gap, text=say('氣壓 1028 hPa')), tv('now_wind', 13, extra=gap, text=say('東風 14km/h')), down=True))),
                 notice, box('fill', 0, f'{ID("forecast")} {wt(1)} android:layout_marginTop="4dp" android:baselineAligned="false" {TOUCH}', *days))]
         pad = 'android:paddingTop="2dp" android:paddingBottom="8dp"'

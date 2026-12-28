@@ -38,7 +38,8 @@ abstract class WidgetBase {
         if (path.contains("Warning_Content")) return read("warn.js");
         throw new IOException(path);
     }
-    Weather sample() throws IOException { return Cwa.load(c, Geo.byId(c, "6300700"), WidgetTest::fake, NOW); }
+    Weather sample() throws IOException { return air(Cwa.load(c, Geo.byId(c, "6300700"), WidgetTest::fake, NOW), 62); }
+    static Weather air(Weather w, int aqi) { w.aqi = aqi; w.aqiTime = System.currentTimeMillis(); w.aqiSite = "萬華"; return w; }
 
     /** 假的手機行事曆：開會、看牙醫、全天生日、進行中的課、跨日旅行 */
     public static class Events extends ContentProvider {

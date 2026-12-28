@@ -48,7 +48,7 @@ abstract class Layouts extends WidgetBase {
         }
         if (busy == 1) { done(bad); return; }
         float q = c.getResources().getDisplayMetrics().density;
-        Object[][] previews = {{R.layout.strip_preview, 80}, {R.layout.compact_preview, 160}, {R.layout.full_preview, 260}, {R.layout.big_preview, 440}};
+        Object[][] previews = {{R.layout.strip_preview, 80}, {R.layout.compact_preview, 160}, {R.layout.full_preview, 260}, {R.layout.big_preview, 440}, {R.layout.world_preview, 240}};
         for (Object[] x : previews) {
             View p = LayoutInflater.from(c).inflate((int) x[0], new FrameLayout(c), false);
             p.measure(View.MeasureSpec.makeMeasureSpec((int) (345 * q), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((int) ((int) x[1] * q), View.MeasureSpec.EXACTLY));
@@ -56,7 +56,7 @@ abstract class Layouts extends WidgetBase {
             check(p, "preview", bad); save(p, "preview" + x[1], new int[]{0, 0});
         }
         s.set("style", "classic"); s.set("ink", "light"); s.set("bg", "soft"); shot("soft", sizes[0], "light", bad);
-        s.set("bg", "none"); w.place = "高雄市 那瑪夏區"; w.temp = -10; w.feel = -12; w.hum = 100; w.windDir = "東北東風"; w.wind = 108; w.desc = "多雲時陰短暫陣雨或雷雨";
+        s.set("bg", "none"); w.place = "高雄市 那瑪夏區"; w.temp = -10; w.feel = -12; w.hum = 100; w.aqi = 312; w.windDir = "東北東風"; w.wind = 108; w.desc = "多雲時陰短暫陣雨或雷雨";
         for (Weather.Day d : w.days) { d.hi = -10; d.lo = -12; d.pop = "100"; }
         s.weather(w); s.failed(w.tid, true); shot("long", sizes[0], "light", bad); shot("long", sizes[7], "light", bad); shot("long", sizes[9], "light", bad); shot("long", sizes[15], "light", bad); shot("long", sizes[19], "light", bad);
         s.remove("weather_" + w.tid); s.failed(w.tid, false); shot("empty", sizes[0], "light", bad); shot("empty", sizes[7], "light", bad);
