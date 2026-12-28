@@ -25,7 +25,9 @@ public class SettingsActivity extends Activity {
     private int rows = 3;                      // 預覽 5×幾
     private boolean wantEvents;                // 等定位權限問完，再問行事曆
     /** 在預覽上點標籤也會切換 */
-    private final SharedPreferences.OnSharedPreferenceChangeListener tabs = (p, k) -> { if ("tab_0".equals(k)) redraw(); };
+    private final SharedPreferences.OnSharedPreferenceChangeListener tabs = (p, k) -> { if (("tab_" + this.target).equals(k)) { redraw(); showPick(); } };
+    private int target;                        // 正在設定桌面上的哪一個工具；0 是從 App 清單打開
+    private LinearLayout pickArea;
     private final List<Runnable> marks = new ArrayList<>();
 
     @Override protected void onCreate(Bundle b) {
@@ -36,6 +38,8 @@ public class SettingsActivity extends Activity {
         int id = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         if (id != 0) setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
         android.appwidget.AppWidgetProviderInfo info = id == 0 ? null : AppWidgetManager.getInstance(this).getAppWidgetInfo(id);
+        if (info == null && target != 0) info = AppWidgetManager.getInstance(this).getAppWidgetInfo(target);
+        target = target(getIntent());
         rows = b != null ? b.getInt("rows") : Renderer.rows(info);
         wantEvents = b == null && !Agenda.allowed(this) && (rows == 5 || ASK_EVENTS.equals(getIntent().getAction()));
         build(id != 0);
@@ -45,7 +49,14 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        int to = target(i);
+        if (to != 0 && to != target) { setIntent(i); recreate(); return; }      // 從另一個工具點進來
         if (ASK_EVENTS.equals(i.getAction()) && !Agenda.allowed(this)) { wantEvents = true; askEvents(); }
+    }
+    private static int target(Intent i) {
+        int id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+        if (id != 0 || i.getData() == null || !"wc".equals(i.getData().getScheme())) return id;
+        try { return Integer.parseInt(String.valueOf(i.getData().getLastPathSegment())); } catch (NumberFormatException e) { return 0; }
     }
     private void askEvents() {
         if (!wantEvents) return;
@@ -84,11 +95,12 @@ public class SettingsActivity extends Activity {
         scroll.addView(page);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        pickArea = card("這個工具要顯示哪個地點");
         if (!adding) {
             LinearLayout size = card("預覽大小"), pick = new LinearLayout(this);
-            String[] names = {"5×1", "5×2", "5×3", "5×5"};
-            for (int i = 0; i < 4; i++) {
-                int n = new int[]{1, 2, 3, 5}[i];
+            String[] names = {"5×1", "5×2", "5×3", "5×5", "5×N"};
+            for (int i = 0; i < 5; i++) {
+                int n = new int[]{1, 2, 3, 5, Renderer.WORLD}[i];
                 TextView t = chip(names[i]);
                 t.setContentDescription("預覽" + names[i]);
                 t.setOnClickListener(v -> { rows = n; redraw(); });
@@ -140,17 +152,18 @@ public class SettingsActivity extends Activity {
         toggle(info, "alarm", "下一個鬧鐘", "只在 5×3、5×5 顯示，有設定鬧鐘才出現");
 
         eventArea = card("行事曆（5×5）");
-        placeArea = card("地點（最多 4 個，桌面上點標籤切換）");
+        placeArea = card("地點（最多 6 個，所有工具共用）");
         status = text("", 15, false);
 
         if (!adding && Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported()) {
             LinearLayout add = card("放到桌面");
             add.addView(text("按下按鈕後選「新增」。也可以長按桌面空白處 → 小工具 → 天氣時鐘。放好後長按工具可拉動邊框調整大小。", 15, false));
-            String[] label = {"5×1 簡易版", "5×2 精簡版", "5×3 完整版", "5×5 行事曆版"};
-            for (int i = 0; i < 4; i++) {
+            String[] label = {"5×1 簡易版", "5×2 精簡版", "5×3 完整版", "5×5 行事曆版", "5×N 多地點時鐘"};
+            for (int i = 0; i < 5; i++) {
                 Class<?> k = Renderer.KINDS[i];
-                add.addView(button("放 " + label[i] + "到桌面", false, v -> AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, k), null, null)), top(8));
+                add.addView(button("放 " + label[i] + "到桌面", false, v -> { WorldWidget.fit(this); AppWidgetManager.getInstance(this).requestPinAppWidget(new ComponentName(this, k), null, null); }), top(8));
             }
+            add.addView(text("5×N 會依地點數量決定高度，例如 3 個地點就是 5×3。放好之後才增減地點，請長按工具拉動邊框調整。", 13, false), top(8));
         }
         TextView src = text("天氣資料來源：交通部中央氣象署。這是個人製作的工具，並非官方 App。在臺灣時，定位只在手機內比對鄉鎮，不會上傳座標。\n國外天氣與地名搜尋：Weather data by Open-Meteo.com（CC BY 4.0，地名資料 GeoNames）。查詢時只送出約 10 公里範圍的概略位置。\n行事曆只在手機內讀取，不會存檔或上傳。", 13, false);
         src.setTextColor(0xFF5A667A);
@@ -181,6 +194,7 @@ public class SettingsActivity extends Activity {
     private void showPlace() {
         if (placeArea == null) return;
         while (placeArea.getChildCount() > 1) placeArea.removeViewAt(1);
+        showPick();
         List<Store.Slot> saved = store.places();
         boolean auto = store.auto() || saved.isEmpty();
         placeArea.addView(status);
@@ -206,6 +220,27 @@ public class SettingsActivity extends Activity {
                 placeArea.addView(button("設定為一律允許（選用）", false, v -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, ASK_BACKGROUND)), top(8));
             }
         }
+    }
+
+    /** 每個工具各自選地點，互不影響 */
+    private void showPick() {
+        if (pickArea == null) return;
+        while (pickArea.getChildCount() > 1) pickArea.removeViewAt(1);
+        List<Store.Slot> l = store.slots();
+        pickArea.setVisibility(target != 0 && rows != Renderer.WORLD && l.size() > 1 ? View.VISIBLE : View.GONE);
+        if (pickArea.getVisibility() == View.GONE) return;
+        LinearLayout row = null;
+        for (int i = 0; i < l.size(); i++) {
+            Store.Slot p = l.get(i);
+            if (i % 3 == 0) pickArea.addView(row = new LinearLayout(this), top(6));
+            TextView t = chip(p.gps() ? "目前位置" : p.name);
+            t.setContentDescription("這個工具顯示" + (p.gps() ? "目前位置" : p.name));
+            t.setSelected(i == store.tab(target));
+            t.setOnClickListener(v -> { store.tab(target, p.key); showPick(); redraw(); Renderer.updateAll(this); });
+            row.addView(t, weight(i % 3));
+        }
+        for (int i = l.size(); i % 3 != 0; i++) row.addView(new View(this), weight(i % 3));
+        pickArea.addView(text("只改這一個工具，其他工具不受影響。", 13, false), top(8));
     }
 
     private View placeRow(Store.Slot p) {
@@ -255,6 +290,15 @@ public class SettingsActivity extends Activity {
             quick.addView(t, weight(i));
         }
         name.setText(old != null ? old.name : first);
+        // 名稱是程式帶入的，換地點就跟著換；使用者自己取的（住家、出差）不動
+        String[] given = {first};
+        if (old != null) { Geo.Town t = Geo.byId(this, old.tid); given[0] = OpenMeteo.brief(t != null ? t.name : OpenMeteo.city(this, old.tid)); }
+        java.util.function.Consumer<String> follow = n -> {
+            String has = name.getText().toString().trim();
+            if (has.isEmpty() || has.equals(given[0])) { given[0] = n; name.setText(n); name.setSelection(name.length()); }
+        };
+        String preset = first;
+        if (old != null) box.addView(text("這裡的修改會套用到所有工具。想多顯示一個地點，請取消，改按「＋ 新增地點」。", 14, false));
         box.addView(name); box.addView(quick, top(6));
         Spinner county = spinner("縣市", counties), town = spinner("鄉鎮市區", Collections.emptyList());
         // ----- 臺灣／國外 -----
@@ -267,7 +311,6 @@ public class SettingsActivity extends Activity {
         EditText query = new EditText(this);
         query.setSingleLine(); query.setTextSize(17); query.setMinHeight(px(50)); query.setHint("城市或國家，例如：東京"); query.setContentDescription("搜尋國外城市");
         TextView tip = text("", 14, false);
-        boolean[] typed = {old != null};                    // 使用者自己取了名稱，就不要跟著城市改
         Runnable fill = () -> {
             List<String> n = new ArrayList<>();
             for (OpenMeteo.City x : found) n.add(x.toString());
@@ -278,11 +321,12 @@ public class SettingsActivity extends Activity {
             home.setVisibility(abroad[0] ? View.GONE : View.VISIBLE); away.setVisibility(abroad[0] ? View.VISIBLE : View.GONE);
             quick.setVisibility(abroad[0] ? View.GONE : View.VISIBLE);
         };
-        for (int i = 0; i < 2; i++) { boolean a = i == 1; side[i].setOnClickListener(v -> { abroad[0] = a; show.run(); if (a && !typed[0] && city.getSelectedItemPosition() >= 0) name.setText(brief(found.get(city.getSelectedItemPosition()).name)); }); pick.addView(side[i], weight(i)); }
+        for (int i = 0; i < 2; i++) { boolean a = i == 1; side[i].setOnClickListener(v -> { abroad[0] = a; show.run(); int k = (a ? city : town).getSelectedItemPosition(); if (k >= 0) follow.accept(a ? OpenMeteo.brief(found.get(k).name) : old == null && !preset.isEmpty() ? preset : OpenMeteo.brief(list.get(k).name)); }); pick.addView(side[i], weight(i)); }
         found.addAll(OpenMeteo.builtin(this, "")); 
-        if (old != null && abroad[0]) for (int i = 0; i < found.size(); i++) if (found.get(i).tid.equals(old.tid)) { Collections.swap(found, 0, i); break; }
+        if (old != null && abroad[0]) for (int i = 0; i < found.size(); i++) if (found.get(i).tid.equals(old.tid)) { found.add(0, found.remove(i)); break; }
+        if (old != null && abroad[0] && !found.get(0).tid.equals(old.tid)) found.add(0, new OpenMeteo.City(old));   // 上網搜尋來的城市，不在內建清單裡
         fill.run();
-        city.setOnItemSelectedListener(new Picked(i -> { if (abroad[0] && !typed[0]) name.setText(brief(found.get(i).name)); }));
+        city.setOnItemSelectedListener(new Picked(i -> { if (abroad[0]) follow.accept(OpenMeteo.brief(found.get(i).name)); }));
         query.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence x, int a, int b, int n) { }
             @Override public void onTextChanged(CharSequence x, int a, int b, int n) { }
@@ -319,6 +363,7 @@ public class SettingsActivity extends Activity {
             town.setAdapter(adapter(n));
             town.setSelection(at);
         }));
+        town.setOnItemSelectedListener(new Picked(i -> { if (!abroad[0] && i < list.size() && (old != null || preset.isEmpty())) follow.accept(OpenMeteo.brief(list.get(i).name)); }));
         county.setSelection(now == null ? 1 : counties.indexOf(now.county));
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
@@ -329,37 +374,35 @@ public class SettingsActivity extends Activity {
                         if (k < 0 || k >= found.size()) return;
                         OpenMeteo.City to = found.get(k);
                         String n = name.getText().toString().trim();
-                        save(old, new Store.Slot(old != null ? old.key : "p" + System.currentTimeMillis(), n.isEmpty() ? brief(to.name) : n, to.tid, to.zone));
+                        save(old, new Store.Slot(old != null ? old.key : "p" + System.currentTimeMillis(), n.isEmpty() ? OpenMeteo.brief(to.name) : n, to.tid, to.zone));
                         return;
                     }
                     int i = town.getSelectedItemPosition();
                     if (i < 0 || i >= list.size()) return;
                     Geo.Town t = list.get(i);
                     String n = name.getText().toString().trim();
-                    if (n.isEmpty()) n = t.name.length() > 5 ? t.name.substring(0, 5) : t.name;
+                    if (n.isEmpty()) n = OpenMeteo.brief(t.name);
                     save(old, new Store.Slot(old != null ? old.key : "p" + System.currentTimeMillis(), n, t.tid));
                 });
         if (old != null) b.setNeutralButton("刪除", (d, x) -> save(old, null));
         b.show();
     }
 
-    /** 標籤放得下的短名稱：去掉括號，最多 5 個字 */
-    private static String brief(String n) { n = n.replaceAll("（.*", ""); return n.length() > 5 ? n.substring(0, 5) : n; }
-
     private void save(Store.Slot old, Store.Slot now) {
         List<Store.Slot> l = store.places();
         int at = -1;
         for (int i = 0; i < l.size(); i++) if (old != null && l.get(i).key.equals(old.key)) at = i;
         if (at >= 0) l.remove(at);
+        if (now != null) now = store.honest(now);
         if (now != null) l.add(at < 0 ? l.size() : at, now);
         store.places(l);
         if (l.isEmpty()) store.set("auto", true);
-        if (now != null) store.tab(0, now.key);          // 預覽直接切到剛設定的地點
+        if (now != null) store.tab(target, now.key);     // 正在設定的工具（或預覽）直接切到剛設定的地點
         changed();
         if (now != null && store.weather(now.tid) == null) refresh();
     }
 
-    private void changed() { showPlace(); redraw(); Renderer.updateAll(this); }
+    private void changed() { WorldWidget.fit(this); showPlace(); redraw(); Renderer.updateAll(this); }
 
     private static List<String> map(List<Geo.Town> l) { List<String> r = new ArrayList<>(); for (Geo.Town t : l) r.add(t.county); return r; }
 
@@ -370,11 +413,11 @@ public class SettingsActivity extends Activity {
         preview.setBackground(g);
         preview.removeAllViews();
         android.content.res.Configuration k = getResources().getConfiguration();
-        float w = k.screenWidthDp - 32, high = rows == 1 ? 84 : rows == 2 ? 166 : rows == 3 ? 258 : 440;
+        float w = k.screenWidthDp - 32, high = rows == 1 ? 84 : rows == 2 ? 166 : rows == 3 ? 258 : rows == Renderer.WORLD ? 82 * store.slots().size() : 440;
         float fit = Math.min(1, Math.max(200, k.screenHeightDp * .42f) / high);      // 5×5 太高，縮小顯示，才留得下空間給選項
         preview.getLayoutParams().height = px(high * fit + 14);
         preview.requestLayout();
-        View v = Renderer.draw(this, 0, w, high, rows).apply(this, preview);
+        View v = Renderer.draw(this, target, w, high, rows).apply(this, preview);
         v.setPivotX(px(w) / 2f); v.setPivotY(0); v.setScaleX(fit); v.setScaleY(fit);
         preview.setClipChildren(false);
         preview.addView(v, new FrameLayout.LayoutParams(px(w), px(high), Gravity.TOP | Gravity.CENTER_HORIZONTAL));

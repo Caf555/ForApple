@@ -33,6 +33,7 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        WorldWidget.fit(c);
         for (int id : ids) Renderer.update(c, m, id);
         Updater.schedule(c);
     }

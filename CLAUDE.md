@@ -32,10 +32,11 @@
 
 - 專案在 `桌面天氣時鐘/`（原生 Android、Java、沒有外部套件），說明與指令見該資料夾的 `README.md`
 - 圖示與版面由 `tools/make_icons.py`、`tools/make_layouts.py` 產生，不要直接改 `res/drawable/ic_*` 與 `res/layout/`；欄寬比重改了，`Renderer.java` 的欄寬計算也要一起改
-- 有四款：5×1（`StripWidget`、`strip_*`）、5×2（`CompactWidget`、`compact_*`）、5×3（`WeatherWidget`、`full_*`）、5×5 行事曆（`CalendarWidget`、`big_*`），`Renderer.draw` 依實際高度選版面；時間優先：時間區的寬高由 `Renderer` 的 `split`／`stack` 用留白分配，`clockSize` 測試會確認時間跟著設定變大；測試的 `layouts` 會檢查各尺寸有沒有字被裁切
+- 有五款：5×1（`StripWidget`、`strip_*`）、5×2（`CompactWidget`、`compact_*`）、5×3（`WeatherWidget`、`full_*`）、5×5 行事曆（`CalendarWidget`、`big_*`）、5×N 多地點時鐘（`WorldWidget`、`world_*` 外框加 `row_*` 每排一個），`Renderer.draw` 依實際高度選版面；時間優先：時間區的寬高由 `Renderer` 的 `split`／`stack` 用留白分配，`clockSize` 測試會確認時間跟著設定變大；測試的 `layouts` 會檢查各尺寸有沒有字被裁切
 - 圖示四周的空白由 `make_icons.py` 的 `BOX` 裁掉，改了圖形要重量範圍；圖示旁的文字用 `Renderer.line()` 設定，會收掉行上下的空白
 - 桌面工具不能在執行時換字型，所以每種「文字顏色 × 字型 × 粗細」各有一個版面檔；`make_layouts.py` 的 `fonts` 與 `Renderer.java` 的 `Ruler` 要一致
 - 時間用 `Store.Slot.zone()` 的時區：自訂地點用該地時區，目前位置跟手機。農曆查 `Almanac.java` 的表，不要改用 Android 內建農曆（2027 年春節會錯一天）
+- 5×N 的預設格數由 `WorldWidget.fit` 依地點數切換 `res/xml/world_1`～`world_5`；已放上桌面的格數 App 改不了。地點清單是所有工具共用，選哪個地點是每個工具各自記（`Store.tab`）
 - 臺灣地點顯示到鄉鎮市區，不要顯示到里
 - 畫面上只能出現「目前選到的地點」的地區（`areas` 測試會檢查）：沒選到的標籤只寫名稱，目前位置寫「目前位置」
 - 國外與氣象署讀不到時用 `OpenMeteo.java`（代碼 `om:緯度,經度`）；國外城市清單由 `tools/make_cities.py` 產生，譯名用臺灣慣用寫法

@@ -53,6 +53,7 @@ final class Updater {
             }
         }
         s.tidy();
+        WorldWidget.fit(c);
         Renderer.updateAll(c);
         return failed ? Result.NO_NETWORK : outside ? Result.OUTSIDE : gps && here == null ? Result.NO_PLACE : Result.OK;
     }

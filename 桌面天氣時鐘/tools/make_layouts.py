@@ -1,6 +1,7 @@
 """產生桌面工具的版面。
 用法：python3 make_layouts.py   （輸出到 app/src/main/res/layout/）
 檔名：strip（5×1）、compact（5×2）、full（5×3）、big（5×5）＋ light 白字／dark 深字 ＋ 字型 ＋ 粗細，共 120 個，外加四個預覽。
+多地點時鐘：world_light／world_dark 是外框，row_* 是其中一排（顏色 × 字型 × 粗細，30 個）。
 時間區的寬度要跟著字體大小變，但桌面工具不能在執行時改比重，所以時間區與右側疊成兩層，由 Renderer.java 設定兩層的留白來分配寬度。
 桌面工具執行時不能換字型，所以每種組合各做一個版面。字級、要不要顯示，由 Renderer.java 決定。
 時間與日期用 TextClock，由系統自己走動，不耗電。"""
@@ -57,7 +58,24 @@ def build(kind, ink, font, weight, demo=False):
     clockbox = lambda *more: box('fill', 'fill', f'{ID("clock_box")} android:gravity="center_vertical" android:paddingHorizontal="6dp" {TOUCH}',
         box('fill', 'wrap', 'android:baselineAligned="true"', clock('date', 14, 'M月d日 EEE', 'M月d日 EEE'), clock('ampm', 14, 'a', '&#160;', extra='android:layout_marginStart="6dp"')),
         clock('time', 46, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"'), *more, down=True)
-    if kind == 'strip':
+    if kind == 'row':
+        pad = lambda i, *k: el('FrameLayout', 'fill', 'fill', ID(i), *k)       # 三層疊在一起，左右留白由 Renderer.row() 設定
+        t = demo or ('萬華區', '目前位置', '13°', '多雲', 'cloud_sun', 0, '')
+        demo = bool(demo)
+        inner = lambda a, *k: pad(a, *k) if not demo else el('FrameLayout', 'fill', 'fill', f'{ID(a)} android:paddingStart="{dict(place_area=14, clock_area=112, now_area=246)[a]}dp" android:paddingEnd="{dict(place_area=210, clock_area=84, now_area=0)[a]}dp"', *k)
+        tz = f' android:timeZone="{t[6]}"' if t[6] else ''
+        return el('FrameLayout', 'fill', 0, f'{"" if demo else NS} {ID("row")} {wt(1)} android:layout_marginVertical="2dp" android:background="@drawable/row_{ink}_{t[5]}"',
+            inner('place_area', box('fill', 'fill', f'{ID("place_box")} android:gravity="center_vertical" {TOUCH}', tv('place', 18, head, w='fill', text=say(t[0])), tv('sub', 13, w='fill', text=say(t[1])), tv('sub2', 13, w='fill', extra='' if demo else 'android:visibility="gone"'), down=True)),
+            inner('clock_area', box('fill', 'fill', f'{ID("clock_box")} android:gravity="center_vertical" {TOUCH}', clock('time', 38, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"' + tz), clock('date', 13, 'a M/d EEE', 'M/d EEE', w='fill', extra=tz), down=True)),
+            inner('now_area', box('fill', 'fill', f'{ID("now_box")} android:gravity="center_vertical" android:paddingEnd="4dp" {TOUCH}',
+                pic('now_icon', 0, 'fill', wt(.42)+' android:layout_marginVertical="2dp"', f'ic_pro_{t[4]}' if demo else None),
+                box(0, 'wrap', wt(.58)+' android:layout_marginStart="3dp"', tv('now_temp', 22, head, w='fill', text=say(t[2])), tv('now_desc', 12, w='fill', text=say(t[3])), down=True)))) + '\n'
+    if kind == 'world':
+        rows = [build('row', ink, font, weight, x) for x in (('臺北萬華區', '目前位置', '13°', '多雲', 'cloud_sun', 0, 'Asia/Taipei'), ('東京', '快 1 小時', '9°', '晴', 'sun', 1, 'Asia/Tokyo'), ('蘇黎世', '慢 7 小時', '6°', '陰', 'overcast', 2, 'Europe/Zurich'))] if demo else []
+        body = [box('fill', 0, f'{ID("rows")} {wt(1)}', *rows, down=True),
+                tv('more', 13, head, w='fill', extra=f'{center} android:paddingVertical="3dp" android:visibility="gone"')]
+        pad = 'android:paddingVertical="1dp"'
+    elif kind == 'strip':
         def hour(i, h, ic, t): return box(0, 'fill', f'{ID(f"hour{i}")} {wt(34)} {center} {TOUCH}', tv(f'hour{i}_name', 13, w='fill', extra=center, text=say(h)),
                                           pic(f'hour{i}_icon', 'fill', 0, wt(1)+' android:layout_marginVertical="1dp"', f'ic_pro_{ic}' if demo else None), tv(f'hour{i}_temp', 14, head, w='fill', extra=center, text=say(t)), down=True)
         body = [layers(box('fill', 'fill', f'{ID("clock_box")} android:gravity="center_vertical" android:paddingHorizontal="4dp" {TOUCH}', clock('time', 46, 'h:mm', 'HH:mm', f=num, w='fill', extra='android:fontFeatureSettings="tnum"')),
@@ -124,6 +142,11 @@ def build(kind, ink, font, weight, demo=False):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(OUT + '/*.xml'): os.remove(f)
+    for ink in INK: open(f'{OUT}/world_{ink}.xml', 'w').write(build('world', ink, 'pro', 'normal'))
+    open(f'{OUT}/world_preview.xml', 'w').write(build('world', 'light', 'pro', 'normal', True))
+    for ink in INK:
+        for f in ('pro', 'sans', 'serif', 'hand', 'mono'):
+            for w in ('light', 'normal', 'bold'): open(f'{OUT}/row_{ink}_{f}_{w}.xml', 'w').write(build('row', ink, f, w))
     for kind in ('strip', 'compact', 'full', 'big'):
         for ink in INK:
             for f in ('pro', 'sans', 'serif', 'hand', 'mono'):

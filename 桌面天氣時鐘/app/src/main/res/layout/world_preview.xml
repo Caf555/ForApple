@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 tools/make_layouts.py 產生，請改產生器，不要直接改這裡 -->
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:paddingHorizontal="6dp" android:paddingVertical="1dp" android:theme="@style/WidgetLight" android:background="@drawable/bg_preview">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:orientation="vertical" android:id="@+id/rows" android:layout_weight="1">
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp"  android:id="@+id/row" android:layout_weight="1" android:layout_marginVertical="2dp" android:background="@drawable/row_light_0">
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/place_area" android:paddingStart="14dp" android:paddingEnd="210dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/place_box" android:gravity="center_vertical" android:background="@drawable/touch">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/place" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="18dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="臺北萬華區"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sub" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="目前位置"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sub2" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" />
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/clock_area" android:paddingStart="112dp" android:paddingEnd="84dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/clock_box" android:gravity="center_vertical" android:background="@drawable/touch">
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/time" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif-light" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="38dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:format12Hour="h:mm" android:format24Hour="HH:mm" android:fontFeatureSettings="tnum" android:timeZone="Asia/Taipei"/>
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/date" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:format12Hour="a M/d EEE" android:format24Hour="M/d EEE"  android:timeZone="Asia/Taipei"/>
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/now_area" android:paddingStart="246dp" android:paddingEnd="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@+id/now_box" android:gravity="center_vertical" android:paddingEnd="4dp" android:background="@drawable/touch">
+<ImageView android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/now_icon" android:importantForAccessibility="no" android:scaleType="fitCenter" android:layout_weight="0.42" android:layout_marginVertical="2dp" android:src="@drawable/ic_pro_cloud_sun"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="0.58" android:layout_marginStart="3dp">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/now_temp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="22dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="13°"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/now_desc" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="12dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="多雲"/>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+</FrameLayout>
+
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp"  android:id="@+id/row" android:layout_weight="1" android:layout_marginVertical="2dp" android:background="@drawable/row_light_1">
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/place_area" android:paddingStart="14dp" android:paddingEnd="210dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/place_box" android:gravity="center_vertical" android:background="@drawable/touch">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/place" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="18dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="東京"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sub" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="快 1 小時"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sub2" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" />
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/clock_area" android:paddingStart="112dp" android:paddingEnd="84dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/clock_box" android:gravity="center_vertical" android:background="@drawable/touch">
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/time" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif-light" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="38dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:format12Hour="h:mm" android:format24Hour="HH:mm" android:fontFeatureSettings="tnum" android:timeZone="Asia/Tokyo"/>
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/date" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:format12Hour="a M/d EEE" android:format24Hour="M/d EEE"  android:timeZone="Asia/Tokyo"/>
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/now_area" android:paddingStart="246dp" android:paddingEnd="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@+id/now_box" android:gravity="center_vertical" android:paddingEnd="4dp" android:background="@drawable/touch">
+<ImageView android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/now_icon" android:importantForAccessibility="no" android:scaleType="fitCenter" android:layout_weight="0.42" android:layout_marginVertical="2dp" android:src="@drawable/ic_pro_sun"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="0.58" android:layout_marginStart="3dp">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/now_temp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="22dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="9°"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/now_desc" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="12dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="晴"/>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+</FrameLayout>
+
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp"  android:id="@+id/row" android:layout_weight="1" android:layout_marginVertical="2dp" android:background="@drawable/row_light_2">
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/place_area" android:paddingStart="14dp" android:paddingEnd="210dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/place_box" android:gravity="center_vertical" android:background="@drawable/touch">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/place" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="18dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="蘇黎世"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sub" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="慢 7 小時"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/sub2" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" />
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/clock_area" android:paddingStart="112dp" android:paddingEnd="84dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/clock_box" android:gravity="center_vertical" android:background="@drawable/touch">
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/time" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif-light" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="38dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:format12Hour="h:mm" android:format24Hour="HH:mm" android:fontFeatureSettings="tnum" android:timeZone="Europe/Zurich"/>
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/date" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:format12Hour="a M/d EEE" android:format24Hour="M/d EEE"  android:timeZone="Europe/Zurich"/>
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/now_area" android:paddingStart="246dp" android:paddingEnd="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@+id/now_box" android:gravity="center_vertical" android:paddingEnd="4dp" android:background="@drawable/touch">
+<ImageView android:layout_width="0dp" android:layout_height="match_parent" android:id="@+id/now_icon" android:importantForAccessibility="no" android:scaleType="fitCenter" android:layout_weight="0.42" android:layout_marginVertical="2dp" android:src="@drawable/ic_pro_overcast"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="0.58" android:layout_marginStart="3dp">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/now_temp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="22dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="6°"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/now_desc" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="normal" android:textColor="#FFFFFFFF" android:textSize="12dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4"  android:text="陰"/>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+</FrameLayout>
+
+</LinearLayout>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/more" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="13dp" android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:gravity="center" android:paddingVertical="3dp" android:visibility="gone"/>
+</LinearLayout>

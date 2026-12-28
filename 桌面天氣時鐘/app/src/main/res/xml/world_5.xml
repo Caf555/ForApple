@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="300dp" android:minHeight="320dp"
+    android:targetCellWidth="5" android:targetCellHeight="5"
+    android:minResizeWidth="250dp" android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/world_light"
+    android:previewLayout="@layout/world_preview" android:previewImage="@drawable/world_preview_image"
+    android:description="@string/world_desc"
+    android:configure="tw.weatherclock.widget.SettingsActivity" android:widgetFeatures="reconfigurable"/>

@@ -255,6 +255,44 @@ public class WidgetTest extends WidgetBase {
         assertTrue(wrong + " " + bad, wrong.isEmpty() && bad.isEmpty());
     }
 
+    /** 名實不符的地點會修正；每個工具各選各的；換城市時名稱跟著換 */
+    @Test public void separate() throws Exception {
+        String zrh = OpenMeteo.builtin(c, "蘇黎世").get(0).tid, oka = OpenMeteo.builtin(c, "沖繩").get(0).tid;
+        c.getSharedPreferences("weatherclock", 0).edit().putInt("version", 2).putBoolean("auto", true).putString("tid", "6300700").putString("places",
+                "[{\"key\":\"a\",\"name\":\"沖繩\",\"tid\":\"" + zrh + "\",\"zone\":\"Europe/Zurich\"},{\"key\":\"b\",\"name\":\"出差\",\"tid\":\"" + zrh + "\",\"zone\":\"Europe/Zurich\"},{\"key\":\"c\",\"name\":\"沖繩\",\"tid\":\"" + oka + "\",\"zone\":\"Asia/Tokyo\"}]").commit();
+        Store s = new Store(c);
+        assertEquals("蘇黎世", s.places().get(0).name); assertEquals("出差", s.places().get(1).name); assertEquals("沖繩", s.places().get(2).name);
+        long now = System.currentTimeMillis(); s.weather(OpenMeteo.parse(zrh, openMeteo(now), now)); s.weather(OpenMeteo.parse(oka, openMeteo(now), now));
+        s.places(s.places().subList(2, 3)); s.tab(7, "c"); s.tab(8, "c");
+        org.robolectric.android.controller.ActivityController<SettingsActivity> k = Robolectric.buildActivity(SettingsActivity.class, new Intent().setData(android.net.Uri.parse("wc://settings/8"))).setup(); opened.add(k);
+        View root = k.get().getWindow().getDecorView(); idle();
+        find(root, "＋ 新增地點").performClick(); idle();                            // 在 8 號工具新增蘇黎世
+        AlertDialog d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog(); View dv = d.getWindow().getDecorView();
+        find(dv, "國外城市").performClick(); ((EditText) find(dv, "搜尋國外城市")).setText("蘇黎世"); idle();
+        d.getButton(DialogInterface.BUTTON_POSITIVE).performClick(); idle();
+        assertEquals("蘇黎世", s.places().get(1).name);
+        assertEquals("Asia/Tokyo", s.slots().get(s.tab(7)).zone()); assertEquals("Europe/Zurich", s.slots().get(s.tab(8)).zone());
+        save(root, "settings_pick", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
+        find(root, "這個工具顯示目前位置").performClick(); idle();
+        assertEquals(0, s.tab(8)); assertEquals("沖繩", s.slots().get(s.tab(7)).name);
+        find(root, "修改沖繩").performClick(); idle();                               // 沖繩改成東京，名稱跟著換
+        d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog(); dv = d.getWindow().getDecorView(); save(dv, "settings_edit", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
+        ((EditText) find(dv, "搜尋國外城市")).setText("東京"); idle(); d.getButton(DialogInterface.BUTTON_POSITIVE).performClick(); idle();
+        assertEquals("東京", s.places().get(0).name);
+    }
+
+    /** 上網搜尋來的城市，只改名稱時不能換成清單第一個城市 */
+    @Test public void keepCity() throws Exception {
+        Store s = new Store(c); s.places(List.of(new Store.Slot("d", "亞丁", "om:12.3,45.6", "Asia/Aden")));
+        org.robolectric.android.controller.ActivityController<SettingsActivity> k = Robolectric.buildActivity(SettingsActivity.class).setup(); opened.add(k);
+        View root = k.get().getWindow().getDecorView(); idle();
+        find(root, "預覽5×N").performClick(); idle(); save(root, "settings_world", new int[]{0xFFE9EEF6, 0xFFE9EEF6});
+        find(root, "修改亞丁").performClick(); idle();
+        AlertDialog d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        ((EditText) find(d.getWindow().getDecorView(), "地點名稱")).setText("客戶"); d.getButton(DialogInterface.BUTTON_POSITIVE).performClick(); idle();
+        assertEquals("om:12.3,45.6", s.places().get(0).tid); assertEquals("Asia/Aden", s.places().get(0).zone); assertEquals("客戶", s.places().get(0).name);
+    }
+
     private String extras(int[] z) {
         View v = Renderer.draw(c, 1, z[0], z[1], z[2]).apply(c, new FrameLayout(c));
         StringBuilder b = new StringBuilder();

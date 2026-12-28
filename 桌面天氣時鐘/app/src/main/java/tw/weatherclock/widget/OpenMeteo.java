@@ -110,15 +110,20 @@ final class OpenMeteo {
         City(String n, String cc, double lat, double lon, String z) {
             name = n; country = new Locale("", cc).getDisplayCountry(Locale.TAIWAN); tid = id(lat, lon); zone = z;
         }
+        /** 已存的地點，只知道使用者取的名稱 */
+        City(Store.Slot s) { name = s.name; country = "目前設定"; tid = s.tid; zone = s.zone; }
         @Override public String toString() { return name + "（" + country + "）"; }
     }
 
-    /** 先找內建清單（臺灣慣用譯名），打國名也可以 */
     /** 代碼對應的內建城市名稱；上網搜尋來的城市沒有記錄，回傳空字串 */
     static String city(Context c, String tid) {
         for (City x : builtin(c, "")) if (x.tid.equals(tid)) return x.name;
         return "";
     }
+    /** 標籤放得下的短名稱：去掉括號，最多 5 個字 */
+    static String brief(String n) { n = n.replaceAll("（.*", ""); return n.length() > 5 ? n.substring(0, 5) : n; }
+
+    /** 先找內建清單（臺灣慣用譯名），打國名也可以 */
     static List<City> builtin(Context c, String q) {
         List<City> r = new ArrayList<>();
         q = q.trim().replace('台', '臺');

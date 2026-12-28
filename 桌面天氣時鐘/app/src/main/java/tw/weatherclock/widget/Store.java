@@ -8,7 +8,7 @@ import java.util.*;
 final class Store {
     static final String[] STYLES = {"cute", "pro", "classic", "paper"};
     static final String GPS = "gps";
-    static final int MAX_PLACES = 3;
+    static final int MAX_PLACES = 5;
 
     /** 一個標籤：目前位置，或自訂地點 */
     static final class Slot {
@@ -25,7 +25,7 @@ final class Store {
     private final SharedPreferences p;
     Store(Context c) {
         this.c = c; p = c.getSharedPreferences("weatherclock", Context.MODE_PRIVATE);
-        synchronized (Store.class) { if (p.getInt("version", 0) < 2) migrate(); }
+        synchronized (Store.class) { if (p.getInt("version", 0) < 2) migrate(); if (p.getInt("version", 0) < 3) rename(); }
     }
 
     /** 從 1.0、1.1 版升級：復古換成剪紙；原本自選的鄉鎮變成一個預存地點 */
@@ -41,6 +41,23 @@ final class Store {
             else e.putString("places", json(Collections.singletonList(new Slot("p1", t.name, tid)))).remove("tid");
         }
         e.commit();
+    }
+
+    /** 1.3.3 以前，換了城市名稱不會跟著換（名稱「沖繩」、實際是蘇黎世），改成實際的城市 */
+    private void rename() {
+        List<Slot> l = places();
+        for (int i = 0; i < l.size(); i++) l.set(i, honest(l.get(i)));
+        p.edit().putInt("version", 3).putString("places", json(l)).commit();
+    }
+
+    /** 名稱是「另一個」內建城市時，改用實際地點的名稱；住家、出差這類自取的名稱不動 */
+    Slot honest(Slot s) {
+        String real = OpenMeteo.is(s.tid) ? OpenMeteo.brief(OpenMeteo.city(c, s.tid)) : "";
+        Geo.Town t = Geo.byId(c, s.tid);
+        if (t != null) real = OpenMeteo.brief(t.name);
+        if (real.isEmpty() || real.equals(s.name)) return s;
+        for (OpenMeteo.City x : OpenMeteo.builtin(c, "")) if (OpenMeteo.brief(x.name).equals(s.name)) return new Slot(s.key, real, s.tid, s.zone);
+        return s;
     }
 
     /** 手機時間和臺灣不同，代表人在國外；定位更新前，不能再用臺灣的鄉鎮當作目前位置 */
@@ -103,6 +120,9 @@ final class Store {
         for (int i = 0; i < l.size(); i++) if (l.get(i).key.equals(k)) return i;
         return 0;
     }
+    /** 多地點時鐘目前的預設格數 */
+    int rows() { return p.getInt("rows", 0); }
+    void rows(int n) { p.edit().putInt("rows", n).apply(); }
     void tab(int widget, String key) { set("tab_" + widget, key); }
 
     // ---------- 天氣 ----------
