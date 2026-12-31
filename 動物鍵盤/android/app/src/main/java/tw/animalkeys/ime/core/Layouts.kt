@@ -1,6 +1,8 @@
 package tw.animalkeys.ime.core
 
-enum class Kind { TEXT, ZHUYIN, SPACE, SHIFT, DELETE, ENTER, GLOBE, WIDTH, TO_ABC, TO_SYM1, TO_SYM2, TO_CALC, TO_PANEL, SIDE, PREV, NEXT, BLANK }
+import tw.animalkeys.ime.cangjie.Radicals
+
+enum class Kind { TEXT, CODE, SPACE, SHIFT, DELETE, ENTER, GLOBE, WIDTH, TO_ABC, TO_SYM1, TO_SYM2, TO_CALC, TO_PANEL, SIDE, PREV, NEXT, BLANK }
 
 /**
  * 一個按鍵。[text] 就是按下後會送出的文字（已經過大小寫與全半形轉換），
@@ -18,13 +20,18 @@ data class Key(
     val tinted: Boolean = false,
     /** 往下佔幾排；下面幾排的同一位置要放 BLANK。只有 SIDE（可上下捲動的符號條）會用到。 */
     val span: Int = 1,
+    /** 長按開啟顏文字（倉頡的逗號鍵）。 */
+    val face: Boolean = false,
 )
 
 /** [cols] 是一整排的總寬度；不足的排會置中。 */
 class Layout(val cols: Float, val rows: List<List<Key>>)
 
-/** 目前的語言；倉頡會在第三階段加入。 */
-enum class Lang { ZHUYIN, ENGLISH }
+/** 目前的語言。順序會存進設定，新增時只能加在最後。 */
+enum class Lang(val label: String) {
+    ZHUYIN("注音"), ENGLISH("English"), CANGJIE("倉頡");
+    val chinese get() = this != ENGLISH
+}
 enum class Mode { ABC, SYM1, SYM2, CALC, PANEL, NUMBER, PHONE }
 enum class Shift { OFF, ON, LOCK }
 enum class Field { TEXT, URL, EMAIL }
@@ -38,12 +45,14 @@ data class KeyboardState(
     val field: Field = Field.TEXT,
     val tab: Int = 0,
     val page: Int = 0,
+    /** 倉頡鍵盤用速成（只打頭尾兩碼） */
+    val quick: Boolean = false,
 )
 
 object Layouts {
     fun build(s: KeyboardState): Layout = when (s.mode) {
-        Mode.ABC -> if (s.lang == Lang.ZHUYIN) zhuyin(s) else abc(s)
-        Mode.SYM1 -> sym(s, "1234567890", "@#$" + "_&-+()/", if (s.lang == Lang.ZHUYIN) quotes(s) else keys(s, "*\"':;!?"), Kind.TO_SYM2)
+        Mode.ABC -> when (s.lang) { Lang.ZHUYIN -> zhuyin(s); Lang.CANGJIE -> cangjie(s); Lang.ENGLISH -> abc(s) }
+        Mode.SYM1 -> sym(s, "1234567890", "@#$" + "_&-+()/", if (s.lang.chinese) quotes(s) else keys(s, "*\"':;!?"), Kind.TO_SYM2)
         Mode.SYM2 -> sym(s, "~`|•√π÷×§…", "£¢€¥^°={}\\", keys(s, "%<>[]©✓"), Kind.TO_SYM1)
         Mode.CALC -> calc()
         Mode.PANEL -> panel(s)
@@ -77,7 +86,7 @@ object Layouts {
             val h = hints[i]
             // 英文字母可以再往旁邊滑，選大寫
             val more = if (h[0] in 'a'..'z') listOf(h, h.uppercase()) else listOf(s.conv(h))
-            Key(Kind.ZHUYIN, c.toString(), more = more, showHint = true)
+            Key(Kind.CODE, c.toString(), more = more, showHint = true)
         }
         fun each(x: String) = x.map { it.toString() }
         return Layout(10f, listOf(
@@ -87,7 +96,26 @@ object Layouts {
             row("ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ", each("zxcvbnm") + listOf("…", "!", "?").map { if (it == "…" && s.full) "……" else it }),
             listOf(
                 Key(Kind.TO_SYM1, w = 1.45f), punctuation(s), Key(Kind.GLOBE),
-                Key(Kind.SPACE, " ", 3.05f), Key(Kind.ZHUYIN, "ㄦ"), Key(Kind.DELETE), Key(Kind.ENTER, w = 1.5f),
+                Key(Kind.SPACE, " ", 3.05f), Key(Kind.CODE, "ㄦ"), Key(Kind.DELETE), Key(Kind.ENTER, w = 1.5f),
+            ),
+        ))
+    }
+
+    /** 倉頡：最上排是數字，其餘位置與英文鍵盤相同，比照 Gboard。按 ⇧ 之後暫時變成大寫英文。 */
+    private fun cangjie(s: KeyboardState): Layout {
+        fun row(letters: String) = letters.map { c ->
+            if (s.shift == Shift.OFF) Key(Kind.CODE, Radicals.of(c).toString(), more = listOf(c.toString(), c.uppercase()), showHint = true)
+            else t(c.uppercase())
+        }
+        val marks = if (s.full) listOf("、", "？", "！", "：", "；", "「」", "『』", "……") else listOf(",", "?", "!", ":", ";", "'", "\"", "()")
+        return Layout(10f, listOf(
+            "1234567890".map { t(it.toString()) },
+            row("qwertyuiop"),
+            row("asdfghjkl"),
+            listOf(Key(Kind.SHIFT, w = 1.5f)) + row("zxcvbnm") + Key(Kind.DELETE, w = 1.5f),
+            listOf(
+                Key(Kind.TO_SYM1, w = 1.5f), t(s.conv(",")).copy(tinted = true, face = true), Key(Kind.GLOBE),
+                Key(Kind.SPACE, " ", 4f), t(s.conv("."), marks).copy(tinted = true), Key(Kind.ENTER, w = 1.5f),
             ),
         ))
     }

@@ -65,7 +65,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var scale = 1f
     private var landscape = false
     /** 按鍵區高度。同一種語言的各個版面等高，切到符號頁時畫面不會跳動。 */
-    val areaH get() = (if (landscape) 160 else if (state.lang == Lang.ZHUYIN) 262 else 224) * d * scale
+    val areaH get() = (if (landscape) 160 else if (state.lang.chinese) 262 else 224) * d * scale
     val rowH get() = areaH / layout.rows.size
     val stripH = 58 * d
     /** 有候選字時，工具列讓給候選字 */
@@ -161,7 +161,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val down = !secret && touches.any { !it.done && it.slot.key === k }
         val toSymbols = k.kind == Kind.TO_SYM1 && state.mode == Mode.CALC
         val action = k.kind == Kind.ENTER
-        val plain = !k.stacked && !k.tinted && (toSymbols || k.kind == Kind.TO_CALC || k.kind == Kind.TEXT || k.kind == Kind.SPACE || k.kind == Kind.ZHUYIN || k.kind == Kind.GLOBE)
+        val plain = !k.stacked && !k.tinted && (toSymbols || k.kind == Kind.TO_CALC || k.kind == Kind.TEXT || k.kind == Kind.SPACE || k.kind == Kind.CODE || k.kind == Kind.GLOBE)
         val pill = action || (k.kind == Kind.TO_SYM1 && !toSymbols) || k.kind == Kind.TO_ABC
         val round = if (pill) min(f.height() / 2, 24 * d) else 8 * d
         fill.color = palette.shadow
@@ -184,6 +184,9 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             Kind.TEXT -> if (k.stacked) {
                 label(c, k.more[0], cx, r.top + r.height() * .28f, 21 * d, r.width(), fg)
                 label(c, k.text, cx, r.top + r.height() * .70f, 21 * d, r.width(), fg)
+            } else if (k.face) {
+                Icons.draw(c, Icons.Icon.KAOMOJI, cx, r.top + r.height() * .27f, 15 * d, fg)
+                label(c, k.text, cx, r.top + r.height() * .70f, 21 * d, r.width(), fg)
             } else {
                 if (k.showHint) {
                     text.typeface = Typeface.DEFAULT
@@ -193,7 +196,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 }
                 label(c, k.text, cx, cy + (if (k.showHint) 2 * d else 0f), if (k.text.length > 2) 17 * d else if (state.mode == Mode.CALC && k.text[0].isDigit()) 28 * d else 22 * d, r.width() - 4 * d, fg)
             }
-            Kind.ZHUYIN -> {
+            Kind.CODE -> {
                 if (k.showHint) {
                     text.typeface = Typeface.DEFAULT
                     text.color = palette.hint
@@ -203,7 +206,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 if (k.text[0] in "ˊˇˋ˙") tone(c, k.text, cx, cy + 2 * d, fg)
                 else label(c, k.text, cx, cy + (if (k.showHint) 3 * d else 0f), 20 * d, r.width() - 4 * d, fg)
             }
-            Kind.SPACE -> if (state.mode == Mode.ABC) label(c, if (state.lang == Lang.ZHUYIN) "注音" else "English", cx, cy, 13 * d, r.width() - 6 * d, palette.hint) else icon(Icons.Icon.SPACE)
+            Kind.SPACE -> if (state.mode == Mode.ABC) label(c, if (state.quick && state.lang == Lang.CANGJIE) "速成" else state.lang.label, cx, cy, 13 * d, r.width() - 6 * d, palette.hint) else icon(Icons.Icon.SPACE)
             Kind.SHIFT -> Icons.draw(
                 c, when (state.shift) { Shift.OFF -> Icons.Icon.SHIFT; Shift.ON -> Icons.Icon.SHIFT_ON; Shift.LOCK -> Icons.Icon.SHIFT_LOCK },
                 cx, cy, 21 * d, if (state.shift == Shift.OFF) fg else palette.accent,
@@ -212,7 +215,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             Kind.ENTER -> if (enterLabel.isEmpty()) icon(Icons.Icon.ENTER) else label(c, enterLabel, cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.GLOBE -> icon(Icons.Icon.GLOBE)
             Kind.WIDTH -> drawWidthKey(c, cx, cy)
-            Kind.TO_ABC -> label(c, if (state.lang == Lang.ZHUYIN) "返回" else "ABC", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_ABC -> label(c, if (state.lang.chinese) "返回" else "ABC", cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.TO_SYM1 -> label(c, if (toSymbols) "!?#" else "?123", cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.TO_SYM2 -> label(c, "=\\<", cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.TO_CALC -> { label(c, "1 2", cx, cy - 7 * d, 14 * d, r.width(), fg); label(c, "3 4", cx, cy + 7 * d, 14 * d, r.width(), fg) }
@@ -372,7 +375,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             Kind.SHIFT -> { t.done = true; host.onKey(s.key) }
             Kind.DELETE -> { host.onKey(s.key); repeatDelete(t, 0) }
             Kind.GLOBE -> later(t, 420) { t.done = true; host.onGlobeLong() }
-            Kind.TEXT, Kind.ZHUYIN -> if (s.key.more.isNotEmpty()) later(t, 330) { openPopup(t) }
+            Kind.TEXT, Kind.CODE -> if (s.key.face) later(t, 420) { t.done = true; host.onTool(Tool.KAOMOJI) } else if (s.key.more.isNotEmpty()) later(t, 330) { openPopup(t) }
             else -> {}
         }
     }

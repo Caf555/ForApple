@@ -37,7 +37,7 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         override fun wantsCapital() = false
     }
     private lateinit var root: KeyboardRoot
-    private val ctl = Controller(sink, Composer(lazy { ZhuyinTest.lex }, UserWords(null))) { refresh() }
+    private val ctl = Controller(sink, mapOf(Lang.ZHUYIN to Composer(lazy { ZhuyinTest.lex }, UserWords(null)), Lang.CANGJIE to CangjieTest.composer())) { refresh() }
     private fun refresh() { if (::root.isInitialized) root.show(ctl.state, ctl.compose) }
 
     override fun onKey(key: Key) { if (key.kind == Kind.ENTER) root.animals.cheer(); ctl.press(key, now) }
@@ -151,6 +151,21 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         open { theme = 2 }; shot("37_sym_zh_dark", 400)
         ctl.press(Key(Kind.TO_CALC), now); shot("38_calc", 400); down("5"); shot("39_calc_press", 96); up("5")
         open { theme = 1 }; shot("40_calc_light", 400)
+    }
+
+    @Test fun 倉頡畫面() {
+        ctl.wantLang = Lang.CANGJIE; ctl.start(Mode.ABC, Field.TEXT, true)
+        open(enter = "") { theme = 2 }; shot("50_cangjie", 400)
+        for (ch in "人戈日") tap(ch.toString(), 48)
+        down("口"); shot("51_cangjie_typing", 96); up("口"); at { it.kind == Kind.SPACE }.let { (x, y) -> click(x, y) }
+        assertEquals("倉", typed.toString()); shot("52_cangjie_suggest", 900)
+        ctl.dismissSuggestions(); for (ch in "日重一") tap(ch.toString(), 48); shot("53_cangjie_wild", 900)
+        ctl.press(Key(Kind.DELETE), now); ctl.press(Key(Kind.DELETE), now); ctl.press(Key(Kind.DELETE), now); frame(16)
+        val n = typed.length
+        down("，"); ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS); frame(16)
+        assertEquals(Mode.PANEL, ctl.state.mode); assertEquals("長按不該打出逗號", n, typed.length)
+        root.keys.cancelTouches(); ctl.press(Key(Kind.TO_ABC), now); ctl.press(Key(Kind.SHIFT), now); shot("54_cangjie_shift", 300)
+        open { theme = 1; animalLeft = true }; ctl.press(Key(Kind.SHIFT), now); ctl.configure(Lang.entries.toSet(), true); shot("55_quick_light", 300)
     }
 
     @Test fun 數字模式的符號條可以點也可以捲() {

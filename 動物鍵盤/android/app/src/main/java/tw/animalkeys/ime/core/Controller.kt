@@ -1,7 +1,7 @@
 package tw.animalkeys.ime.core
 
 import tw.animalkeys.ime.zhuyin.Compose
-import tw.animalkeys.ime.zhuyin.Composer
+import tw.animalkeys.ime.zhuyin.Typer
 
 /** 真正把文字送進 App 的一端。測試時可以換成假的。 */
 interface Sink {
@@ -19,12 +19,16 @@ interface Sink {
 }
 
 /** 鍵盤的「大腦」：收到按鍵後決定送出什麼、版面怎麼換。 */
-class Controller(private val sink: Sink, private val composer: Composer? = null, private val changed: () -> Unit) {
+class Controller(private val sink: Sink, private val typers: Map<Lang, Typer> = emptyMap(), private val changed: () -> Unit) {
+    /** 目前語言的組字引擎，英文沒有 */
+    private val composer get() = typers[state.lang]
     var state = KeyboardState()
         private set(v) { if (field != v) { field = v; changed() } }
     var autoCap = true
     /** 使用者偏好的語言；密碼、網址等欄位會暫時改用英文，不影響這個值。 */
     var wantLang = Lang.ENGLISH
+    /** 地球鍵會輪流切換的語言 */
+    private var langs = CYCLE.filter { it == Lang.ENGLISH || it in typers }
     val compose get() = composer?.view ?: Compose()
     val composing get() = composer?.composing == true
     private var lastShift = -1000L
@@ -32,12 +36,20 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
     private var shiftIsAuto = false
 
     /** 使用者在一般欄位選的全／半形。密碼、網址欄位一律先用半形，離開後恢復。 */
-    private val wantFull = mutableMapOf(Lang.ZHUYIN to true, Lang.ENGLISH to false)
+    private val wantFull = Lang.entries.associateWith { it.chinese }.toMutableMap()
     private var allowFull = true
     private var secret = false
 
+    /** 套用設定頁的選項。英文一定保留。 */
+    fun configure(enabled: Set<Lang>, quick: Boolean) {
+        langs = CYCLE.filter { it == Lang.ENGLISH || (it in enabled && it in typers) }
+        if (wantLang !in langs) wantLang = langs.first()
+        if (state.lang !in langs) { abandon(); state = state.copy(lang = wantLang, mode = Mode.ABC, full = allowFull && wantFull.getValue(wantLang)) }
+        state = state.copy(quick = quick)
+    }
+
     fun start(mode: Mode, field: Field, fullAlnum: Boolean, secret: Boolean = false) {
-        composer?.reset()
+        typers.values.forEach { it.reset() }
         val plain = !secret && field == Field.TEXT
         this.secret = secret
         val lang = if (plain) wantLang else Lang.ENGLISH
@@ -48,10 +60,11 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
     }
 
     private fun switchLang() {
-        if (secret) return sink.nextKeyboard()
-        val lang = if (state.lang == Lang.ENGLISH && composer != null) Lang.ZHUYIN else Lang.ENGLISH
+        if (secret || langs.size < 2) return sink.nextKeyboard()
+        composer?.forgetTail()
+        val lang = langs[(langs.indexOf(state.lang) + 1) % langs.size]
         if (state.field == Field.TEXT) wantLang = lang
-        state = state.copy(lang = lang, mode = Mode.ABC, shift = Shift.OFF, full = wantFull.getValue(lang) && (allowFull || lang == Lang.ZHUYIN))
+        state = state.copy(lang = lang, mode = Mode.ABC, shift = Shift.OFF, full = wantFull.getValue(lang) && (allowFull || lang.chinese))
         refreshCapital()
     }
 
@@ -65,8 +78,11 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
     /** 把組到一半的字送出去。 */
     fun flush() { if (composing) sendComposed(composer!!.commitShown()) }
 
-    /** 輸入框換了或鍵盤收起：畫面上的字原樣留下，不再重送，以免訊息送出後又冒出舊字。 */
-    fun abandon() { if (composing) sink.finishCompose(); composer?.reset(); changed() }
+    /** 輸入框換了或鍵盤收起：畫面上的字原樣留下，不再重送，以免訊息送出後又冒出舊字。沒打完的倉頡碼則清掉。 */
+    fun abandon() {
+        if (composing) { if (!composer!!.keepOnAbandon) sink.compose(""); sink.finishCompose() }
+        composer?.reset(); changed()
+    }
 
     fun pick(i: Int) { composer?.let { sendComposed(it.pick(i)) } }
     fun focus(i: Int) { composer?.let { it.setFocus(i); changed() } }
@@ -82,7 +98,7 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
         if (composing && cs >= 0) {
             if (start == end && start in cs until ce) {
                 val i = (start - cs).coerceAtMost(composer!!.view.segments.lastIndex)
-                if (composer.view.focus != i) { composer.setFocus(i); changed() }
+                if (composer!!.view.focus != i) { composer!!.setFocus(i); changed() }
             } else if (start < cs || end > ce) {
                 // 游標跑到別處：剛才的字已經在輸入框裡，直接定下來
                 sink.finishCompose(); composer!!.reset(); changed()
@@ -94,20 +110,20 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
     fun press(key: Key, now: Long) {
         // 組字中：空白、刪除、確認鍵先交給組字處理，其他按鍵則先送出目前的字
         if (composing) when (key.kind) {
-            Kind.ZHUYIN, Kind.SHIFT, Kind.BLANK, Kind.SIDE -> {}
+            Kind.CODE, Kind.SHIFT, Kind.BLANK, Kind.SIDE -> {}
             Kind.SPACE -> return sendComposed(composer!!.space())
             Kind.DELETE -> { composer!!.delete(); return sendComposed("") }
             Kind.ENTER -> return sendComposed(composer!!.commitShown())
             else -> flush()
         }
         when (key.kind) {
-            Kind.ZHUYIN -> { val c = composer ?: return; sendComposed(c.type(key.text[0])); return }
+            Kind.CODE -> { val c = composer ?: return; sendComposed(c.type(key.text[0])); return }
             Kind.DELETE, Kind.ENTER, Kind.SPACE, Kind.TEXT -> composer?.forgetTail()
             else -> composer?.dismiss()
         }
         if (composer != null) changed()
         when (key.kind) {
-            Kind.ZHUYIN -> {}
+            Kind.CODE -> {}
             Kind.TEXT -> type(key.text)
             Kind.SPACE -> sink.commit(key.text)
             Kind.SHIFT -> shift(now)
@@ -161,4 +177,6 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
         shiftIsAuto = cap
         state = state.copy(shift = if (cap) Shift.ON else Shift.OFF)
     }
+
+    private companion object { val CYCLE = listOf(Lang.ZHUYIN, Lang.CANGJIE, Lang.ENGLISH) }
 }

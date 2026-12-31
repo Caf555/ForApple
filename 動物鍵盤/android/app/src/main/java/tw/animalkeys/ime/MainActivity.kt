@@ -102,9 +102,15 @@ class MainActivity : Activity() {
         toggle("英文句首自動大寫", null, prefs.autoCap) { prefs.autoCap = it }
         toggle("全形時，英文與數字也用全形", "關閉後只有標點變全形", prefs.fullAlnum) { prefs.fullAlnum = it }
 
-        title("注音")
+        title("語言")
+        toggle("注音", null, prefs.useZhuyin) { prefs.useZhuyin = it }
+        toggle("倉頡", "關閉不用的語言，地球鍵切換時就會略過", prefs.useCangjie) { prefs.useCangjie = it }
+        choice("倉頡碼表", listOf("三代", "五代"), prefs.cangjie) { prefs.cangjie = it }
+        choice("倉頡打法", listOf("倉頡", "速成"), if (prefs.quick) 1 else 0) { prefs.quick = it == 1 }
+
+        title("選字")
         toggle("聯想詞", "送出文字後，建議接下來的字", prefs.suggest) { prefs.suggest = it }
-        toggle("記住我常選的字詞", "只存在這支手機裡", prefs.learn) { prefs.learn = it }
+        toggle("記住我常選的字詞", "用於注音，只存在這支手機裡", prefs.learn) { prefs.learn = it }
         button {
             AlertDialog.Builder(this).setMessage("要清除鍵盤學過的所有字詞嗎？清除後無法復原。")
                 .setPositiveButton("清除") { _, _ -> learnedFile(this).delete(); applied(); Toast.makeText(this, "已清除", Toast.LENGTH_SHORT).show() }
@@ -112,11 +118,11 @@ class MainActivity : Activity() {
         }.also { mark(it, "清除學習資料", false) }
 
         title("操作方法")
-        text("• 地球鍵：切換注音與英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按按鍵：輸入右上角的數字、字母或符號\n• 注音的逗號鍵：點一下是逗號，長按是句號與其他標點\n• 計算機式的數字鍵：按 ?123，再按「1234」\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按上方工具列的「全／半」：切換全形與半形", 15f)
+        text("• 地球鍵：輪流切換注音、倉頡、英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按按鍵：輸入右上角的數字、字母或符號\n• 注音的逗號鍵：點一下是逗號，長按是句號與其他標點\n• 倉頡：打完碼按空白鍵，送出第一個字；「重」是萬用字元，忘記的碼用它代替，例如「日重一」\n• 速成：只打頭尾兩碼，再選字\n• 計算機式的數字鍵：按 ?123，再按「1234」\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按上方工具列的「全／半」：切換全形與半形", 15f)
 
         title("關於")
         val v = packageManager.getPackageInfo(packageName, 0).versionName
-        text("版本 $v\n倉頡與其他動物會在後續版本加入。\n注音詞庫來自「小麥注音」（MIT 授權）。", 14f, color = pal.hint)
+        text("版本 $v\n其他動物會在後續版本加入。\n注音詞庫來自「小麥注音」，倉頡碼表來自「倉頡三代補完計畫」與「倉頡五代補完計劃」（皆為 MIT 授權）。", 14f, color = pal.hint)
         button {
             AlertDialog.Builder(this).setTitle("授權聲明").setMessage(assets.open("licenses.txt").bufferedReader().use { it.readText() })
                 .setPositiveButton("關閉", null).show()

@@ -81,7 +81,7 @@ class ControllerTest {
         }
         for (s in states) {
             val l = Layouts.build(s)
-            assertEquals(if (s.mode == Mode.ABC && s.lang == Lang.ZHUYIN) 5 else 4, l.rows.size)
+            assertEquals(if (s.mode == Mode.ABC && s.lang.chinese) 5 else 4, l.rows.size)
             for (r in l.rows) assertTrue("$s 超寬", r.sumOf { it.w.toDouble() } <= l.cols + .01)
             val all = l.rows.flatten()
             assertTrue("$s 沒有刪除鍵", all.any { it.kind == Kind.DELETE })
@@ -121,7 +121,7 @@ class ControllerTest {
 
     // ------------------------------------------------------------ 注音
 
-    private fun zhuyin() = Controller(f, Composer(lazy { ZhuyinTest.lex }, UserWords(null))) {}.apply { wantLang = Lang.ZHUYIN; start(Mode.ABC, Field.TEXT, true) }
+    private fun zhuyin() = Controller(f, mapOf(Lang.ZHUYIN to Composer(lazy { ZhuyinTest.lex }, UserWords(null)))) {}.apply { wantLang = Lang.ZHUYIN; start(Mode.ABC, Field.TEXT, true) }
     private fun Controller.tap(s: String) = s.forEach { ch ->
         now += 200
         press(Layouts.build(state).rows.flatten().first { if (ch == ' ') it.kind == Kind.SPACE else it.text == ch.toString() }, now)
@@ -132,7 +132,7 @@ class ControllerTest {
         val rows = Layouts.build(KeyboardState(lang = Lang.ZHUYIN, full = true)).rows
         assertEquals(listOf("ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ", "ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ", "ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ", "ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ"), rows.take(4).map { r -> r.joinToString("") { it.text } })
         assertEquals(listOf("1234567890", "qwertyuiop", "asdfghjkl：", "zxcvbnm……！？"), rows.take(4).map { r -> r.joinToString("") { it.more[0] } })
-        assertEquals(listOf(Kind.TO_SYM1, Kind.TEXT, Kind.GLOBE, Kind.SPACE, Kind.ZHUYIN, Kind.DELETE, Kind.ENTER), rows[4].map { it.kind })
+        assertEquals(listOf(Kind.TO_SYM1, Kind.TEXT, Kind.GLOBE, Kind.SPACE, Kind.CODE, Kind.DELETE, Kind.ENTER), rows[4].map { it.kind })
         assertEquals("，" to "。", rows[4][1].let { it.text to it.more[0] }); assertEquals("ㄦ", rows[4][4].text)
         assertEquals(10.0, rows[4].sumOf { it.w.toDouble() }, .01)
     }

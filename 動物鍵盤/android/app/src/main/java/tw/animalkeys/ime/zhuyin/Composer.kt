@@ -12,7 +12,7 @@ data class Compose(
  * 注音組字：把打進來的符號切成音節，組成最合理的句子，並處理改選、學習與聯想。
  * 不依賴 Android，可以直接測試。
  */
-class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
+class Composer(source: Lazy<Lexicon>, private val user: UserWords, private val next: Suggester = Suggester(source, user)) : Typer {
     /** 詞庫在背景載入，第一次真的打注音時才需要等它 */
     private val lex by source
 
@@ -24,22 +24,19 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
     /** 每個位置之前的最佳路徑 */
     private var back: Array<Choice?> = arrayOf(null)
     private var words: List<Word> = emptyList()
-    private var suggestions: List<String> = emptyList()
     private var hasSentence = false
-    /** 最近送出的文字，用來找聯想詞 */
-    private var tail = ""
     /** 密碼或無痕欄位不學習 */
     var learning = true
-    var suggest = true
 
-    val composing get() = syl.isNotEmpty()
-    var view = Compose(); private set
+    override val keepOnAbandon get() = true
+    override val composing get() = syl.isNotEmpty()
+    override var view = Compose(); private set
 
     // ------------------------------------------------------------ 輸入
 
     /** 打一個注音符號。回傳需要先送出的文字（句子太長時），通常是空字串。 */
-    fun type(c: Char): String {
-        suggestions = emptyList()
+    override fun type(c: Char): String {
+        next.clear()
         val last = syl.lastOrNull()
         val joined = last?.plus(c)?.takeIf { it.tone != 0 || lex.isPrefix(it) }
         var out = ""
@@ -56,7 +53,7 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
         return out
     }
 
-    fun delete() {
+    override fun delete() {
         if (syl.isEmpty()) return
         val last = syl.removeAt(syl.lastIndex)
         last.minus()?.let { syl += it }
@@ -66,7 +63,7 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
     }
 
     /** 空白鍵：先當一聲；已經有聲調或音節沒打完時，送出整句。 */
-    fun space(): String {
+    override fun space(): String {
         val last = syl.lastOrNull() ?: return ""
         if (last.tone == 0 && lex.isValid(last) && focus < 0) {
             syl[syl.lastIndex] = last.copy(tone = 1, soft = true)
@@ -77,20 +74,20 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
         return finish(sentence())
     }
 
-    fun setFocus(i: Int) { if (composing) { focus = if (i == focus || i !in syl.indices) -1 else i; refresh() } }
+    override fun setFocus(i: Int) { if (composing) { focus = if (i == focus || i !in syl.indices) -1 else i; refresh() } }
 
     /** 左右移動改選位置。 */
-    fun moveFocus(step: Int) {
+    override fun moveFocus(step: Int) {
         if (!composing) return
         focus = if (focus < 0) (if (step < 0) syl.lastIndex else 0) else (focus + step).coerceIn(0, syl.lastIndex)
         refresh()
     }
 
     /** 選第 [i] 個候選。回傳要送出的文字；還沒選完時是空字串。 */
-    fun pick(i: Int): String {
+    override fun pick(i: Int): String {
         if (!composing) {
-            val s = suggestions.getOrNull(i) ?: return ""
-            remember(s); refresh()
+            val s = next.list.getOrNull(i) ?: return ""
+            next.remember(s); refresh()
             return s
         }
         var k = i
@@ -106,12 +103,12 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
     }
 
     /** 送出目前看到的內容（按 Enter、標點或切換鍵盤時）。 */
-    fun commitShown(): String = if (composing) finish(shown()) else ""
+    override fun commitShown(): String = if (composing) finish(shown()) else ""
 
-    fun reset() { memo.clear(); syl.clear(); fixed.clear(); focus = -1; tail = ""; suggestions = emptyList(); refresh() }
-    fun dismiss() { suggestions = emptyList(); if (!composing) refresh() }
+    override fun reset() { memo.clear(); syl.clear(); fixed.clear(); focus = -1; next.forget(); refresh() }
+    override fun dismiss() { next.clear(); if (!composing) refresh() }
     /** 游標移動或刪除後，前文已經不可靠。 */
-    fun forgetTail() { tail = ""; dismiss() }
+    override fun forgetTail() { next.forget(); dismiss() }
 
     // ------------------------------------------------------------ 組句
 
@@ -123,7 +120,7 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
         solve()
         if (!composing) {
             words = emptyList(); hasSentence = false
-            view = Compose(candidates = suggestions, suggesting = suggestions.isNotEmpty())
+            view = Compose(candidates = next.list, suggesting = next.list.isNotEmpty())
             return
         }
         val at = focus.coerceAtLeast(0)
@@ -205,7 +202,7 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
     private fun sentence() = path(syl.size).joinToString("") { it.word.text }
 
     /** 輸入框裡顯示的內容：還沒打完的最後一個音節保留注音，避免畫面一直跳字。 */
-    fun shown(): String {
+    override fun shown(): String {
         if (syl.isEmpty()) return ""
         val open = syl.map { !lex.isValid(it) }
         if (open.all { it }) return syl.joinToString("") { it.raw() }
@@ -215,7 +212,7 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
 
     private fun Syllable.raw() = if (tone == 1) copy(tone = 0).toString() else toString()
 
-    // ------------------------------------------------------------ 送出、學習、聯想
+    // ------------------------------------------------------------ 送出、學習
 
     private fun finish(text: String): String {
         if (learning) {
@@ -233,7 +230,7 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
             }
         }
         syl.clear(); fixed.clear(); focus = -1; memo.clear()
-        remember(text)
+        next.remember(text)
         refresh()
         return text
     }
@@ -247,20 +244,6 @@ class Composer(source: Lazy<Lexicon>, private val user: UserWords) {
         val keep = fixed.filter { it.from >= n }.map { Choice(it.from - n, it.word) }
         fixed.clear(); fixed += keep
         return c.word.text
-    }
-
-    private fun remember(text: String) {
-        tail = (tail + text).takeLast(4)
-        suggestions = if (!suggest) emptyList() else {
-            val found = LinkedHashMap<String, Float>()
-            // 越長的前文越可靠，排前面
-            for (k in tail.length downTo 1) {
-                val add: (String, Float) -> Unit = { s, v -> found[s] = maxOf(found[s] ?: -99f, v + k * 3) }
-                lex.following(tail.takeLast(k), add)
-                user.following(tail.takeLast(k), add)
-            }
-            found.entries.filter { it.value > -5f }.sortedByDescending { it.value }.take(24).map { it.key }
-        }
     }
 
     private companion object { const val MAX = 20; const val PARTICLES = "嗎呢吧了啊喔啦" }

@@ -18,7 +18,13 @@ class Prefs(ctx: Context) {
     var fullAlnum by Bool("fullAlnum", true)
     var learn by Bool("learn", true)
     var suggest by Bool("suggest", true)
-    /** 上次使用的語言：0 注音、1 英文 */
+    var useZhuyin by Bool("useZhuyin", true)
+    var useCangjie by Bool("useCangjie", true)
+    /** 倉頡碼表：0 三代、1 五代 */
+    var cangjie by Num("cangjie", 0)
+    /** 速成：只打頭尾兩碼 */
+    var quick by Bool("quick", false)
+    /** 上次使用的語言（Lang 的順序） */
     var lang by Num("lang", 0)
     /** 0 簡約灰藍、1 貓咪暖色 */
     var tint by Num("tint", 0)

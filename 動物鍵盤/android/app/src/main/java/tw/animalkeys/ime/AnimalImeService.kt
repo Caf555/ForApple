@@ -13,9 +13,12 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import tw.animalkeys.ime.cangjie.CangjieComposer
+import tw.animalkeys.ime.cangjie.CangjieTable
 import tw.animalkeys.ime.core.*
 import tw.animalkeys.ime.zhuyin.Composer
 import tw.animalkeys.ime.zhuyin.Lexicon
+import tw.animalkeys.ime.zhuyin.Suggester
 import tw.animalkeys.ime.zhuyin.UserWords
 import java.io.File
 import java.nio.ByteBuffer
@@ -27,6 +30,8 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, CandidateView.
     private var root: KeyboardRoot? = null
     private lateinit var user: UserWords
     private lateinit var composer: Composer
+    private lateinit var cangjie: CangjieComposer
+    private lateinit var suggester: Suggester
     private lateinit var controller: Controller
     private var lastKind: Any? = null
 
@@ -34,10 +39,13 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, CandidateView.
         super.onCreate()
         prefs = Prefs(this)
         val lex = lazy { Lexicon(ByteBuffer.wrap(assets.open("zhuyin.bin").use { it.readBytes() })) }
-        thread(name = "lexicon") { lex.value }
+        val table = lazy { CangjieTable(ByteBuffer.wrap(assets.open("cangjie.bin").use { it.readBytes() })) }
+        thread(name = "lexicon") { if (prefs.useCangjie) table.value; lex.value }
         user = UserWords(learnedFile(this))
-        composer = Composer(lex, user)
-        controller = Controller(this, composer) { showState() }
+        suggester = Suggester(lex, user)
+        composer = Composer(lex, user, suggester)
+        cangjie = CangjieComposer(table, suggester)
+        controller = Controller(this, mapOf(Lang.ZHUYIN to composer, Lang.CANGJIE to cangjie)) { showState() }
         controller.wantLang = Lang.entries.getOrElse(prefs.lang) { Lang.ZHUYIN }
     }
 
@@ -53,8 +61,11 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, CandidateView.
         val f = FieldInfo.of(info)
         controller.autoCap = prefs.autoCap && !f.secret
         composer.learning = prefs.learn && !f.secret && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
-        composer.suggest = prefs.suggest && !f.secret
+        suggester.on = prefs.suggest && !f.secret
         if (user.stale()) user.reload()
+        cangjie.version = prefs.cangjie.coerceIn(0, 1)
+        cangjie.quick = prefs.quick
+        controller.configure(setOfNotNull(Lang.ZHUYIN.takeIf { prefs.useZhuyin }, Lang.CANGJIE.takeIf { prefs.useCangjie }), prefs.quick)
         val kind = Triple(f.mode, f.field, f.secret)
         if (!restarting || kind != lastKind) controller.start(f.mode, f.field, prefs.fullAlnum, f.secret)
         else controller.abandon()
