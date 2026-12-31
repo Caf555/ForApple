@@ -38,7 +38,7 @@ abstract class Toon : Animal {
 
     /**
      * 會伸出去碰按鍵的部位（手、舌頭、觸手、脖子），行為像橡皮筋：
-     * 彈出去 → 繃緊停住 → 放開後越縮越快 → 回到原位時抖幾下。
+     * 彈出去 → 繃緊停住 → 放開後越縮越快 → 回到原位時輕輕抖一下。
      * [x]、[y] 是相對於休息位置的座標。
      */
     protected inner class Limb(val side: Int, private val tauOut: Float, private val slow: Float, private val rest: () -> Pair<Float, Float>) {
@@ -93,7 +93,7 @@ abstract class Toon : Animal {
                 val t = (now - homeAt).toFloat()
                 if (t > 480) { homeAt = -1; x = 0f; y = 0f; return }
                 val n = hypot(bx, by).coerceAtLeast(.01f)
-                val a = (n * .06f).coerceAtMost(6.5f * spot.u) * exp(-t / 115) * sin(t / 26)
+                val a = (n * .06f).coerceAtMost(6.5f * spot.u) * exp(-t / 55) * sin(t / 26)
                 x = -bx / n * a; y = -by / n * a
                 return
             }
@@ -232,7 +232,7 @@ abstract class Toon : Animal {
 
     /**
      * 計算一條從 (sx,sy) 到 (px,py) 的橡皮筋。[base]、[tip] 是兩端的粗細；
-     * 拉得越長中段越細（體積不變），[bow] 是整體彎度，[wave] 是抖動幅度。
+     * 拉得越長中段越細（體積不變），[bow] 是整體彎度，[wave] 是抖動幅度（整條只有一個彎，多了會顯得刻意）。
      */
     protected fun band(sx: Float, sy: Float, px: Float, py: Float, base: Float, tip: Float, bow: Float, wave: Float, phase: Float, stretch: Float) {
         val dx = px - sx; val dy = py - sy
@@ -241,7 +241,7 @@ abstract class Toon : Animal {
         val thin = 1 - .74f * stretch
         for (i in 0..SEG) {
             val k = i / SEG.toFloat()
-            val o = bow * 4 * k * (1 - k) + wave * sin(k * 9.4f + phase) * sin(k * PI.toFloat())
+            val o = bow * 4 * k * (1 - k) + wave * .8f * sin(k * 3.1f + phase) * sin(k * PI.toFloat())
             bx[i] = sx + dx * k + nx * o; by[i] = sy + dy * k + ny * o
             val even = base + (tip - base) * k
             // 兩端連著身體與手掌，拉不細；中段最細

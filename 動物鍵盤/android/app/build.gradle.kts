@@ -16,8 +16,8 @@ android {
         applicationId = "tw.animalkeys.ime"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.4.2"
+        versionCode = 9
+        versionName = "0.4.3"
     }
     signingConfigs {
         if (keyFile.exists()) create("release") {
