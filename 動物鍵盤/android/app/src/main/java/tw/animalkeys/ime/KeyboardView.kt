@@ -12,7 +12,7 @@ import tw.animalkeys.ime.core.*
 import kotlin.math.abs
 import kotlin.math.min
 
-enum class Tool { SETTINGS, SYMBOLS, KAOMOJI, HIDE }
+enum class Tool { SETTINGS, SYMBOLS, KAOMOJI, WIDTH, HIDE }
 
 /** 畫按鍵並處理觸控。動物畫在另一層，不會拖慢這裡。 */
 @SuppressLint("ViewConstructor")
@@ -53,8 +53,10 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var slotLeft = false
     private val touches = ArrayList<Touch>()
 
-    /** 所有版面的按鍵區總高度相同，換版面時畫面才不會跳動 */
-    var areaH = 220 * d; private set
+    private var scale = 1f
+    private var landscape = false
+    /** 按鍵區高度。同一種語言的各個版面等高，切到符號頁時畫面不會跳動。 */
+    val areaH get() = (if (landscape) 160 else if (state.lang == Lang.ZHUYIN) 262 else 224) * d * scale
     val rowH get() = areaH / layout.rows.size
     val stripH = 58 * d
     /** 有候選字時，工具列讓給候選字 */
@@ -65,8 +67,8 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private val bold = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val r = RectF()
 
-    fun configure(palette: Palette, areaH: Float, animalWidth: Float, animalLeft: Boolean, enterLabel: String, secret: Boolean) {
-        this.palette = palette; this.areaH = areaH; this.slotW = animalWidth; this.slotLeft = animalLeft
+    fun configure(palette: Palette, scale: Float, landscape: Boolean, animalWidth: Float, animalLeft: Boolean, enterLabel: String, secret: Boolean) {
+        this.palette = palette; this.scale = scale; this.landscape = landscape; this.slotW = animalWidth; this.slotLeft = animalLeft
         this.enterLabel = enterLabel; this.secret = secret
         setBackgroundColor(palette.bg)
         requestLayout(); relayout()
@@ -74,8 +76,10 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
 
     fun show(s: KeyboardState) {
         if (s == state) return
+        val taller = s.lang != state.lang
         state = s
         layout = Layouts.build(s)
+        if (taller) requestLayout()
         relayout()
     }
 
@@ -95,7 +99,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 val x1 = x + k.w * unit
                 // 觸控範圍延伸到邊緣，按鍵之間沒有死角
                 val hit = RectF(if (i == 0) 0f else x, y, if (i == row.lastIndex) width.toFloat() else x1, y + rowH)
-                val face = RectF(x + 2.4f * d, y + 3.5f * d, x1 - 2.4f * d, y + rowH - 4.5f * d)
+                val face = RectF(x + 2.3f * d, y + 3 * d, x1 - 2.3f * d, y + rowH - 3 * d)
                 x = x1
                 Slot(k, hit, face)
             }
@@ -114,12 +118,12 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         if (slotLeft) slotW to width.toFloat() else 0f to width - slotW
 
     private fun drawTools(c: Canvas) {
-        val icons = listOf(Icons.Icon.GEAR, Icons.Icon.SYMBOLS, Icons.Icon.KAOMOJI, Icons.Icon.HIDE)
+        val icons = listOf(Icons.Icon.GEAR, Icons.Icon.SYMBOLS, Icons.Icon.KAOMOJI, null, Icons.Icon.HIDE) // null 是全／半形
         val (a, b) = stripRange()
         val w = min((b - a) / icons.size, 64 * d)
         icons.forEachIndexed { i, ic ->
             val x = a + w * (i + .5f)
-            Icons.draw(c, ic, x, stripH / 2, 22 * d, palette.hint)
+            if (ic == null) drawWidthKey(c, x, stripH / 2) else Icons.draw(c, ic, x, stripH / 2, 22 * d, palette.hint)
         }
     }
 
@@ -145,25 +149,30 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val f = s.face
         val down = !secret && touches.any { !it.done && it.slot.key === k }
         val action = k.kind == Kind.ENTER
-        val plain = k.kind == Kind.TEXT || k.kind == Kind.SPACE || k.kind == Kind.ZHUYIN
+        val plain = !k.stacked && (k.kind == Kind.TEXT || k.kind == Kind.SPACE || k.kind == Kind.ZHUYIN || k.kind == Kind.GLOBE)
+        val pill = action || k.kind == Kind.TO_SYM1 || k.kind == Kind.TO_ABC
+        val round = if (pill) min(f.height() / 2, 24 * d) else 8 * d
         fill.color = palette.shadow
         r.set(f.left, f.top + 1.4f * d, f.right, f.bottom + 1.4f * d)
-        c.drawRoundRect(r, 7 * d, 7 * d, fill)
+        if (palette.shadow != 0) c.drawRoundRect(r, round, round, fill)
         fill.color = when {
-            action -> palette.accent
             down -> palette.pressed
+            action -> palette.action
             plain -> palette.key
             else -> palette.fn
         }
         r.set(f)
         if (down) r.offset(0f, 1.2f * d)
-        c.drawRoundRect(r, 7 * d, 7 * d, fill)
+        c.drawRoundRect(r, round, round, fill)
         val cx = r.centerX()
         val cy = r.centerY()
-        val fg = if (action) palette.onAccent else palette.text
+        val fg = if (action) palette.onAction else palette.text
         fun icon(i: Icons.Icon) = Icons.draw(c, i, cx, cy, 21 * d, fg)
         when (k.kind) {
-            Kind.TEXT -> {
+            Kind.TEXT -> if (k.stacked) {
+                label(c, k.more[0], cx, r.top + r.height() * .28f, 21 * d, r.width(), fg)
+                label(c, k.text, cx, r.top + r.height() * .70f, 21 * d, r.width(), fg)
+            } else {
                 if (k.showHint) {
                     text.typeface = Typeface.DEFAULT
                     text.color = palette.hint
@@ -176,11 +185,11 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 if (k.showHint) {
                     text.typeface = Typeface.DEFAULT
                     text.color = palette.hint
-                    text.textSize = 9.5f * d
-                    c.drawText(k.more[0], r.right - 6 * d, r.top + 10 * d, text)
+                    text.textSize = 12.5f * d
+                    c.drawText(k.more[0], r.right - 2.5f * d - text.measureText(k.more[0]) / 2, r.top + 12.5f * d, text)
                 }
-                if (k.text[0] in "ˊˇˋ˙") tone(c, k.text, cx, cy + d, fg)
-                else label(c, k.text, cx, cy + (if (k.showHint) 2.5f * d else 0f), 21 * d, r.width() - 4 * d, fg)
+                if (k.text[0] in "ˊˇˋ˙") tone(c, k.text, cx, cy + 2 * d, fg)
+                else label(c, k.text, cx, cy + (if (k.showHint) 3 * d else 0f), 20 * d, r.width() - 4 * d, fg)
             }
             Kind.SPACE -> if (state.mode == Mode.ABC) label(c, if (state.lang == Lang.ZHUYIN) "注音" else "English", cx, cy, 13 * d, r.width() - 6 * d, palette.hint) else icon(Icons.Icon.SPACE)
             Kind.SHIFT -> Icons.draw(
@@ -232,7 +241,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private fun tone(c: Canvas, s: String, x: Float, y: Float, color: Int) {
         text.typeface = bold
         text.color = color
-        text.textSize = 40 * d
+        text.textSize = 34 * d
         text.getTextBounds(s, 0, s.length, bounds)
         c.drawText(s, x + text.measureText(s) / 2 - bounds.exactCenterX(), y - bounds.exactCenterY(), text)
     }
@@ -246,8 +255,9 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val h = 46 * d
         val top = popupTop(t)
         r.set(t.popupLeft - 4 * d, top - 3 * d, t.popupLeft + w * items.size + 4 * d, top + h + 3 * d)
-        fill.color = palette.shadow
-        r.offset(0f, 2 * d); c.drawRoundRect(r, 11 * d, 11 * d, fill); r.offset(0f, -2 * d)
+        // 外圈用底色隔開，才不會和後面的按鍵混在一起
+        fill.color = palette.bg
+        r.inset(-3 * d, -3 * d); c.drawRoundRect(r, 14 * d, 14 * d, fill); r.inset(3 * d, 3 * d)
         fill.color = palette.key
         c.drawRoundRect(r, 11 * d, 11 * d, fill)
         items.forEachIndexed { i, s ->
@@ -324,12 +334,13 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             host.onTab(((x - a) / (b - a) * Symbols.tabs.size).toInt().coerceIn(0, Symbols.tabs.size - 1))
             return
         }
-        val w = min((b - a) / 4, 64 * d)
+        val w = min((b - a) / Tool.entries.size, 64 * d)
         when {
             x < a + w -> host.onTool(Tool.SETTINGS)
             x < a + w * 2 -> host.onTool(Tool.SYMBOLS)
             x < a + w * 3 -> host.onTool(Tool.KAOMOJI)
-            x < a + w * 4 -> host.onTool(Tool.HIDE)
+            x < a + w * 4 -> host.onTool(Tool.WIDTH)
+            x < a + w * 5 -> host.onTool(Tool.HIDE)
         }
     }
 

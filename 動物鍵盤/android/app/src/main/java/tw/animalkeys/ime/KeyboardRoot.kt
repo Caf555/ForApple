@@ -51,25 +51,28 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.H
     fun apply(prefs: Prefs, enterLabel: String, secret: Boolean) {
         val conf = resources.configuration
         val night = conf.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val palette = if (prefs.theme == 2 || (prefs.theme == 0 && night)) Palette.dark else Palette.light
+        val palette = Palette.of(prefs.tint == 1, prefs.theme == 2 || (prefs.theme == 0 && night))
         val landscape = conf.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val areaH = (if (landscape) 156 else 220) * d * prefs.height / 100f
         val on = prefs.effects != Effects.OFF
         val saving = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
         left = prefs.animalLeft
         accent = palette.accent
         setBackgroundColor(palette.bg)
         candidates.configure(palette, keys.stripH, if (on) SLOT * d else 0f, left)
-        keys.configure(palette, areaH, if (on) SLOT * d else 0f, left, enterLabel, secret)
+        keys.configure(palette, prefs.height / 100f, landscape, if (on) SLOT * d else 0f, left, enterLabel, secret)
         animals.visibility = if (on) VISIBLE else GONE
         animals.particles = prefs.effects == Effects.FULL && !saving
         animals.showCombo = prefs.combo
         animals.secret = secret
-        popup.layoutParams = popup.layoutParams.apply { height = keysHeight() }
-        candidates.layoutParams = candidates.layoutParams.apply { height = keysHeight() }
-        animals.layoutParams = animals.layoutParams.apply { height = keysHeight() }
+        matchHeight()
         placeAnimal()
         animals.wake()
+    }
+
+    /** 上面幾層和按鍵一樣高。 */
+    private fun matchHeight() {
+        val h = keysHeight()
+        for (v in listOf(candidates, animals, popup)) if (v.layoutParams.height != h) v.layoutParams = v.layoutParams.apply { height = h }
     }
 
     private fun keysHeight() = (keys.stripH + keys.areaH + 4 * d).toInt()
@@ -86,6 +89,7 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.H
 
     fun show(s: KeyboardState, c: Compose) {
         keys.show(s)
+        matchHeight()
         keys.stripBusy = c.active
         candidates.show(c)
     }

@@ -76,7 +76,7 @@ class CandidateView(ctx: Context, private val host: Host) : View(ctx) {
     private fun size(s: String): Float {
         text.typeface = Typeface.DEFAULT
         text.textSize = 20 * d
-        return (text.measureText(s) + 22 * d).coerceAtLeast(42 * d)
+        return (text.measureText(s) + 22 * d).coerceAtLeast(50 * d)
     }
 
     private fun layoutCells() {
@@ -140,7 +140,11 @@ class CandidateView(ctx: Context, private val host: Host) : View(ctx) {
         }
         if (!expanded) {
             c.save(); c.clipRect(left, rowTop, right, stripH); c.translate(left - scroll, 0f)
-            for (k in cells) if (k.r.right > scroll && k.r.left < scroll + right - left) drawCell(c, k, 0f)
+            for (k in cells) if (k.r.right > scroll && k.r.left < scroll + right - left) {
+                drawCell(c, k, 0f)
+                fill.color = palette.key
+                if (palette.dark && k.index > 0) c.drawRect(k.r.left - .5f * d, rowTop + 8 * d, k.r.left + .5f * d, stripH - 8 * d, fill)
+            }
             c.restore()
             if (scroll < maxScroll() - 1) { fill.color = palette.fn; c.drawRect(right, rowTop + 9 * d, right + d, stripH - 9 * d, fill) }
         }

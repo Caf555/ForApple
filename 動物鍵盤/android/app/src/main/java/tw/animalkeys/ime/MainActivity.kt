@@ -34,7 +34,7 @@ class MainActivity : Activity() {
         super.onCreate(b)
         prefs = Prefs(this)
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        pal = if (night) Palette.dark else Palette.light
+        pal = Palette.of(prefs.tint == 1, night)
         box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20.dp, 20.dp, 20.dp, 40.dp) }
         val scroll = ScrollView(this).apply { setBackgroundColor(pal.bg); addView(box); clipToPadding = false }
         scroll.setOnApplyWindowInsetsListener { v, i ->
@@ -92,7 +92,8 @@ class MainActivity : Activity() {
         toggle("連打計數", "快打時顯示「×30」", prefs.combo) { prefs.combo = it }
 
         title("外觀")
-        choice("顏色", listOf("跟隨手機", "淺色", "深色"), prefs.theme) { prefs.theme = it }
+        choice("配色", listOf("簡約灰藍", "貓咪暖色"), prefs.tint) { prefs.tint = it }
+        choice("明暗", listOf("跟隨手機", "淺色", "深色"), prefs.theme) { prefs.theme = it }
         slider()
 
         title("打字")
@@ -111,7 +112,7 @@ class MainActivity : Activity() {
         }.also { mark(it, "清除學習資料", false) }
 
         title("操作方法")
-        text("• 地球鍵：切換注音與英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按字母：輸入右上角的數字或符號\n• 長按逗號、句號：選其他標點\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按「全／半」鍵：切換全形與半形", 15f)
+        text("• 地球鍵：切換注音與英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按按鍵：輸入右上角的數字、字母或符號\n• 注音的逗號鍵：點一下是逗號，長按是句號與其他標點\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按上方工具列的「全／半」：切換全形與半形", 15f)
 
         title("關於")
         val v = packageManager.getPackageInfo(packageName, 0).versionName

@@ -367,7 +367,7 @@ class Cat : Animal {
     }
 
     override fun drawTrail(c: Canvas, u: Float, alpha: Float, variant: Int) {
-        fill.color = if (variant % 3 == 0) stripe else line
+        fill.color = if (variant % 2 == 0) stripe else orange // 深淺底色都看得清楚
         fill.alpha = (alpha * 225).toInt().coerceIn(0, 255)
         r.set(-4.2f * u, -.8f * u, 4.2f * u, 5.6f * u)
         c.drawOval(r, fill)

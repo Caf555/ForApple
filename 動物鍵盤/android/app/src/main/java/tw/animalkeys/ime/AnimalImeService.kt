@@ -93,6 +93,7 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, CandidateView.
             Tool.SETTINGS -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             Tool.SYMBOLS -> controller.openPanel(0)
             Tool.KAOMOJI -> controller.openPanel(Symbols.tabs.lastIndex)
+            Tool.WIDTH -> controller.press(Key(Kind.WIDTH), SystemClock.uptimeMillis())
             Tool.HIDE -> requestHideSelf(0)
         }
     }

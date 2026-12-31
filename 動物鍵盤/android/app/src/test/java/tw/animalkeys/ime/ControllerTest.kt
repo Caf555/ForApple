@@ -24,7 +24,7 @@ class ControllerTest {
     private val c = Controller(f) {}
     private var now = 10_000L
     private fun keys() = Layouts.build(c.state).rows.flatten()
-    private fun tap(k: Kind, gap: Long = 1000) { now += gap; c.press(keys().first { it.kind == k }, now) }
+    private fun tap(k: Kind, gap: Long = 1000) { now += gap; c.press(keys().firstOrNull { it.kind == k } ?: Key(k), now) }
     private fun tap(s: String) = s.forEach { ch -> now += 200; c.press(keys().first { it.text == ch.toString() }, now) }
 
     @Test fun 半形打字() { tap("hello"); tap(Kind.SPACE); tap("ok"); assertEquals("hello ok", f.out.toString()) }
@@ -106,6 +106,14 @@ class ControllerTest {
     }
     private fun Controller.tap(k: Kind) { now += 1000; press(Layouts.build(state).rows.flatten().first { it.kind == k }, now) }
 
+    @Test fun 注音版面和Gboard相同() {
+        val rows = Layouts.build(KeyboardState(lang = Lang.ZHUYIN, full = true)).rows
+        assertEquals(listOf("ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ", "ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ", "ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ", "ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ"), rows.take(4).map { r -> r.joinToString("") { it.text } })
+        assertEquals(listOf("1234567890", "qwertyuiop", "asdfghjkl：", "zxcvbnm……！？"), rows.take(4).map { r -> r.joinToString("") { it.more[0] } })
+        assertEquals(listOf(Kind.TO_SYM1, Kind.TEXT, Kind.GLOBE, Kind.SPACE, Kind.ZHUYIN, Kind.DELETE, Kind.ENTER), rows[4].map { it.kind })
+        assertEquals("，" to "。", rows[4][1].let { it.text to it.more[0] }); assertEquals("ㄦ", rows[4][4].text)
+        assertEquals(10.0, rows[4].sumOf { it.w.toDouble() }, .01)
+    }
     @Test fun 注音組字與送出() {
         val c = zhuyin(); c.tap("ㄋㄧˇㄏㄠˇ"); assertEquals("你好", f.under); assertEquals("", f.out.toString())
         c.tap("，"); assertEquals("你好，", f.out.toString()); assertFalse(c.composing)

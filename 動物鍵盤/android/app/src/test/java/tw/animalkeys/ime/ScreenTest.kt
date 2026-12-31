@@ -124,7 +124,7 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         assertTrue("密碼欄位按鍵後，按鍵區不該有任何變化", area(before).sameAs(area(after)))
         open(enter = "") { theme = 2 }
         ctl.press(Key(Kind.WIDTH), now); down("ｋ"); shot("09_dark_full", 96); up("ｋ")
-        down("。"); ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS); shot("10_popup", 200); up("。")
+        ctl.press(Key(Kind.GLOBE), now); frame(16); down("，"); ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS); shot("10_popup", 200); up("，")
         open { theme = 1; animalLeft = true }
         ctl.press(Key(Kind.WIDTH), now)
         ctl.press(Key(Kind.TO_SYM1), now); shot("11_sym1", 300)
@@ -137,15 +137,15 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
 
     @Test fun 注音畫面() {
         ctl.wantLang = Lang.ZHUYIN; ctl.start(Mode.ABC, Field.TEXT, true)
-        open(); val d = root.resources.displayMetrics.density
+        open { theme = 2 }; val d = root.resources.displayMetrics.density
         shot("30_zhuyin", 400)
-        for (ch in "ㄐㄧㄣㄊㄧㄢㄊㄧㄢㄑㄧˋㄏㄣˇㄏㄠ") tap(ch.toString(), 32)
+        for (ch in "ㄐㄧㄣㄊㄧㄢㄊㄧㄢㄑㄧˋㄏㄣˇㄏㄠ") tap(ch.toString(), 32); shot("30b_typing")
         down("ˇ"); shot("31_compose", 96); up("ˇ")
         frame(1500); click(100 * d, 8 * d); assertTrue(ctl.compose.focus >= 0); shot("32_focus", 200)
         click(root.width - 90 * d, 40 * d); shot("33_expanded", 200); assertTrue(root.candidates.expanded)
         click(root.width - 90 * d, 40 * d); ctl.press(Key(Kind.ENTER), now); shot("34_suggest", 200)
         assertEquals("今天天氣很好", typed.toString())
-        open { theme = 2; animalLeft = true }
+        open { theme = 1; animalLeft = true }
         ctl.dismissSuggestions(); for (ch in "ㄕˋ") tap(ch.toString(), 32); shot("35_dark", 800)
         ctl.flush(); ctl.dismissSuggestions(); ctl.press(Key(Kind.TO_SYM1), now); shot("36_sym_zh", 400)
     }

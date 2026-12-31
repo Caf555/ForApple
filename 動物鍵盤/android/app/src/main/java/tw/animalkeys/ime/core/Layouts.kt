@@ -12,6 +12,8 @@ data class Key(
     val w: Float = 1f,
     val more: List<String> = emptyList(),
     val showHint: Boolean = false,
+    /** 長按的第一個選項畫在主要文字的正上方（逗號／句號鍵）。 */
+    val stacked: Boolean = false,
 )
 
 /** [cols] 是一整排的總寬度；不足的排會置中。 */
@@ -60,30 +62,42 @@ object Layouts {
             row("qwertyuiop", "1234567890"),
             row("asdfghjkl", "@#$%&-+()"),
             listOf(Key(Kind.SHIFT, w = 1.5f)) + row("zxcvbnm", "*\"':;!?") + Key(Kind.DELETE, w = 1.5f),
-            bottom(s, Key(Kind.TO_SYM1, w = 1.4f), Key(Kind.GLOBE)),
+            bottom(s, Key(Kind.TO_SYM1, w = 1.5f), Key(Kind.GLOBE)),
         ))
     }
 
-    /** 標準（大千）排列，直的看就是 ㄅㄆㄇㄈ、ㄉㄊㄋㄌ……，和電腦鍵盤相同。 */
+    /** 標準（大千）排列，按鍵位置、角落符號與底排寬度比照 Gboard，換過來不必重新適應。 */
     private fun zhuyin(s: KeyboardState): Layout {
-        fun row(z: String, digits: String = "") = z.mapIndexed { i, c ->
-            Key(Kind.ZHUYIN, c.toString(), more = digits.getOrNull(i)?.let { listOf(it.toString()) } ?: emptyList(), showHint = i < digits.length)
+        fun row(z: String, hints: List<String>) = z.mapIndexed { i, c ->
+            val h = hints[i]
+            // 英文字母可以再往旁邊滑，選大寫
+            val more = if (h[0] in 'a'..'z') listOf(h, h.uppercase()) else listOf(s.conv(h))
+            Key(Kind.ZHUYIN, c.toString(), more = more, showHint = true)
         }
-        return Layout(11f, listOf(
-            row("ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦ", "1234567890-"),
-            row("ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ") + t(s.conv("?")),
-            row("ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ") + t(s.conv("!")),
-            row("ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ") + Key(Kind.DELETE),
-            bottom(s, Key(Kind.TO_SYM1, w = 1.4f), Key(Kind.GLOBE)).let { r -> r.map { if (it.kind == Kind.SPACE) it.copy(w = 4f) else it } },
+        fun each(x: String) = x.map { it.toString() }
+        return Layout(10f, listOf(
+            row("ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ", each("1234567890")),
+            row("ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ", each("qwertyuiop")),
+            row("ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ", each("asdfghjkl:")),
+            row("ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ", each("zxcvbnm") + listOf("…", "!", "?").map { if (it == "…" && s.full) "……" else it }),
+            listOf(
+                Key(Kind.TO_SYM1, w = 1.45f), punctuation(s), Key(Kind.GLOBE),
+                Key(Kind.SPACE, " ", 3.05f), Key(Kind.ZHUYIN, "ㄦ"), Key(Kind.DELETE), Key(Kind.ENTER, w = 1.5f),
+            ),
         ))
     }
+
+    /** 逗號、句號合在一鍵：點一下是逗號，長按是句號與其他標點。 */
+    private fun punctuation(s: KeyboardState) =
+        (if (s.full) t("，", listOf("。", "、", "？", "！", "：", "；", "「」", "……")) else t(",", listOf(".", "?", "!", ":", ";", "'", "\"", "()")))
+            .copy(stacked = true)
 
     private fun sym(s: KeyboardState, rows: List<String>, other: Kind): Layout {
         fun keys(r: String) = r.map { t(s.conv(it.toString())) }
         return Layout(10f, listOf(
             keys(rows[0]), keys(rows[1]),
             listOf(Key(other, w = 1.5f)) + keys(rows[2]) + Key(Kind.DELETE, w = 1.5f),
-            bottom(s, Key(Kind.TO_ABC, w = 1.4f), Key(Kind.TO_PANEL)),
+            bottom(s, Key(Kind.TO_ABC, w = 1.5f), Key(Kind.TO_PANEL)),
         ))
     }
 
@@ -100,11 +114,10 @@ object Layouts {
         }
         val dot = if (!s.full && s.mode == Mode.ABC && s.field != Field.TEXT)
             t(".", listOf(".com", ".com.tw", ".tw", ".net", ".org")) else period
-        return listOf(
-            first, second, left,
-            Key(Kind.SPACE, if (s.full) Width.full(" ", s.wideAlnum) else " ", 3f),
-            dot, Key(Kind.WIDTH, w = 1.1f), Key(Kind.ENTER, w = 1.5f),
-        )
+        // 全／半形鍵只放在符號頁；字母頁的底排和 Gboard 相同，改由上方工具列切換
+        val width = s.mode != Mode.ABC
+        return listOf(first, left, second, Key(Kind.SPACE, if (s.full) Width.full(" ", s.wideAlnum) else " ", if (width) 3f else 4f)) +
+            (if (width) listOf(Key(Kind.WIDTH)) else emptyList()) + listOf(dot, Key(Kind.ENTER, w = 1.5f))
     }
 
     private fun pad(a: String, b: String, last: List<Key>) = Layout(4f, listOf(

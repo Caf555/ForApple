@@ -20,6 +20,8 @@ class Prefs(ctx: Context) {
     var suggest by Bool("suggest", true)
     /** 上次使用的語言：0 注音、1 英文 */
     var lang by Num("lang", 0)
+    /** 0 簡約灰藍、1 貓咪暖色 */
+    var tint by Num("tint", 0)
     /** 0 跟隨手機、1 淺色、2 深色 */
     var theme by Num("theme", 0)
     /** 鍵盤高度百分比 */
