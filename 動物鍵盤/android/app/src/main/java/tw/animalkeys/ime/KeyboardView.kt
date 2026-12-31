@@ -53,28 +53,34 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var slotLeft = false
     private val touches = ArrayList<Touch>()
 
-    var rowH = 52 * d; private set
-    val stripH = 50 * d
+    /** 所有版面的按鍵區總高度相同，換版面時畫面才不會跳動 */
+    var areaH = 220 * d; private set
+    val rowH get() = areaH / layout.rows.size
+    val stripH = 58 * d
+    /** 有候選字時，工具列讓給候選字 */
+    var stripBusy = false
+        set(v) { if (field != v) { field = v; invalidate() } }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bold = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val r = RectF()
 
-    fun configure(palette: Palette, rowH: Float, animalWidth: Float, animalLeft: Boolean, enterLabel: String, secret: Boolean) {
-        this.palette = palette; this.rowH = rowH; this.slotW = animalWidth; this.slotLeft = animalLeft
+    fun configure(palette: Palette, areaH: Float, animalWidth: Float, animalLeft: Boolean, enterLabel: String, secret: Boolean) {
+        this.palette = palette; this.areaH = areaH; this.slotW = animalWidth; this.slotLeft = animalLeft
         this.enterLabel = enterLabel; this.secret = secret
         setBackgroundColor(palette.bg)
         requestLayout(); relayout()
     }
 
     fun show(s: KeyboardState) {
+        if (s == state) return
         state = s
         layout = Layouts.build(s)
         relayout()
     }
 
     override fun onMeasure(w: Int, h: Int) =
-        setMeasuredDimension(MeasureSpec.getSize(w), (stripH + rowH * 4 + 4 * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (stripH + areaH + 4 * d).toInt())
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
 
@@ -100,7 +106,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     // ---------------------------------------------------------------- 繪製
 
     override fun onDraw(c: Canvas) {
-        if (state.mode == Mode.PANEL) drawTabs(c) else drawTools(c)
+        if (stripBusy) Unit else if (state.mode == Mode.PANEL) drawTabs(c) else drawTools(c)
         for (s in slots) if (s.key.kind != Kind.BLANK) drawKey(c, s)
     }
 
@@ -139,7 +145,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val f = s.face
         val down = !secret && touches.any { !it.done && it.slot.key === k }
         val action = k.kind == Kind.ENTER
-        val plain = k.kind == Kind.TEXT || k.kind == Kind.SPACE
+        val plain = k.kind == Kind.TEXT || k.kind == Kind.SPACE || k.kind == Kind.ZHUYIN
         fill.color = palette.shadow
         r.set(f.left, f.top + 1.4f * d, f.right, f.bottom + 1.4f * d)
         c.drawRoundRect(r, 7 * d, 7 * d, fill)
@@ -166,7 +172,17 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 }
                 label(c, k.text, cx, cy + (if (k.showHint) 2 * d else 0f), if (k.text.length > 2) 17 * d else 22 * d, r.width() - 4 * d, fg)
             }
-            Kind.SPACE -> icon(Icons.Icon.SPACE)
+            Kind.ZHUYIN -> {
+                if (k.showHint) {
+                    text.typeface = Typeface.DEFAULT
+                    text.color = palette.hint
+                    text.textSize = 9.5f * d
+                    c.drawText(k.more[0], r.right - 6 * d, r.top + 10 * d, text)
+                }
+                if (k.text[0] in "ˊˇˋ˙") tone(c, k.text, cx, cy + d, fg)
+                else label(c, k.text, cx, cy + (if (k.showHint) 2.5f * d else 0f), 21 * d, r.width() - 4 * d, fg)
+            }
+            Kind.SPACE -> if (state.mode == Mode.ABC) label(c, if (state.lang == Lang.ZHUYIN) "注音" else "English", cx, cy, 13 * d, r.width() - 6 * d, palette.hint) else icon(Icons.Icon.SPACE)
             Kind.SHIFT -> Icons.draw(
                 c, when (state.shift) { Shift.OFF -> Icons.Icon.SHIFT; Shift.ON -> Icons.Icon.SHIFT_ON; Shift.LOCK -> Icons.Icon.SHIFT_LOCK },
                 cx, cy, 21 * d, if (state.shift == Shift.OFF) fg else palette.accent,
@@ -175,7 +191,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             Kind.ENTER -> if (enterLabel.isEmpty()) icon(Icons.Icon.ENTER) else label(c, enterLabel, cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.GLOBE -> icon(Icons.Icon.GLOBE)
             Kind.WIDTH -> drawWidthKey(c, cx, cy)
-            Kind.TO_ABC -> label(c, "ABC", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_ABC -> label(c, if (state.lang == Lang.ZHUYIN) "ㄅㄆㄇ" else "ABC", cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.TO_SYM1 -> label(c, "?123", cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.TO_SYM2 -> label(c, "=\\<", cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.TO_PANEL -> icon(Icons.Icon.SYMBOLS)
@@ -211,6 +227,16 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         fit(s, size, maxW)
         c.drawText(s, x, y + text.textSize * .36f, text)
     }
+
+    /** 聲調符號在字型裡又小又偏高，放大並依實際筆畫置中。 */
+    private fun tone(c: Canvas, s: String, x: Float, y: Float, color: Int) {
+        text.typeface = bold
+        text.color = color
+        text.textSize = 40 * d
+        text.getTextBounds(s, 0, s.length, bounds)
+        c.drawText(s, x + text.measureText(s) / 2 - bounds.exactCenterX(), y - bounds.exactCenterY(), text)
+    }
+    private val bounds = android.graphics.Rect()
 
     /** 長按選單，由最上層呼叫，才不會被動物蓋住。 */
     fun drawPopup(c: Canvas) {
@@ -286,7 +312,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             Kind.SHIFT -> { t.done = true; host.onKey(s.key) }
             Kind.DELETE -> { host.onKey(s.key); repeatDelete(t, 0) }
             Kind.GLOBE -> later(t, 420) { t.done = true; host.onGlobeLong() }
-            Kind.TEXT -> if (s.key.more.isNotEmpty()) later(t, 330) { openPopup(t) }
+            Kind.TEXT, Kind.ZHUYIN -> if (s.key.more.isNotEmpty()) later(t, 330) { openPopup(t) }
             else -> {}
         }
     }

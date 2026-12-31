@@ -100,7 +100,7 @@ class AnimalView(ctx: Context, var animal: Animal, private val clock: () -> Long
 
     private fun firework(now: Long) {
         if (!particles || !showCombo) return
-        val cx = comboX()
+        val cx = animal.spot.cx
         repeat(22) {
             val a = it * 2 * Math.PI / 22
             val s = (70 + rnd.nextInt(70)) * d / 1000
@@ -160,16 +160,14 @@ class AnimalView(ctx: Context, var animal: Animal, private val clock: () -> Long
         schedule(now)
     }
 
-    private fun comboX(): Float = animal.spot.cx + (if (animal.spot.cx > width / 2) -46 else 46) * d
-
     private fun drawCombo(c: Canvas, now: Long) {
         if (!showCombo || !particles || secret || combo < 10) return
         val age = now - comboAt
         if (age > 1200) return
         num.color = accent
         num.alpha = (255 * (1 - (age - 700).coerceAtLeast(0) / 500f)).toInt().coerceIn(0, 255)
-        num.textSize = (if (age < 90) 19f - age / 30f else 16f) * d
-        c.drawText("×$combo", comboX(), 17 * d, num)
+        num.textSize = (if (age < 90) 16f - age / 30f else 13f) * d
+        c.drawText("×$combo", animal.spot.cx, 12 * d, num)
     }
 
     /** 有動作時全速重畫；發呆時每秒約 14 張；睡著幾秒後完全停止，不耗電。 */

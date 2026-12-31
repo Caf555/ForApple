@@ -3,12 +3,16 @@ package tw.animalkeys.ime
 import org.junit.Assert.*
 import org.junit.Test
 import tw.animalkeys.ime.core.*
+import tw.animalkeys.ime.zhuyin.*
 
 class ControllerTest {
     private class Fake : Sink {
         val out = StringBuilder(); var pos = 0; var cap = false; var enters = 0
-        override fun commit(text: String) { out.insert(pos, text); pos += text.length }
+        override fun commit(text: String) { under = ""; out.insert(pos, text); pos += text.length }
         override fun commitPair(open: String, close: String) { commit(open); out.insert(pos, close) }
+        var under = ""
+        override fun compose(text: String) { under = text }
+        override fun finishCompose() { commit(under) }
         override fun delete() { if (pos > 0) out.deleteCharAt(--pos) }
         override fun enter() { enters++ }
         override fun moveCursor(step: Int) { pos = (pos + step).coerceIn(0, out.length) }
@@ -72,12 +76,12 @@ class ControllerTest {
     @Test fun 每種版面都不超寬_且都回得去() {
         val states = buildList {
             for (m in Mode.entries) for (full in listOf(false, true)) for (fd in Field.entries)
-                if (m != Mode.PANEL) add(KeyboardState(m, full = full, field = fd))
+                if (m != Mode.PANEL) for (g in Lang.entries) add(KeyboardState(m, g, full = full, field = fd))
             for (t in Symbols.tabs.indices) for (p in 0 until Symbols.pages(t)) add(KeyboardState(Mode.PANEL, tab = t, page = p))
         }
         for (s in states) {
             val l = Layouts.build(s)
-            assertEquals(4, l.rows.size)
+            assertEquals(if (s.mode == Mode.ABC && s.lang == Lang.ZHUYIN) 5 else 4, l.rows.size)
             for (r in l.rows) assertTrue("$s 超寬", r.sumOf { it.w.toDouble() } <= l.cols + .01)
             val all = l.rows.flatten()
             assertTrue("$s 沒有刪除鍵", all.any { it.kind == Kind.DELETE })
@@ -88,8 +92,46 @@ class ControllerTest {
 
     @Test fun 所有半形符號都打得到() {
         val reach = listOf(Mode.ABC, Mode.SYM1, Mode.SYM2).flatMap { m ->
-            listOf(Shift.OFF, Shift.ON).flatMap { s -> Layouts.build(KeyboardState(m, s)).rows.flatten().flatMap { listOf(it.text) + it.more } }
+            listOf(Shift.OFF, Shift.ON).flatMap { s -> Layouts.build(KeyboardState(m, shift = s)).rows.flatten().flatMap { listOf(it.text) + it.more } }
         }.toSet()
         for (ch in ' '..'~') assertTrue("打不出 $ch", ch.toString() in reach)
+    }
+
+    // ------------------------------------------------------------ 注音
+
+    private fun zhuyin() = Controller(f, Composer(lazy { ZhuyinTest.lex }, UserWords(null))) {}.apply { wantLang = Lang.ZHUYIN; start(Mode.ABC, Field.TEXT, true) }
+    private fun Controller.tap(s: String) = s.forEach { ch ->
+        now += 200
+        press(Layouts.build(state).rows.flatten().first { if (ch == ' ') it.kind == Kind.SPACE else it.text == ch.toString() }, now)
+    }
+    private fun Controller.tap(k: Kind) { now += 1000; press(Layouts.build(state).rows.flatten().first { it.kind == k }, now) }
+
+    @Test fun 注音組字與送出() {
+        val c = zhuyin(); c.tap("ㄋㄧˇㄏㄠˇ"); assertEquals("你好", f.under); assertEquals("", f.out.toString())
+        c.tap("，"); assertEquals("你好，", f.out.toString()); assertFalse(c.composing)
+    }
+    @Test fun 組字中的確認鍵只送字() {
+        val c = zhuyin(); c.tap("ㄋㄧˇ"); c.tap(Kind.ENTER); assertEquals("你", f.out.toString()); assertEquals(0, f.enters)
+        c.tap(Kind.ENTER); assertEquals(1, f.enters)
+    }
+    @Test fun 切換語言會先送出並各自記住全半形() {
+        val c = zhuyin(); assertTrue(c.state.full); c.tap("ㄋㄧˇ"); c.tap(Kind.GLOBE)
+        assertEquals("你", f.out.toString()); assertEquals(Lang.ENGLISH, c.state.lang); assertFalse(c.state.full)
+        c.tap("ok"); c.tap(Kind.GLOBE); assertTrue(c.state.full)
+    }
+    @Test fun 注音模式的數字與空白是半形() {
+        val c = zhuyin(); c.tap(Kind.TO_SYM1); c.tap("12"); c.tap(Kind.TO_ABC); c.tap(" "); assertEquals("12 ", f.out.toString())
+    }
+    @Test fun 密碼欄位只能用英文() {
+        val c = zhuyin(); c.start(Mode.ABC, Field.TEXT, true, secret = true)
+        assertEquals(Lang.ENGLISH, c.state.lang); c.tap(Kind.GLOBE); assertEquals(Lang.ENGLISH, c.state.lang)
+        c.start(Mode.ABC, Field.TEXT, true); assertEquals(Lang.ZHUYIN, c.state.lang)
+    }
+    @Test fun 收起鍵盤時文字留下且不重複() { val c = zhuyin(); c.tap("ㄋㄧˇ"); c.abandon(); c.abandon(); assertEquals("你", f.out.toString()); assertFalse(c.composing) }
+    @Test fun 刪除到空會清掉底線() { val c = zhuyin(); c.tap("ㄋ"); c.tap(Kind.DELETE); assertEquals("", f.under); assertFalse(c.composing) }
+    @Test fun 點輸入框裡的字可以改選() {
+        val c = zhuyin(); c.tap("ㄋㄧˇㄏㄠˇ"); c.cursorMoved(6, 6, 5, 7); assertEquals(1, c.compose.focus)
+        c.cursorMoved(7, 7, 5, 7); assertTrue(c.composing)
+        c.cursorMoved(0, 0, 5, 7); assertFalse(c.composing); assertEquals("你好", f.out.toString())
     }
 }

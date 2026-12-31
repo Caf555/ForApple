@@ -15,17 +15,20 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import tw.animalkeys.ime.core.*
+import tw.animalkeys.ime.zhuyin.*
 import java.io.File
 
 /** 用真正的繪圖引擎畫出鍵盤，存成 PNG 供人檢查，同時驗證觸控。 */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "zh-rTW-w384dp-h800dp-xhdpi")
-class ScreenTest : KeyboardView.Host {
+class ScreenTest : KeyboardView.Host, CandidateView.Host {
     private var now = 100_000L
     private val typed = StringBuilder()
     private val sink = object : Sink {
         override fun commit(text: String) { typed.append(text) }
+        override fun compose(text: String) {}
+        override fun finishCompose() {}
         override fun commitPair(open: String, close: String) { typed.append(open + close) }
         override fun delete() { if (typed.isNotEmpty()) typed.deleteCharAt(typed.length - 1) }
         override fun enter() {}
@@ -34,14 +37,17 @@ class ScreenTest : KeyboardView.Host {
         override fun wantsCapital() = false
     }
     private lateinit var root: KeyboardRoot
-    private val ctl = Controller(sink) { refresh() }
-    private fun refresh() { if (::root.isInitialized) root.show(ctl.state) }
+    private val ctl = Controller(sink, Composer(lazy { ZhuyinTest.lex }, UserWords(null))) { refresh() }
+    private fun refresh() { if (::root.isInitialized) root.show(ctl.state, ctl.compose) }
 
     override fun onKey(key: Key) { if (key.kind == Kind.ENTER) root.animals.cheer(); ctl.press(key, now) }
     override fun onText(text: String) = ctl.type(text)
     override fun onTool(tool: Tool) { if (tool == Tool.KAOMOJI) ctl.openPanel(6) else typed.append("<$tool>") }
     override fun onTab(index: Int) = ctl.openPanel(index)
-    override fun onMoveCursor(step: Int) = sink.moveCursor(step)
+    override fun onMoveCursor(step: Int) = ctl.moveCursor(step)
+    override fun onCandidate(index: Int, x: Float, y: Float) { root.animals.press(x, y, false, true); root.animals.release(); ctl.pick(index) }
+    override fun onSegment(index: Int) = ctl.focus(index)
+    override fun onDismiss() = ctl.dismissSuggestions()
     override fun onGlobeLong() {}
     override fun onTouchKey(kind: Kind, x: Float, y: Float) = root.animals.press(x, y, kind == Kind.DELETE, kind == Kind.DELETE)
     override fun onReleaseAll() = root.animals.release()
@@ -51,10 +57,10 @@ class ScreenTest : KeyboardView.Host {
     private fun open(enter: String = "傳送", secret: Boolean = false, setup: Prefs.() -> Unit = {}) {
         val a = Robolectric.buildActivity(Activity::class.java).setup().get()
         prefs = Prefs(a).apply(setup)
-        root = KeyboardRoot(a, this) { now }
+        root = KeyboardRoot(a, this, this) { now }
         a.setContentView(root, ViewGroup.LayoutParams(-1, -2))
         root.apply(prefs, enter, secret)
-        root.show(ctl.state)
+        root.show(ctl.state, ctl.compose)
         lay()
     }
 
@@ -125,6 +131,33 @@ class ScreenTest : KeyboardView.Host {
         ctl.press(Key(Kind.TO_SYM2), now); shot("12_sym2", 300)
         for (i in Symbols.tabs.indices) { ctl.openPanel(i); shot("13_panel$i", 300) }
         ctl.start(Mode.NUMBER, Field.TEXT, true); shot("14_number", 300)
+    }
+
+    private fun click(x: Float, y: Float) { touch(MotionEvent.ACTION_DOWN, x, y); touch(MotionEvent.ACTION_UP, x, y) }
+
+    @Test fun 注音畫面() {
+        ctl.wantLang = Lang.ZHUYIN; ctl.start(Mode.ABC, Field.TEXT, true)
+        open(); val d = root.resources.displayMetrics.density
+        shot("30_zhuyin", 400)
+        for (ch in "ㄐㄧㄣㄊㄧㄢㄊㄧㄢㄑㄧˋㄏㄣˇㄏㄠ") tap(ch.toString(), 32)
+        down("ˇ"); shot("31_compose", 96); up("ˇ")
+        frame(1500); click(100 * d, 8 * d); assertTrue(ctl.compose.focus >= 0); shot("32_focus", 200)
+        click(root.width - 90 * d, 40 * d); shot("33_expanded", 200); assertTrue(root.candidates.expanded)
+        click(root.width - 90 * d, 40 * d); ctl.press(Key(Kind.ENTER), now); shot("34_suggest", 200)
+        assertEquals("今天天氣很好", typed.toString())
+        open { theme = 2; animalLeft = true }
+        ctl.dismissSuggestions(); for (ch in "ㄕˋ") tap(ch.toString(), 32); shot("35_dark", 800)
+        ctl.flush(); ctl.dismissSuggestions(); ctl.press(Key(Kind.TO_SYM1), now); shot("36_sym_zh", 400)
+    }
+
+    @Test fun 候選字可以滑動且不會誤觸() {
+        ctl.wantLang = Lang.ZHUYIN; ctl.start(Mode.ABC, Field.TEXT, true); open(); val d = root.resources.displayMetrics.density
+        for (ch in "ㄕˋ") tap(ch.toString())
+        touch(MotionEvent.ACTION_DOWN, 200 * d, 40 * d)
+        for (i in 1..8) touch(MotionEvent.ACTION_MOVE, (200 - i * 20) * d, 40 * d)
+        touch(MotionEvent.ACTION_UP, 40 * d, 40 * d)
+        assertEquals("", typed.toString()); assertTrue(ctl.composing)
+        click(20 * d, 40 * d); assertEquals(1, typed.length); assertNotEquals("是", typed.toString())
     }
 
     @Test fun 觸控行為() {

@@ -14,11 +14,13 @@ import android.widget.FrameLayout
 import tw.animalkeys.ime.animal.AnimalView
 import tw.animalkeys.ime.animal.Cat
 import tw.animalkeys.ime.core.KeyboardState
+import tw.animalkeys.ime.zhuyin.Compose
 
-/** 三層疊在一起：按鍵、動物、長按選單。 */
+/** 四層疊在一起：按鍵、候選字、動物、長按選單。 */
 @SuppressLint("ViewConstructor")
-class KeyboardRoot(ctx: Context, host: KeyboardView.Host, clock: () -> Long = SystemClock::uptimeMillis) : FrameLayout(ctx) {
+class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.Host, clock: () -> Long = SystemClock::uptimeMillis) : FrameLayout(ctx) {
     val keys = KeyboardView(ctx, host)
+    val candidates = CandidateView(ctx, picks)
     val animals = AnimalView(ctx, Cat(), clock)
     private val popup = object : View(ctx) {
         override fun onDraw(c: Canvas) = keys.drawPopup(c)
@@ -31,6 +33,7 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, clock: () -> Long = Sy
 
     init {
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(candidates, LayoutParams(LayoutParams.MATCH_PARENT, 0))
         addView(animals, LayoutParams(LayoutParams.MATCH_PARENT, 0))
         addView(popup, LayoutParams(LayoutParams.MATCH_PARENT, 0))
         // 新版 Android 的鍵盤會延伸到導覽列底下，要自己讓出空間
@@ -50,24 +53,26 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, clock: () -> Long = Sy
         val night = conf.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val palette = if (prefs.theme == 2 || (prefs.theme == 0 && night)) Palette.dark else Palette.light
         val landscape = conf.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val rowH = (if (landscape) 40 else 53) * d * prefs.height / 100f
+        val areaH = (if (landscape) 156 else 220) * d * prefs.height / 100f
         val on = prefs.effects != Effects.OFF
         val saving = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
         left = prefs.animalLeft
         accent = palette.accent
         setBackgroundColor(palette.bg)
-        keys.configure(palette, rowH, if (on) SLOT * d else 0f, left, enterLabel, secret)
+        candidates.configure(palette, keys.stripH, if (on) SLOT * d else 0f, left)
+        keys.configure(palette, areaH, if (on) SLOT * d else 0f, left, enterLabel, secret)
         animals.visibility = if (on) VISIBLE else GONE
         animals.particles = prefs.effects == Effects.FULL && !saving
         animals.showCombo = prefs.combo
         animals.secret = secret
         popup.layoutParams = popup.layoutParams.apply { height = keysHeight() }
+        candidates.layoutParams = candidates.layoutParams.apply { height = keysHeight() }
         animals.layoutParams = animals.layoutParams.apply { height = keysHeight() }
         placeAnimal()
         animals.wake()
     }
 
-    private fun keysHeight() = (keys.stripH + keys.rowH * 4 + 4 * d).toInt()
+    private fun keysHeight() = (keys.stripH + keys.areaH + 4 * d).toInt()
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
@@ -79,7 +84,11 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, clock: () -> Long = Sy
         if (w > 0) animals.place(if (left) SLOT * d / 2 else w - SLOT * d / 2, keys.stripH + 1 * d, accent)
     }
 
-    fun show(s: KeyboardState) = keys.show(s)
+    fun show(s: KeyboardState, c: Compose) {
+        keys.show(s)
+        keys.stripBusy = c.active
+        candidates.show(c)
+    }
     fun popupChanged() = popup.invalidate()
 
     companion object { const val SLOT = 74 }

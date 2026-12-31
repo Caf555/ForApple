@@ -14,19 +14,35 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import tw.animalkeys.ime.core.*
+import tw.animalkeys.ime.zhuyin.Composer
+import tw.animalkeys.ime.zhuyin.Lexicon
+import tw.animalkeys.ime.zhuyin.UserWords
+import java.io.File
+import java.nio.ByteBuffer
+import kotlin.concurrent.thread
 
 /** Android 的鍵盤服務：把系統事件接到 [Controller] 與畫面。 */
-class AnimalImeService : InputMethodService(), KeyboardView.Host, Sink {
+class AnimalImeService : InputMethodService(), KeyboardView.Host, CandidateView.Host, Sink {
     private lateinit var prefs: Prefs
     private var root: KeyboardRoot? = null
-    private val controller = Controller(this) { showState() }
-
+    private lateinit var user: UserWords
+    private lateinit var composer: Composer
+    private lateinit var controller: Controller
     private var lastKind: Any? = null
 
-    override fun onCreate() { super.onCreate(); prefs = Prefs(this) }
+    override fun onCreate() {
+        super.onCreate()
+        prefs = Prefs(this)
+        val lex = lazy { Lexicon(ByteBuffer.wrap(assets.open("zhuyin.bin").use { it.readBytes() })) }
+        thread(name = "lexicon") { lex.value }
+        user = UserWords(learnedFile(this))
+        composer = Composer(lex, user)
+        controller = Controller(this, composer) { showState() }
+        controller.wantLang = Lang.entries.getOrElse(prefs.lang) { Lang.ZHUYIN }
+    }
 
     override fun onCreateInputView(): View =
-        KeyboardRoot(this, this).also { root = it; it.show(controller.state) }
+        KeyboardRoot(this, this, this).also { root = it; showState() }
 
     // 橫向時不要跳成整頁編輯畫面
     override fun onEvaluateFullscreenMode() = false
@@ -36,8 +52,12 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, Sink {
         root?.keys?.cancelTouches()
         val f = FieldInfo.of(info)
         controller.autoCap = prefs.autoCap && !f.secret
+        composer.learning = prefs.learn && !f.secret && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
+        composer.suggest = prefs.suggest && !f.secret
+        if (user.stale()) user.reload()
         val kind = Triple(f.mode, f.field, f.secret)
         if (!restarting || kind != lastKind) controller.start(f.mode, f.field, prefs.fullAlnum, f.secret)
+        else controller.abandon()
         lastKind = kind
         root?.apply(prefs, f.enterLabel, f.secret)
         showState()
@@ -45,20 +65,23 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, Sink {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         root?.keys?.cancelTouches()
+        controller.abandon()
+        user.save()
+        prefs.lang = controller.wantLang.ordinal
         super.onFinishInputView(finishingInput)
     }
 
     override fun onUpdateSelection(os: Int, oe: Int, ns: Int, ne: Int, cs: Int, ce: Int) {
         super.onUpdateSelection(os, oe, ns, ne, cs, ce)
-        controller.refreshCapital()
+        controller.cursorMoved(ns, ne, cs, ce)
     }
 
-    private fun showState() { root?.show(controller.state) }
+    private fun showState() { root?.show(controller.state, controller.compose) }
 
     // ------------------------------------------------------------ 畫面事件
 
     override fun onKey(key: Key) {
-        if (key.kind == Kind.ENTER) root?.animals?.cheer()
+        if (key.kind == Kind.ENTER && !controller.composing) root?.animals?.cheer()
         controller.press(key, SystemClock.uptimeMillis())
     }
 
@@ -75,7 +98,16 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, Sink {
     }
 
     override fun onTab(index: Int) { feedback(View.NO_ID); controller.openPanel(index) }
-    override fun onMoveCursor(step: Int) = moveCursor(step)
+    override fun onMoveCursor(step: Int) = controller.moveCursor(step)
+
+    override fun onCandidate(index: Int, x: Float, y: Float) {
+        feedback(AudioManager.FX_KEYPRESS_STANDARD)
+        root?.animals?.run { press(x, y, delete = false, repeatable = true); release() }
+        controller.pick(index)
+    }
+
+    override fun onSegment(index: Int) { feedback(View.NO_ID); controller.focus(index) }
+    override fun onDismiss() { feedback(View.NO_ID); controller.dismissSuggestions() }
     override fun onGlobeLong() = picker()
 
     override fun onTouchKey(kind: Kind, x: Float, y: Float) {
@@ -107,6 +139,9 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, Sink {
         if (rawField && text.length == 1 && text[0].code < 128) sendKeyChar(text[0])
         else ic.commitText(text, 1)
     }
+
+    override fun compose(text: String) { currentInputConnection?.setComposingText(text, 1) }
+    override fun finishCompose() { currentInputConnection?.finishComposingText() }
 
     override fun commitPair(open: String, close: String) {
         val ic = currentInputConnection ?: return
@@ -142,6 +177,9 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, Sink {
         return (currentInputConnection?.getCursorCapsMode(info.inputType) ?: 0) != 0
     }
 }
+
+/** 學習資料放在「不備份」的資料夾，不會被上傳到雲端備份。 */
+internal fun learnedFile(ctx: android.content.Context) = File(ctx.noBackupFilesDir, "learned.txt")
 
 /** 送出一對括號，再把游標左移一格到中間。（commitText 的游標參數在一般輸入框無法停在新文字之前。） */
 internal fun InputConnection.commitPairText(open: String, close: String) {

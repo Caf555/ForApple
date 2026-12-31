@@ -1,6 +1,6 @@
 package tw.animalkeys.ime.core
 
-enum class Kind { TEXT, SPACE, SHIFT, DELETE, ENTER, GLOBE, WIDTH, TO_ABC, TO_SYM1, TO_SYM2, TO_PANEL, PREV, NEXT, BLANK }
+enum class Kind { TEXT, ZHUYIN, SPACE, SHIFT, DELETE, ENTER, GLOBE, WIDTH, TO_ABC, TO_SYM1, TO_SYM2, TO_PANEL, PREV, NEXT, BLANK }
 
 /**
  * 一個按鍵。[text] 就是按下後會送出的文字（已經過大小寫與全半形轉換），
@@ -17,12 +17,15 @@ data class Key(
 /** [cols] 是一整排的總寬度；不足的排會置中。 */
 class Layout(val cols: Float, val rows: List<List<Key>>)
 
+/** 目前的語言；倉頡會在第三階段加入。 */
+enum class Lang { ZHUYIN, ENGLISH }
 enum class Mode { ABC, SYM1, SYM2, PANEL, NUMBER, PHONE }
 enum class Shift { OFF, ON, LOCK }
 enum class Field { TEXT, URL, EMAIL }
 
 data class KeyboardState(
     val mode: Mode = Mode.ABC,
+    val lang: Lang = Lang.ENGLISH,
     val shift: Shift = Shift.OFF,
     val full: Boolean = false,
     val fullAlnum: Boolean = true,
@@ -33,7 +36,7 @@ data class KeyboardState(
 
 object Layouts {
     fun build(s: KeyboardState): Layout = when (s.mode) {
-        Mode.ABC -> abc(s)
+        Mode.ABC -> if (s.lang == Lang.ZHUYIN) zhuyin(s) else abc(s)
         Mode.SYM1 -> sym(s, listOf("1234567890", "@#$%&-+()/", "*\"':;!?"), Kind.TO_SYM2)
         Mode.SYM2 -> sym(s, listOf("~`|•√π÷×§…", "£¢€¥^°={}\\", "_<>[]©✓"), Kind.TO_SYM1)
         Mode.PANEL -> panel(s)
@@ -44,7 +47,9 @@ object Layouts {
     private fun t(text: String, more: List<String> = emptyList()) =
         Key(Kind.TEXT, text, more = more, showHint = more.size == 1)
 
-    private fun KeyboardState.conv(x: String) = if (full) Width.full(x, fullAlnum) else x
+    private fun KeyboardState.conv(x: String) = if (full) Width.full(x, wideAlnum) else x
+    /** 中文模式的全形只換標點，數字與英文維持半形。 */
+    private val KeyboardState.wideAlnum get() = fullAlnum && lang == Lang.ENGLISH
 
     private fun abc(s: KeyboardState): Layout {
         fun row(letters: String, hints: String) = letters.mapIndexed { i, c ->
@@ -56,6 +61,20 @@ object Layouts {
             row("asdfghjkl", "@#$%&-+()"),
             listOf(Key(Kind.SHIFT, w = 1.5f)) + row("zxcvbnm", "*\"':;!?") + Key(Kind.DELETE, w = 1.5f),
             bottom(s, Key(Kind.TO_SYM1, w = 1.4f), Key(Kind.GLOBE)),
+        ))
+    }
+
+    /** 標準（大千）排列，直的看就是 ㄅㄆㄇㄈ、ㄉㄊㄋㄌ……，和電腦鍵盤相同。 */
+    private fun zhuyin(s: KeyboardState): Layout {
+        fun row(z: String, digits: String = "") = z.mapIndexed { i, c ->
+            Key(Kind.ZHUYIN, c.toString(), more = digits.getOrNull(i)?.let { listOf(it.toString()) } ?: emptyList(), showHint = i < digits.length)
+        }
+        return Layout(11f, listOf(
+            row("ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦ", "1234567890-"),
+            row("ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ") + t(s.conv("?")),
+            row("ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ") + t(s.conv("!")),
+            row("ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ") + Key(Kind.DELETE),
+            bottom(s, Key(Kind.TO_SYM1, w = 1.4f), Key(Kind.GLOBE)).let { r -> r.map { if (it.kind == Kind.SPACE) it.copy(w = 4f) else it } },
         ))
     }
 
@@ -83,7 +102,7 @@ object Layouts {
             t(".", listOf(".com", ".com.tw", ".tw", ".net", ".org")) else period
         return listOf(
             first, second, left,
-            Key(Kind.SPACE, if (s.full) Width.full(" ", s.fullAlnum) else " ", 3f),
+            Key(Kind.SPACE, if (s.full) Width.full(" ", s.wideAlnum) else " ", 3f),
             dot, Key(Kind.WIDTH, w = 1.1f), Key(Kind.ENTER, w = 1.5f),
         )
     }

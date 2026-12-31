@@ -16,6 +16,10 @@ class Prefs(ctx: Context) {
     var sound by Bool("sound", false)
     var autoCap by Bool("autoCap", true)
     var fullAlnum by Bool("fullAlnum", true)
+    var learn by Bool("learn", true)
+    var suggest by Bool("suggest", true)
+    /** 上次使用的語言：0 注音、1 英文 */
+    var lang by Num("lang", 0)
     /** 0 跟隨手機、1 淺色、2 深色 */
     var theme by Num("theme", 0)
     /** 鍵盤高度百分比 */

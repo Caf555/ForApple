@@ -2,6 +2,7 @@ package tw.animalkeys.ime
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -100,12 +101,25 @@ class MainActivity : Activity() {
         toggle("英文句首自動大寫", null, prefs.autoCap) { prefs.autoCap = it }
         toggle("全形時，英文與數字也用全形", "關閉後只有標點變全形", prefs.fullAlnum) { prefs.fullAlnum = it }
 
+        title("注音")
+        toggle("聯想詞", "送出文字後，建議接下來的字", prefs.suggest) { prefs.suggest = it }
+        toggle("記住我常選的字詞", "只存在這支手機裡", prefs.learn) { prefs.learn = it }
+        button {
+            AlertDialog.Builder(this).setMessage("要清除鍵盤學過的所有字詞嗎？清除後無法復原。")
+                .setPositiveButton("清除") { _, _ -> learnedFile(this).delete(); applied(); Toast.makeText(this, "已清除", Toast.LENGTH_SHORT).show() }
+                .setNegativeButton("取消", null).show()
+        }.also { mark(it, "清除學習資料", false) }
+
         title("操作方法")
-        text("• 長按字母：輸入右上角的數字或符號\n• 長按逗號、句號：選其他標點\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按「全／半」鍵：切換全形與半形\n• 地球鍵：切換到其他鍵盤", 15f)
+        text("• 地球鍵：切換注音與英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按字母：輸入右上角的數字或符號\n• 長按逗號、句號：選其他標點\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按「全／半」鍵：切換全形與半形", 15f)
 
         title("關於")
         val v = packageManager.getPackageInfo(packageName, 0).versionName
-        text("版本 $v（第一階段：英數、符號、全／半形與貓）\n注音與倉頡會在後續版本加入。", 14f, color = pal.hint)
+        text("版本 $v\n倉頡與其他動物會在後續版本加入。\n注音詞庫來自「小麥注音」（MIT 授權）。", 14f, color = pal.hint)
+        button {
+            AlertDialog.Builder(this).setTitle("授權聲明").setMessage(assets.open("licenses.txt").bufferedReader().use { it.readText() })
+                .setPositiveButton("關閉", null).show()
+        }.also { mark(it, "授權聲明", false) }
     }
 
     // ------------------------------------------------------------ 小元件
