@@ -97,7 +97,12 @@ class MainActivity : Activity() {
         title("外觀")
         choice("配色", listOf("簡約灰藍", "貓咪暖色"), prefs.tint) { prefs.tint = it }
         choice("明暗", listOf("跟隨手機", "淺色", "深色"), prefs.theme) { prefs.theme = it }
-        slider()
+        slider({ "鍵盤高度 ${prefs.height}%" }, 10, (prefs.height - 80) / 5) { prefs.height = 80 + it * 5 }
+
+        title("觸控校正")
+        text("常按到隔壁鍵時調整這裡。按錯時多半偏左，就往右調；多半偏下，就往上調。", 13f, color = pal.hint)
+        slider({ "左右：" + shift(prefs.fixX, "往右", "往左") }, 20, prefs.fixX + 10) { prefs.fixX = it - 10 }
+        slider({ "上下：" + shift(prefs.fixY, "往上", "往下") }, 24, prefs.fixY + 12) { prefs.fixY = it - 12 }
 
         title("打字")
         toggle("按鍵震動", null, prefs.haptic) { prefs.haptic = it }
@@ -239,18 +244,20 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun slider() {
-        val label = text("鍵盤高度 ${prefs.height}%", 16f)
+    private fun shift(v: Int, plus: String, minus: String) = if (v == 0) "不調整" else "${if (v > 0) plus else minus} ${kotlin.math.abs(v)}"
+
+    private fun slider(name: () -> String, steps: Int, now: Int, set: (Int) -> Unit) {
+        val label = text(name(), 16f)
         val bar = SeekBar(this).apply {
-            max = 10 // 80% 到 130%，每格 5%
-            progress = (prefs.height - 80) / 5
+            max = steps
+            progress = now
             progressTintList = ColorStateList.valueOf(pal.accent)
             thumbTintList = ColorStateList.valueOf(pal.accent)
             setPadding(12.dp, 12.dp, 12.dp, 12.dp)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) {
-                    prefs.height = 80 + p * 5
-                    label.text = "鍵盤高度 ${prefs.height}%"
+                    set(p)
+                    label.text = name()
                 }
                 override fun onStartTrackingTouch(s: SeekBar) {}
                 override fun onStopTrackingTouch(s: SeekBar) = applied()

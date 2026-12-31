@@ -231,6 +231,17 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         assertEquals("+-*/()1204567890=.,%", typed.toString())
     }
 
+    @Test fun 觸控校正會把偏左偏下的落點修回來() {
+        open { fixX = 3; fixY = 5 }; val d = root.resources.displayMetrics.density
+        val (x, y) = at { it.text == "h" }; val half = (root.width / 10) / 2f; val hh = root.keys.rowH / 2
+        click(x - half - 2 * d, y); assertEquals("稍微偏左仍算 h", "h", typed.toString())
+        click(x, y + hh + 4 * d); assertEquals("稍微偏下仍算 h", "hh", typed.toString())
+        click(x - half - 5 * d, y); assertEquals("真的按到 g 還是 g", "hhg", typed.toString())
+        // 四個角落與最邊緣都還是按得到
+        typed.clear(); click(1f, root.keys.stripH + 1); click(root.width - 1f, root.keys.stripH + 1); assertEquals("qp", typed.toString())
+        val n = typed.length; at { it.text == "." }.let { (px, _) -> click(px, root.height - 2f) }; assertEquals("qp.", typed.toString()); assertEquals(n + 1, typed.length)
+    }
+
     /** 字偏離按鍵中心會讓人按到隔壁，所以直接量畫出來的像素。 */
     @Test fun 按鍵上的字要在正中央() {
         for ((lang, chars) in listOf(Lang.ZHUYIN to "ㄅㄉㄓㄚㄢㄊㄔㄇㄎㄘㄈㄖㄙˇˋˊ˙", Lang.CANGJIE to "田水口山日木大中金女月")) {

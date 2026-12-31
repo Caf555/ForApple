@@ -35,6 +35,10 @@ class Prefs(ctx: Context) {
     /** 鍵盤高度百分比 */
     var height by Num("height", 100)
 
+    /** 觸控校正，單位 dp：正值表示按到的位置往右、往上修正 */
+    var fixX by Num("fixX", 3)
+    var fixY by Num("fixY", 5)
+
     companion object { const val RANDOM = 99 }
 
     private inner class Bool(val k: String, val d: Boolean) {

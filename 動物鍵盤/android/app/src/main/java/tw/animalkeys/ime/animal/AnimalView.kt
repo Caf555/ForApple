@@ -183,13 +183,13 @@ class AnimalView(ctx: Context, private val clock: () -> Long = SystemClock::upti
         c.drawText("×$combo", animal.spot.cx, 12 * d, num)
     }
 
-    /** 有動作時全速重畫；發呆時每秒約 14 張；睡著幾秒後完全停止，不耗電。 */
+    /** 有動作時全速重畫；發呆時每秒約 20 張；睡著幾秒後完全停止，不耗電。 */
     private fun schedule(now: Long) {
         if (visibility != VISIBLE || still) return
         when {
             animal.moving(now) || bits.isNotEmpty() || now < cheerUntil || now < deleteUntil ||
                 (combo >= 10 && now - comboAt < 1200) -> postInvalidateOnAnimation()
-            now - pressedAt < 20000 -> postInvalidateDelayed(if (animal.mood == Mood.SECRET) 400 else 70)
+            now - pressedAt < 20000 -> postInvalidateDelayed(if (animal.mood == Mood.SECRET) 400 else 50)
         }
     }
 

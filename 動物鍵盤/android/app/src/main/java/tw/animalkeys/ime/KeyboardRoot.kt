@@ -64,7 +64,7 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.H
         accent = palette.accent
         setBackgroundColor(palette.bg)
         candidates.configure(palette, keys.stripH, if (on) SLOT * d else 0f, left)
-        keys.configure(palette, prefs.height / 100f, landscape, if (on) SLOT * d else 0f, left, enterLabel, secret)
+        keys.configure(palette, prefs.height / 100f, landscape, if (on) SLOT * d else 0f, left, enterLabel, secret, prefs.fixX, prefs.fixY)
         animals.visibility = if (on) VISIBLE else GONE
         animals.particles = prefs.effects == Effects.FULL && !saving
         animals.showCombo = prefs.combo

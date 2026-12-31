@@ -64,6 +64,9 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
 
     private var scale = 1f
     private var landscape = false
+    /** 觸控校正（dp）：手指實際落點通常偏向目標的一側，判定前先往回修正 */
+    private var fixX = 0f
+    private var fixY = 0f
     /** 按鍵區高度。同一種語言的各個版面等高，切到符號頁時畫面不會跳動。 */
     val areaH get() = (if (landscape) 160 else if (state.lang.chinese) 264 else 224) * d * scale
     val rowH get() = areaH / layout.rows.size
@@ -78,7 +81,8 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private val bold = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val r = RectF()
 
-    fun configure(palette: Palette, scale: Float, landscape: Boolean, animalWidth: Float, animalLeft: Boolean, enterLabel: String, secret: Boolean) {
+    fun configure(palette: Palette, scale: Float, landscape: Boolean, animalWidth: Float, animalLeft: Boolean, enterLabel: String, secret: Boolean, fixX: Int = 0, fixY: Int = 0) {
+        this.fixX = fixX * d; this.fixY = fixY * d
         this.palette = palette; this.scale = scale; this.landscape = landscape; this.slotW = animalWidth; this.slotLeft = animalLeft
         this.enterLabel = enterLabel; this.secret = secret
         setBackgroundColor(palette.bg)
@@ -386,16 +390,17 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         host.onPopupChanged()
     }
 
-    private fun down(id: Int, x: Float, y: Float) {
-        if (y < stripH) return stripTap(x)
-        val s = slots.firstOrNull { y < it.hit.bottom && x < it.hit.right } ?: slots.lastOrNull { y < it.hit.bottom }
-            ?: slots.lastOrNull { x >= it.hit.left } ?: return
+    private fun down(id: Int, x: Float, rawY: Float) {
+        if (rawY < stripH) return stripTap(x)
+        val y = (rawY - fixY).coerceIn(stripH, stripH + areaH - 1)
+        val tx = (x + fixX).coerceIn(0f, width - 1f)
+        val s = slots.firstOrNull { y < it.hit.bottom && tx < it.hit.right } ?: return
         if (s.key.kind == Kind.BLANK) return
         val t = Touch(id, s, x)
         touches.add(t)
         var ty = s.face.centerY()
         if (s.key.kind == Kind.SIDE) {
-            t.y0 = y; t.scroll0 = sideScroll
+            t.y0 = rawY; t.scroll0 = sideScroll
             t.item = ((y - s.face.top + sideScroll) / sideItemH(s)).toInt().coerceIn(0, s.key.more.lastIndex)
             ty = y.coerceIn(s.face.top, s.face.bottom)
         }
