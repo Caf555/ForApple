@@ -1,0 +1,19 @@
+# 動物鍵盤（Android 輸入法）
+
+- 規劃與進度：[規劃書.md](規劃書.md)
+- 程式：`android/`（原生 Android，Kotlin）
+
+目前完成**第一階段**：英數、符號、全／半形切換，以及會跟著按鍵伸手的貓。注音與倉頡在後續階段加入。
+
+## 安裝到手機
+
+1. 把 APK 檔傳到手機並點開。手機詢問時，允許「安裝不明應用程式」。
+2. 打開「動物鍵盤」App，依畫面按第 1 步（在手機中開啟）與第 2 步（切換鍵盤）。
+3. 在 App 裡的試打區試用。
+
+## 給維護者
+
+- 製作 APK：在 `android/` 執行 `./gradlew :app:assembleRelease`（需要 JDK 17 以上與 Android SDK 36）。資料夾名稱是中文，Linux 上要先設定 `LC_ALL=C.UTF-8`。
+- 測試：`./gradlew :app:testReleaseUnitTest`，同時把各種畫面存成圖片放在 `android/app/build/shots/`。
+- 簽章：`android/keystore.properties` 指向金鑰檔（`storeFile`、`storePassword`、`keyAlias`）。兩者都**不可以**放進儲存庫。沒有金鑰時做出來的 APK 未簽章，不能安裝。
+- 結構：`core/` 是輸入邏輯（不依賴 Android），`KeyboardView` 畫按鍵與處理觸控，`animal/` 是動物與特效。新增動物請實作 `animal/Animal.kt` 的介面。

@@ -1,0 +1,361 @@
+package tw.animalkeys.ime
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.view.MotionEvent
+import android.view.View
+import tw.animalkeys.ime.core.*
+import kotlin.math.abs
+import kotlin.math.min
+
+enum class Tool { SETTINGS, SYMBOLS, KAOMOJI, HIDE }
+
+/** 畫按鍵並處理觸控。動物畫在另一層，不會拖慢這裡。 */
+@SuppressLint("ViewConstructor")
+class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
+    interface Host {
+        fun onKey(key: Key)
+        fun onText(text: String)
+        fun onTool(tool: Tool)
+        fun onTab(index: Int)
+        fun onMoveCursor(step: Int)
+        fun onGlobeLong()
+        /** 手指碰到按鍵：給震動、聲音與動物用。 */
+        fun onTouchKey(kind: Kind, x: Float, y: Float)
+        fun onReleaseAll()
+        fun onPopupChanged()
+    }
+
+    private class Slot(val key: Key, val hit: RectF, val face: RectF)
+    private class Touch(val id: Int, val slot: Slot, val x0: Float) {
+        var x = x0
+        var done = false
+        var popup: List<String>? = null
+        var popupLeft = 0f
+        var pick = 0
+        var swipeAt = Float.NaN
+        var longPress: Runnable? = null
+    }
+
+    private val d = resources.displayMetrics.density
+    private var palette = Palette.light
+    private var state = KeyboardState()
+    private var layout = Layouts.build(state)
+    private var slots: List<Slot> = emptyList()
+    private var enterLabel = ""
+    /** 密碼欄位不顯示按下的反應，避免旁人看出密碼。 */
+    private var secret = false
+    private var slotW = 0f
+    private var slotLeft = false
+    private val touches = ArrayList<Touch>()
+
+    var rowH = 52 * d; private set
+    val stripH = 50 * d
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bold = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val r = RectF()
+
+    fun configure(palette: Palette, rowH: Float, animalWidth: Float, animalLeft: Boolean, enterLabel: String, secret: Boolean) {
+        this.palette = palette; this.rowH = rowH; this.slotW = animalWidth; this.slotLeft = animalLeft
+        this.enterLabel = enterLabel; this.secret = secret
+        setBackgroundColor(palette.bg)
+        requestLayout(); relayout()
+    }
+
+    fun show(s: KeyboardState) {
+        state = s
+        layout = Layouts.build(s)
+        relayout()
+    }
+
+    override fun onMeasure(w: Int, h: Int) =
+        setMeasuredDimension(MeasureSpec.getSize(w), (stripH + rowH * 4 + 4 * d).toInt())
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
+
+    private fun relayout() {
+        if (width == 0) return
+        val side = 3 * d
+        val unit = (width - side * 2) / layout.cols
+        slots = layout.rows.flatMapIndexed { ri, row ->
+            var x = side + (layout.cols - row.sumOf { it.w.toDouble() }.toFloat()) * unit / 2
+            val y = stripH + ri * rowH
+            row.mapIndexed { i, k ->
+                val x1 = x + k.w * unit
+                // 觸控範圍延伸到邊緣，按鍵之間沒有死角
+                val hit = RectF(if (i == 0) 0f else x, y, if (i == row.lastIndex) width.toFloat() else x1, y + rowH)
+                val face = RectF(x + 2.4f * d, y + 3.5f * d, x1 - 2.4f * d, y + rowH - 4.5f * d)
+                x = x1
+                Slot(k, hit, face)
+            }
+        }
+        invalidate()
+    }
+
+    // ---------------------------------------------------------------- 繪製
+
+    override fun onDraw(c: Canvas) {
+        if (state.mode == Mode.PANEL) drawTabs(c) else drawTools(c)
+        for (s in slots) if (s.key.kind != Kind.BLANK) drawKey(c, s)
+    }
+
+    private fun stripRange(): Pair<Float, Float> =
+        if (slotLeft) slotW to width.toFloat() else 0f to width - slotW
+
+    private fun drawTools(c: Canvas) {
+        val icons = listOf(Icons.Icon.GEAR, Icons.Icon.SYMBOLS, Icons.Icon.KAOMOJI, Icons.Icon.HIDE)
+        val (a, b) = stripRange()
+        val w = min((b - a) / icons.size, 64 * d)
+        icons.forEachIndexed { i, ic ->
+            val x = a + w * (i + .5f)
+            Icons.draw(c, ic, x, stripH / 2, 22 * d, palette.hint)
+        }
+    }
+
+    private fun drawTabs(c: Canvas) {
+        val (a, b) = stripRange()
+        val w = (b - a) / Symbols.tabs.size
+        text.typeface = bold
+        Symbols.tabs.forEachIndexed { i, t ->
+            val x = a + w * (i + .5f)
+            text.color = if (i == state.tab) palette.accent else palette.hint
+            fit(t.name, 14 * d, w - 3 * d)
+            c.drawText(t.name, x, stripH / 2 + text.textSize * .36f, text)
+            if (i == state.tab) {
+                fill.color = palette.accent
+                r.set(x - 11 * d, stripH - 11 * d, x + 11 * d, stripH - 8.5f * d)
+                c.drawRoundRect(r, d, d, fill)
+            }
+        }
+    }
+
+    private fun drawKey(c: Canvas, s: Slot) {
+        val k = s.key
+        val f = s.face
+        val down = !secret && touches.any { !it.done && it.slot.key === k }
+        val action = k.kind == Kind.ENTER
+        val plain = k.kind == Kind.TEXT || k.kind == Kind.SPACE
+        fill.color = palette.shadow
+        r.set(f.left, f.top + 1.4f * d, f.right, f.bottom + 1.4f * d)
+        c.drawRoundRect(r, 7 * d, 7 * d, fill)
+        fill.color = when {
+            action -> palette.accent
+            down -> palette.pressed
+            plain -> palette.key
+            else -> palette.fn
+        }
+        r.set(f)
+        if (down) r.offset(0f, 1.2f * d)
+        c.drawRoundRect(r, 7 * d, 7 * d, fill)
+        val cx = r.centerX()
+        val cy = r.centerY()
+        val fg = if (action) palette.onAccent else palette.text
+        fun icon(i: Icons.Icon) = Icons.draw(c, i, cx, cy, 21 * d, fg)
+        when (k.kind) {
+            Kind.TEXT -> {
+                if (k.showHint) {
+                    text.typeface = Typeface.DEFAULT
+                    text.color = palette.hint
+                    text.textSize = 10.5f * d
+                    c.drawText(k.more[0], r.right - 7.5f * d, r.top + 11.5f * d, text)
+                }
+                label(c, k.text, cx, cy + (if (k.showHint) 2 * d else 0f), if (k.text.length > 2) 17 * d else 22 * d, r.width() - 4 * d, fg)
+            }
+            Kind.SPACE -> icon(Icons.Icon.SPACE)
+            Kind.SHIFT -> Icons.draw(
+                c, when (state.shift) { Shift.OFF -> Icons.Icon.SHIFT; Shift.ON -> Icons.Icon.SHIFT_ON; Shift.LOCK -> Icons.Icon.SHIFT_LOCK },
+                cx, cy, 21 * d, if (state.shift == Shift.OFF) fg else palette.accent,
+            )
+            Kind.DELETE -> icon(Icons.Icon.DELETE)
+            Kind.ENTER -> if (enterLabel.isEmpty()) icon(Icons.Icon.ENTER) else label(c, enterLabel, cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.GLOBE -> icon(Icons.Icon.GLOBE)
+            Kind.WIDTH -> drawWidthKey(c, cx, cy)
+            Kind.TO_ABC -> label(c, "ABC", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_SYM1 -> label(c, "?123", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_SYM2 -> label(c, "=\\<", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_PANEL -> icon(Icons.Icon.SYMBOLS)
+            Kind.PREV -> icon(Icons.Icon.PREV)
+            Kind.NEXT -> icon(Icons.Icon.NEXT)
+            Kind.BLANK -> {}
+        }
+    }
+
+    /** 「全／半」鍵：目前狀態用主色大字，另一個用灰色小字。 */
+    private fun drawWidthKey(c: Canvas, cx: Float, cy: Float) {
+        val on = if (state.full) "全" else "半"
+        val off = if (state.full) "半" else "全"
+        text.typeface = bold
+        text.color = palette.accent
+        text.textSize = 17 * d
+        c.drawText(on, cx - 5 * d, cy + 5 * d, text)
+        text.typeface = Typeface.DEFAULT
+        text.color = palette.hint
+        text.textSize = 10 * d
+        c.drawText(off, cx + 9.5f * d, cy + 8 * d, text)
+    }
+
+    private fun fit(s: String, size: Float, maxW: Float) {
+        text.textSize = size
+        val w = text.measureText(s)
+        if (w > maxW) text.textSize = size * maxW / w
+    }
+
+    private fun label(c: Canvas, s: String, x: Float, y: Float, size: Float, maxW: Float, color: Int) {
+        text.typeface = Typeface.DEFAULT
+        text.color = color
+        fit(s, size, maxW)
+        c.drawText(s, x, y + text.textSize * .36f, text)
+    }
+
+    /** 長按選單，由最上層呼叫，才不會被動物蓋住。 */
+    fun drawPopup(c: Canvas) {
+        val t = touches.firstOrNull { !it.done && it.popup != null } ?: return
+        val items = t.popup!!
+        val w = cellW(items.size)
+        val h = 46 * d
+        val top = popupTop(t)
+        r.set(t.popupLeft - 4 * d, top - 3 * d, t.popupLeft + w * items.size + 4 * d, top + h + 3 * d)
+        fill.color = palette.shadow
+        r.offset(0f, 2 * d); c.drawRoundRect(r, 11 * d, 11 * d, fill); r.offset(0f, -2 * d)
+        fill.color = palette.key
+        c.drawRoundRect(r, 11 * d, 11 * d, fill)
+        items.forEachIndexed { i, s ->
+            val x = t.popupLeft + w * i
+            if (i == t.pick) {
+                fill.color = palette.accent
+                r.set(x, top, x + w, top + h)
+                c.drawRoundRect(r, 9 * d, 9 * d, fill)
+            }
+            label(c, s, x + w / 2, top + h / 2, 21 * d, w - 5 * d, if (i == t.pick) palette.onAccent else palette.text)
+        }
+    }
+
+    private fun cellW(n: Int) = min(44 * d, (width - 12 * d) / n)
+    private fun popupTop(t: Touch) = (t.slot.face.top - 50 * d).coerceAtLeast(3 * d)
+
+    // ---------------------------------------------------------------- 觸控
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                // 兩手快打時，後一鍵按下就先送出前一鍵，順序不會亂
+                touches.filter { !it.done }.forEach { finish(it) }
+                val i = e.actionIndex
+                down(e.getPointerId(i), e.getX(i), e.getY(i))
+            }
+            MotionEvent.ACTION_MOVE -> for (t in touches) {
+                val i = e.findPointerIndex(t.id)
+                if (i >= 0 && !t.done) move(t, e.getX(i))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val id = e.getPointerId(e.actionIndex)
+                touches.firstOrNull { it.id == id }?.let { t ->
+                    if (!t.done) finish(t)
+                    touches.remove(t)
+                }
+                if (touches.isEmpty()) host.onReleaseAll()
+            }
+            MotionEvent.ACTION_CANCEL -> cancelTouches()
+        }
+        invalidate()
+        return true
+    }
+
+    fun cancelTouches() {
+        touches.forEach { it.longPress?.let(::removeCallbacks); it.done = true }
+        touches.clear()
+        host.onReleaseAll()
+        host.onPopupChanged()
+    }
+
+    private fun down(id: Int, x: Float, y: Float) {
+        if (y < stripH) return stripTap(x)
+        val s = slots.firstOrNull { y < it.hit.bottom && x < it.hit.right } ?: slots.lastOrNull { y < it.hit.bottom }
+            ?: slots.lastOrNull { x >= it.hit.left } ?: return
+        if (s.key.kind == Kind.BLANK) return
+        val t = Touch(id, s, x)
+        touches.add(t)
+        host.onTouchKey(s.key.kind, s.face.centerX(), s.face.centerY())
+        when (s.key.kind) {
+            Kind.SHIFT -> { t.done = true; host.onKey(s.key) }
+            Kind.DELETE -> { host.onKey(s.key); repeatDelete(t, 0) }
+            Kind.GLOBE -> later(t, 420) { t.done = true; host.onGlobeLong() }
+            Kind.TEXT -> if (s.key.more.isNotEmpty()) later(t, 330) { openPopup(t) }
+            else -> {}
+        }
+    }
+
+    private fun stripTap(x: Float) {
+        val (a, b) = stripRange()
+        if (x < a || x > b) return
+        if (state.mode == Mode.PANEL) {
+            host.onTab(((x - a) / (b - a) * Symbols.tabs.size).toInt().coerceIn(0, Symbols.tabs.size - 1))
+            return
+        }
+        val w = min((b - a) / 4, 64 * d)
+        when {
+            x < a + w -> host.onTool(Tool.SETTINGS)
+            x < a + w * 2 -> host.onTool(Tool.SYMBOLS)
+            x < a + w * 3 -> host.onTool(Tool.KAOMOJI)
+            x < a + w * 4 -> host.onTool(Tool.HIDE)
+        }
+    }
+
+    private inline fun later(t: Touch, ms: Long, crossinline block: () -> Unit) {
+        val run = Runnable { if (!t.done) { block(); invalidate() } }
+        t.longPress = run
+        postDelayed(run, ms)
+    }
+
+    private fun repeatDelete(t: Touch, n: Int) {
+        val wait = when { n == 0 -> 400L; n < 12 -> 75L; else -> 38L }
+        later(t, wait) {
+            host.onTouchKey(Kind.DELETE, t.slot.face.centerX(), t.slot.face.centerY())
+            host.onKey(t.slot.key)
+            repeatDelete(t, n + 1)
+        }
+    }
+
+    private fun openPopup(t: Touch) {
+        val items = t.slot.key.more
+        val total = cellW(items.size) * items.size
+        t.popup = items
+        t.popupLeft = (t.slot.face.centerX() - cellW(items.size) / 2).coerceIn(6 * d, width - 6 * d - total)
+        host.onPopupChanged()
+    }
+
+    private fun move(t: Touch, x: Float) {
+        t.x = x
+        if (t.popup != null) {
+            // 手指沒有明顯移動前，維持選第一個
+            if (abs(x - t.x0) > 9 * d || t.pick != 0) {
+                t.pick = ((x - t.popupLeft) / cellW(t.popup!!.size)).toInt().coerceIn(0, t.popup!!.size - 1)
+                host.onPopupChanged()
+            }
+        } else if (t.slot.key.kind == Kind.SPACE) {
+            if (t.swipeAt.isNaN()) { if (abs(x - t.x0) > 20 * d) t.swipeAt = x else return }
+            val step = 12 * d
+            while (x - t.swipeAt > step) { t.swipeAt += step; host.onMoveCursor(1) }
+            while (x - t.swipeAt < -step) { t.swipeAt -= step; host.onMoveCursor(-1) }
+        }
+    }
+
+    private fun finish(t: Touch) {
+        t.done = true
+        t.longPress?.let(::removeCallbacks)
+        val popup = t.popup
+        when {
+            popup != null -> { host.onText(popup[t.pick]); host.onPopupChanged() }
+            t.slot.key.kind == Kind.DELETE || !t.swipeAt.isNaN() -> {}
+            else -> host.onKey(t.slot.key)
+        }
+    }
+
+    override fun onDetachedFromWindow() { cancelTouches(); super.onDetachedFromWindow() }
+}

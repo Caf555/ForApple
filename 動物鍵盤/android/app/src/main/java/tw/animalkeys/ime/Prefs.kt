@@ -1,0 +1,33 @@
+package tw.animalkeys.ime
+
+import android.content.Context
+
+enum class Effects { FULL, ANIMAL_ONLY, OFF }
+
+class Prefs(ctx: Context) {
+    private val sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var effects: Effects
+        get() = Effects.entries[sp.getInt("effects", 0).coerceIn(0, 2)]
+        set(v) = sp.edit().putInt("effects", v.ordinal).apply()
+    var animalLeft by Bool("animalLeft", false)
+    var combo by Bool("combo", true)
+    var haptic by Bool("haptic", true)
+    var sound by Bool("sound", false)
+    var autoCap by Bool("autoCap", true)
+    var fullAlnum by Bool("fullAlnum", true)
+    /** 0 跟隨手機、1 淺色、2 深色 */
+    var theme by Num("theme", 0)
+    /** 鍵盤高度百分比 */
+    var height by Num("height", 100)
+
+    private inner class Bool(val k: String, val d: Boolean) {
+        operator fun getValue(t: Any?, p: kotlin.reflect.KProperty<*>) = sp.getBoolean(k, d)
+        operator fun setValue(t: Any?, p: kotlin.reflect.KProperty<*>, v: Boolean) = sp.edit().putBoolean(k, v).apply()
+    }
+
+    private inner class Num(val k: String, val d: Int) {
+        operator fun getValue(t: Any?, p: kotlin.reflect.KProperty<*>) = sp.getInt(k, d)
+        operator fun setValue(t: Any?, p: kotlin.reflect.KProperty<*>, v: Int) = sp.edit().putInt(k, v).apply()
+    }
+}

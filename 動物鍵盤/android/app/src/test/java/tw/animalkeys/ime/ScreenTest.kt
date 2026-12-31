@@ -1,0 +1,177 @@
+package tw.animalkeys.ime
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import tw.animalkeys.ime.core.*
+import java.io.File
+
+/** 用真正的繪圖引擎畫出鍵盤，存成 PNG 供人檢查，同時驗證觸控。 */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "zh-rTW-w384dp-h800dp-xhdpi")
+class ScreenTest : KeyboardView.Host {
+    private var now = 100_000L
+    private val typed = StringBuilder()
+    private val sink = object : Sink {
+        override fun commit(text: String) { typed.append(text) }
+        override fun commitPair(open: String, close: String) { typed.append(open + close) }
+        override fun delete() { if (typed.isNotEmpty()) typed.deleteCharAt(typed.length - 1) }
+        override fun enter() {}
+        override fun moveCursor(step: Int) { typed.append(if (step > 0) "→" else "←") }
+        override fun nextKeyboard() {}
+        override fun wantsCapital() = false
+    }
+    private lateinit var root: KeyboardRoot
+    private val ctl = Controller(sink) { refresh() }
+    private fun refresh() { if (::root.isInitialized) root.show(ctl.state) }
+
+    override fun onKey(key: Key) { if (key.kind == Kind.ENTER) root.animals.cheer(); ctl.press(key, now) }
+    override fun onText(text: String) = ctl.type(text)
+    override fun onTool(tool: Tool) { if (tool == Tool.KAOMOJI) ctl.openPanel(6) else typed.append("<$tool>") }
+    override fun onTab(index: Int) = ctl.openPanel(index)
+    override fun onMoveCursor(step: Int) = sink.moveCursor(step)
+    override fun onGlobeLong() {}
+    override fun onTouchKey(kind: Kind, x: Float, y: Float) = root.animals.press(x, y, kind == Kind.DELETE, kind == Kind.DELETE)
+    override fun onReleaseAll() = root.animals.release()
+    override fun onPopupChanged() = root.popupChanged()
+
+    private lateinit var prefs: Prefs
+    private fun open(enter: String = "傳送", secret: Boolean = false, setup: Prefs.() -> Unit = {}) {
+        val a = Robolectric.buildActivity(Activity::class.java).setup().get()
+        prefs = Prefs(a).apply(setup)
+        root = KeyboardRoot(a, this) { now }
+        a.setContentView(root, ViewGroup.LayoutParams(-1, -2))
+        root.apply(prefs, enter, secret)
+        root.show(ctl.state)
+        lay()
+    }
+
+    private fun lay() {
+        val w = root.resources.displayMetrics.widthPixels
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, 0))
+        root.layout(0, 0, w, root.measuredHeight)
+    }
+
+    private fun frame(ms: Int): Bitmap {
+        lay()
+        val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        repeat((ms / 16).coerceAtLeast(1)) { now += 16; b.eraseColor(0); root.draw(Canvas(b)) }
+        return b
+    }
+
+    private fun shot(name: String, ms: Int = 16) {
+        val f = File("build/shots/$name.png"); f.parentFile!!.mkdirs()
+        f.outputStream().use { frame(ms).compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun touch(action: Int, x: Float, y: Float) {
+        val e = MotionEvent.obtain(now, now, action, x, y, 0)
+        root.dispatchTouchEvent(e); e.recycle()
+    }
+
+    /** 找到按鍵的中心：依版面重新計算，不依賴內部變數。 */
+    private fun at(match: (Key) -> Boolean): Pair<Float, Float> {
+        val d = root.resources.displayMetrics.density
+        val l = Layouts.build(ctl.state)
+        val u = (root.width - 6 * d) / l.cols
+        l.rows.forEachIndexed { r, row ->
+            var x = 3 * d + (l.cols - row.sumOf { it.w.toDouble() }.toFloat()) * u / 2
+            for (k in row) { if (match(k)) return x + k.w * u / 2 to root.keys.stripH + (r + .5f) * root.keys.rowH; x += k.w * u }
+        }
+        error("找不到按鍵")
+    }
+
+    private fun down(s: String) = at { it.text == s }.let { (x, y) -> touch(MotionEvent.ACTION_DOWN, x, y) }
+    private fun up(s: String) = at { it.text == s }.let { (x, y) -> touch(MotionEvent.ACTION_UP, x, y) }
+    private fun tap(s: String, ms: Int = 64) { down(s); frame(ms); up(s); frame(48) }
+
+    @Test fun 畫面截圖() {
+        open()
+        shot("01_idle", 600)
+        down("g"); shot("02_reach", 96); up("g"); shot("03_after", 400)
+        for (ch in "helloworldcat") tap(ch.toString(), 48)
+        down("a"); shot("04_busy", 80); up("a")
+        at { it.kind == Kind.DELETE }.let { (x, y) -> touch(MotionEvent.ACTION_DOWN, x, y); shot("05_delete", 160); touch(MotionEvent.ACTION_UP, x, y) }
+        frame(1500)
+        at { it.kind == Kind.ENTER }.let { (x, y) -> touch(MotionEvent.ACTION_DOWN, x, y); frame(48); touch(MotionEvent.ACTION_UP, x, y); shot("06_cheer", 280) }
+        frame(18000); shot("07_sleep")
+    }
+
+    @Test fun 其他畫面() {
+        open(secret = true); shot("08_secret", 500)
+        val before = frame(16); down("q"); val after = frame(100); up("q")
+        // 貓會呼吸、擺尾巴，所以只比對按鍵區
+        val top = (root.keys.stripH + 10 * root.resources.displayMetrics.density).toInt()
+        fun area(b: Bitmap) = Bitmap.createBitmap(b, 0, top, b.width, b.height - top)
+        assertTrue("密碼欄位按鍵後，按鍵區不該有任何變化", area(before).sameAs(area(after)))
+        open(enter = "") { theme = 2 }
+        ctl.press(Key(Kind.WIDTH), now); down("ｋ"); shot("09_dark_full", 96); up("ｋ")
+        down("。"); ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS); shot("10_popup", 200); up("。")
+        open { theme = 1; animalLeft = true }
+        ctl.press(Key(Kind.WIDTH), now)
+        ctl.press(Key(Kind.TO_SYM1), now); shot("11_sym1", 300)
+        ctl.press(Key(Kind.TO_SYM2), now); shot("12_sym2", 300)
+        for (i in Symbols.tabs.indices) { ctl.openPanel(i); shot("13_panel$i", 300) }
+        ctl.start(Mode.NUMBER, Field.TEXT, true); shot("14_number", 300)
+    }
+
+    @Test fun 觸控行為() {
+        open()
+        tap("h"); tap("i"); assertEquals("hi", typed.toString())
+        // 長按輸入角落符號
+        down("q"); ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS); up("q")
+        assertEquals("hi1", typed.toString())
+        // 空白鍵滑動移動游標，不會多打空白
+        val (x, y) = at { it.kind == Kind.SPACE }
+        val d = root.resources.displayMetrics.density
+        touch(MotionEvent.ACTION_DOWN, x, y); touch(MotionEvent.ACTION_MOVE, x + 22 * d, y)
+        touch(MotionEvent.ACTION_MOVE, x + 47 * d, y); touch(MotionEvent.ACTION_UP, x + 47 * d, y)
+        assertEquals("hi1→→", typed.toString())
+        // 長按刪除會連續刪
+        val (dx, dy) = at { it.kind == Kind.DELETE }
+        touch(MotionEvent.ACTION_DOWN, dx, dy)
+        repeat(20) { ShadowLooper.idleMainLooper(75, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        touch(MotionEvent.ACTION_UP, dx, dy)
+        assertEquals("", typed.toString())
+        // 邊緣也按得到（A 左側的空隙算 A）
+        touch(MotionEvent.ACTION_DOWN, 1f, root.keys.stripH + root.keys.rowH * 1.5f); touch(MotionEvent.ACTION_UP, 1f, 0f)
+        assertEquals("a", typed.toString())
+    }
+
+    @Test fun 兩手快打順序不亂() {
+        open()
+        val (x1, y1) = at { it.text == "t" }; val (x2, y2) = at { it.text == "o" }
+        val p = Array(2) { i -> MotionEvent.PointerProperties().apply { id = i } }
+        val c = arrayOf(MotionEvent.PointerCoords().apply { x = x1; y = y1 }, MotionEvent.PointerCoords().apply { x = x2; y = y2 })
+        fun send(a: Int, n: Int) = MotionEvent.obtain(now, now, a, n, p, c, 0, 0, 1f, 1f, 0, 0, 0, 0).let { root.dispatchTouchEvent(it); it.recycle() }
+        send(MotionEvent.ACTION_DOWN, 1)
+        send(MotionEvent.ACTION_POINTER_DOWN or (1 shl 8), 2)
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl 8), 2)
+        send(MotionEvent.ACTION_UP, 1)
+        assertEquals("to", typed.toString())
+    }
+
+    @Test fun 設定頁() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val v = (a.findViewById<ViewGroup>(android.R.id.content)).getChildAt(0) as ViewGroup
+        val w = a.resources.displayMetrics.widthPixels
+        val box = v.getChildAt(0)
+        box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), 0); box.layout(0, 0, w, box.measuredHeight)
+        val b = Bitmap.createBitmap(w, box.measuredHeight, Bitmap.Config.ARGB_8888)
+        b.eraseColor(Palette.light.bg); box.draw(Canvas(b))
+        File("build/shots").mkdirs()
+        File("build/shots/20_settings.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
