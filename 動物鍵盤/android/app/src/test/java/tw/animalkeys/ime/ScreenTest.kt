@@ -92,9 +92,9 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
     private fun at(match: (Key) -> Boolean): Pair<Float, Float> {
         val d = root.resources.displayMetrics.density
         val l = Layouts.build(ctl.state)
-        val u = (root.width - 6 * d) / l.cols
+        val u = (root.width - 4 * d) / l.cols
         l.rows.forEachIndexed { r, row ->
-            var x = 3 * d + (l.cols - row.sumOf { it.w.toDouble() }.toFloat()) * u / 2
+            var x = 2 * d + (l.cols - row.sumOf { it.w.toDouble() }.toFloat()) * u / 2
             for (k in row) { if (match(k)) return x + k.w * u / 2 to root.keys.stripH + (r + .5f) * root.keys.rowH; x += k.w * u }
         }
         error("找不到按鍵")
@@ -229,6 +229,25 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         click(x, top + h * 3.5f); assertEquals("+-*/()", typed.toString())
         for (n in "1204567890=.,%") tap(n.toString())
         assertEquals("+-*/()1204567890=.,%", typed.toString())
+    }
+
+    /** 字偏離按鍵中心會讓人按到隔壁，所以直接量畫出來的像素。 */
+    @Test fun 按鍵上的字要在正中央() {
+        for ((lang, chars) in listOf(Lang.ZHUYIN to "ㄅㄉㄓㄚㄢㄊㄔㄇㄎㄘㄈㄖㄙˇˋˊ˙", Lang.CANGJIE to "田水口山日木大中金女月")) {
+            ctl.wantLang = lang; ctl.start(Mode.ABC, Field.TEXT, true)
+            open { theme = 2; effects = Effects.OFF }; val d = root.resources.displayMetrics.density
+            val b = frame(16)
+            for (ch in chars) {
+                val (cx, cy) = at { it.text == "$ch" }
+                var x0 = 9999; var x1 = 0; var y0 = 9999; var y1 = 0
+                // 只看中央一塊，避開右上角的小字（所以不選角落是 g、y 這種有尾巴的鍵）
+                for (y in (cy - 10.5f * d).toInt()..(cy + 18 * d).toInt()) for (x in (cx - 11 * d).toInt()..(cx + 11 * d).toInt())
+                    if (b.getPixel(x, y) and 0xFF > 0xA0) { x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y) }
+                val dx = ((x0 + x1) / 2f - cx) / d; val dy = ((y0 + y1) / 2f - cy) / d
+                println("置中 $ch 左右 %.1f 上下 %.1f 高 %.1f".format(dx, dy, (y1 - y0) / d))
+                assertTrue("$ch 上下偏了 $dy", kotlin.math.abs(dy) <= 1.5f); assertTrue("$ch 左右偏了 $dx", kotlin.math.abs(dx) <= 1.5f)
+            }
+        }
     }
 
     @Test fun 候選字可以滑動且不會誤觸() {

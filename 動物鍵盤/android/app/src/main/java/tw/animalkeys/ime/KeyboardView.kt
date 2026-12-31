@@ -65,9 +65,11 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var scale = 1f
     private var landscape = false
     /** 按鍵區高度。同一種語言的各個版面等高，切到符號頁時畫面不會跳動。 */
-    val areaH get() = (if (landscape) 160 else if (state.lang.chinese) 262 else 224) * d * scale
+    val areaH get() = (if (landscape) 160 else if (state.lang.chinese) 264 else 224) * d * scale
     val rowH get() = areaH / layout.rows.size
     val stripH = 58 * d
+    /** 按鍵區下方的留白。和 Gboard 一樣高，手指習慣的位置才對得上。 */
+    val bottomH = 9 * d
     /** 有候選字時，工具列讓給候選字 */
     var stripBusy = false
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -94,13 +96,13 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     }
 
     override fun onMeasure(w: Int, h: Int) =
-        setMeasuredDimension(MeasureSpec.getSize(w), (stripH + areaH + 4 * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (stripH + areaH + bottomH).toInt())
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
 
     private fun relayout() {
         if (width == 0) return
-        val side = 3 * d
+        val side = 2 * d
         val unit = (width - side * 2) / layout.cols
         slots = layout.rows.flatMapIndexed { ri, row ->
             var x = side + (layout.cols - row.sumOf { it.w.toDouble() }.toFloat()) * unit / 2
@@ -204,7 +206,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                     text.textSize = 10.5f * d
                     c.drawText(k.more[0], r.right - 7.5f * d, r.top + 11.5f * d, text)
                 }
-                label(c, k.text, cx, cy + (if (k.showHint) 2 * d else 0f), if (k.text.length > 2) 17 * d else if (state.mode == Mode.CALC && k.text[0].isDigit()) 28 * d else 22 * d, r.width() - 4 * d, fg)
+                label(c, k.text, cx, cy, if (k.text.length > 2) 17 * d else if (state.mode == Mode.CALC && k.text[0].isDigit()) 28 * d else 22 * d, r.width() - 4 * d, fg)
             }
             Kind.CODE -> {
                 if (k.showHint) {
@@ -213,8 +215,8 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                     text.textSize = 12.5f * d
                     c.drawText(k.more[0], r.right - 2.5f * d - text.measureText(k.more[0]) / 2, r.top + 12.5f * d, text)
                 }
-                if (k.text[0] in "ˊˇˋ˙") tone(c, k.text, cx, cy + 2 * d, fg)
-                else label(c, k.text, cx, cy + (if (k.showHint) 3 * d else 0f), 20 * d, r.width() - 4 * d, fg)
+                if (k.text[0] in "ˊˇˋ˙") tone(c, k.text, cx, cy, fg)
+                else glyph(c, k.text, cx, cy, if (k.showHint) 17.4f * d else 22 * d, fg)
             }
             Kind.SPACE -> if (state.mode == Mode.ABC) label(c, if (state.quick && state.lang == Lang.CANGJIE) "速成" else state.lang.label, cx, cy, 13 * d, r.width() - 6 * d, palette.hint) else icon(Icons.Icon.SPACE)
             Kind.SHIFT -> Icons.draw(
@@ -294,15 +296,32 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         c.drawText(s, x, y + text.textSize * .36f, text)
     }
 
-    /** 聲調符號在字型裡又小又偏高，放大並依實際筆畫置中。 */
+    /** 聲調符號在字型裡又小又偏高，稍微放大並依實際筆畫置中。 */
     private fun tone(c: Canvas, s: String, x: Float, y: Float, color: Int) {
         text.typeface = bold
         text.color = color
-        text.textSize = 34 * d
+        text.textSize = 28 * d
         text.getTextBounds(s, 0, s.length, bounds)
         c.drawText(s, x + text.measureText(s) / 2 - bounds.exactCenterX(), y - bounds.exactCenterY(), text)
     }
     private val bounds = android.graphics.Rect()
+
+    /** 注音與倉頡字母。每支手機的字型高低不同，所以實際量過再置中，同一排的字仍維持對齊。 */
+    private fun glyph(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int) {
+        text.typeface = Typeface.DEFAULT
+        text.color = color
+        text.textSize = size
+        c.drawText(s, x, y - size * (if (s[0] in 'ㄅ'..'ㄩ') zhuyinMid else hanMid), text)
+    }
+    private val zhuyinMid by lazy { middle("ㄅㄆㄇㄓㄖㄙ") }
+    private val hanMid by lazy { middle("田口日木金") }
+
+    /** 字的中線相對於基線的位置（以字級為 1，往上是負的）。 */
+    private fun middle(sample: String): Float {
+        val p = Paint().apply { typeface = Typeface.DEFAULT; textSize = 200f }
+        p.getTextBounds(sample, 0, sample.length, bounds)
+        return bounds.exactCenterY() / 200f
+    }
 
     /** 長按選單，由最上層呼叫，才不會被動物蓋住。 */
     fun drawPopup(c: Canvas) {

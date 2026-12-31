@@ -95,8 +95,8 @@ object Layouts {
             row("ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ", each("asdfghjkl:")),
             row("ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ", each("zxcvbnm") + listOf("…", "!", "?").map { if (it == "…" && s.full) "……" else it }),
             listOf(
-                Key(Kind.TO_SYM1, w = 1.45f), punctuation(s), Key(Kind.GLOBE),
-                Key(Kind.SPACE, " ", 3.05f), Key(Kind.CODE, "ㄦ"), Key(Kind.DELETE), Key(Kind.ENTER, w = 1.5f),
+                Key(Kind.TO_SYM1, w = 1.5f), punctuation(s), Key(Kind.GLOBE),
+                Key(Kind.SPACE, " ", 3f), Key(Kind.CODE, "ㄦ"), Key(Kind.DELETE), Key(Kind.ENTER, w = 1.5f),
             ),
         ))
     }

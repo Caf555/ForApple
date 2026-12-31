@@ -80,7 +80,7 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.H
         for (v in listOf(candidates, animals, popup)) if (v.layoutParams.height != h) v.layoutParams = v.layoutParams.apply { height = h }
     }
 
-    private fun keysHeight() = (keys.stripH + keys.areaH + 4 * d).toInt()
+    private fun keysHeight() = (keys.stripH + keys.areaH + keys.bottomH).toInt()
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
