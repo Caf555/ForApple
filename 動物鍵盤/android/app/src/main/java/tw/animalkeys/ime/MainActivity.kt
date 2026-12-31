@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -18,6 +19,7 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
+import tw.animalkeys.ime.animal.Species
 
 /** 啟用引導、試打區與設定，全部在一頁。 */
 class MainActivity : Activity() {
@@ -84,9 +86,10 @@ class MainActivity : Activity() {
 
         title("試打")
         field("在這裡試打", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 2)
-        field("密碼欄（貓會遮住眼睛）", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 1)
+        field("密碼欄（動物會遮住眼睛）", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 1)
 
         title("動物")
+        animals()
         choice("特效", listOf("全開", "只有動物", "關閉"), prefs.effects.ordinal) { prefs.effects = Effects.entries[it] }
         choice("位置", listOf("右上", "左上"), if (prefs.animalLeft) 1 else 0) { prefs.animalLeft = it == 1 }
         toggle("連打計數", "快打時顯示「×30」", prefs.combo) { prefs.combo = it }
@@ -118,11 +121,11 @@ class MainActivity : Activity() {
         }.also { mark(it, "清除學習資料", false) }
 
         title("操作方法")
-        text("• 地球鍵：輪流切換注音、倉頡、英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按按鍵：輸入右上角的數字、字母或符號\n• 注音的逗號鍵：點一下是逗號，長按是句號與其他標點\n• 倉頡：打完碼按空白鍵，送出第一個字；「重」是萬用字元，忘記的碼用它代替，例如「日重一」\n• 速成：只打頭尾兩碼，再選字\n• 計算機式的數字鍵：按 ?123，再按「1234」\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按上方工具列的「全／半」：切換全形與半形", 15f)
+        text("• 地球鍵：輪流切換注音、倉頡、英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按按鍵：輸入右上角的數字、字母或符號\n• 注音的逗號鍵：點一下是逗號，長按是句號與其他標點\n• 倉頡：打完碼按空白鍵，送出第一個字；「重」是萬用字元，忘記的碼用它代替，例如「日重一」\n• 速成：只打頭尾兩碼，再選字\n• 計算機式的數字鍵：按 ?123，再按「1234」\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按上方工具列的「全／半」：切換全形與半形\n• 按上方工具列的腳印：換一隻動物", 15f)
 
         title("關於")
         val v = packageManager.getPackageInfo(packageName, 0).versionName
-        text("版本 $v\n其他動物會在後續版本加入。\n注音詞庫來自「小麥注音」，倉頡碼表來自「倉頡三代補完計畫」與「倉頡五代補完計劃」（皆為 MIT 授權）。", 14f, color = pal.hint)
+        text("版本 $v\n注音詞庫來自「小麥注音」，倉頡碼表來自「倉頡三代補完計畫」與「倉頡五代補完計劃」（皆為 MIT 授權）。", 14f, color = pal.hint)
         button {
             AlertDialog.Builder(this).setTitle("授權聲明").setMessage(assets.open("licenses.txt").bufferedReader().use { it.readText() })
                 .setPositiveButton("關閉", null).show()
@@ -177,7 +180,7 @@ class MainActivity : Activity() {
 
     private fun choice(name: String, items: List<String>, now: Int, set: (Int) -> Unit) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        row.addView(TextView(this).apply { text = name; textSize = 16f; setTextColor(pal.text) }, LinearLayout.LayoutParams(56.dp, -2))
+        row.addView(TextView(this).apply { text = name; textSize = 16f; setTextColor(pal.text) }, LinearLayout.LayoutParams(72.dp, -2))
         val chips = ArrayList<TextView>()
         fun paint(sel: Int) = chips.forEachIndexed { i, t ->
             t.background = round(if (i == sel) pal.accent else pal.fn, 10)
@@ -195,6 +198,45 @@ class MainActivity : Activity() {
         }
         paint(now)
         box.addView(row, lp(10))
+    }
+
+    /** 動物選單：直接畫出每隻動物的樣子。 */
+    private fun animals() {
+        val all: List<Species?> = Species.entries + null // null 是隨機
+        val tiles = ArrayList<Pair<Int, LinearLayout>>()
+        fun paint() = tiles.forEach { (id, v) ->
+            val on = id == prefs.animal
+            v.isSelected = on
+            v.background = round(if (on) pal.fn else pal.key).apply { if (on) setStroke(2.dp, pal.accent) }
+        }
+        for (three in all.chunked(3)) {
+            val row = LinearLayout(this)
+            three.forEachIndexed { i, s ->
+                val id = s?.ordinal ?: Prefs.RANDOM
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, 8.dp, 0, 10.dp)
+                    isClickable = true; isFocusable = true
+                    contentDescription = s?.label ?: "隨機"
+                    if (s != null) addView(Portrait(s), LinearLayout.LayoutParams(-1, 64.dp))
+                    else addView(TextView(this@MainActivity).apply { text = "？"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(pal.accent) }, LinearLayout.LayoutParams(-1, 64.dp))
+                    addView(TextView(this@MainActivity).apply { text = s?.label ?: "每次隨機"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(pal.text) })
+                    setOnClickListener { prefs.animal = id; paint(); applied() }
+                }
+                tiles += id to tile
+                row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = 8.dp })
+            }
+            box.addView(row, lp(8))
+        }
+        paint()
+    }
+
+    @SuppressLint("ViewConstructor")
+    private inner class Portrait(s: Species) : View(this@MainActivity) {
+        private val animal = s.create()
+        override fun onDraw(c: Canvas) {
+            animal.spot.cx = width / 2f; animal.spot.edge = height - 8.dp.toFloat(); animal.spot.u = resources.displayMetrics.density
+            animal.draw(c, 1000)
+        }
     }
 
     private fun slider() {

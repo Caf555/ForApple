@@ -14,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import tw.animalkeys.ime.animal.Species
 import tw.animalkeys.ime.core.*
 import tw.animalkeys.ime.zhuyin.*
 import java.io.File
@@ -113,6 +114,53 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         frame(1500)
         at { it.kind == Kind.ENTER }.let { (x, y) -> touch(MotionEvent.ACTION_DOWN, x, y); frame(48); touch(MotionEvent.ACTION_UP, x, y); shot("06_cheer", 280) }
         frame(18000); shot("07_sleep")
+    }
+
+    /** 每隻動物的主要動作各拍一張。 */
+    @Test fun 每隻動物的動作() {
+        for (s in Species.entries) for (left in listOf(false, true)) {
+            val n = "6${s.ordinal}${if (left) "L" else ""}"
+            open { animal = s.ordinal; animalLeft = left; theme = if (left) 1 else 2 }
+            assertEquals(s, root.animals.species)
+            shot("${n}_0idle", 600)
+            down("a"); shot("${n}_1reach", 96); up("a"); frame(700)
+            if (left) continue
+            down("o"); shot("${n}_2near", 96); up("o")
+            for (ch in "helloworldcat") tap(ch.toString(), 32)
+            down("d"); shot("${n}_3busy", 64); up("d"); frame(1500)
+            at { it.kind == Kind.DELETE }.let { (x, y) -> touch(MotionEvent.ACTION_DOWN, x, y); shot("${n}_4delete", 144); touch(MotionEvent.ACTION_UP, x, y) }
+            shot("${n}_5deleted", 48); frame(1500)
+            root.animals.cheer(); shot("${n}_6cheer", 300)
+            now += 16000; shot("${n}_7sleep", 900)
+            open(secret = true) { theme = 2 }; shot("${n}_8secret", 400)
+        }
+    }
+
+    @Test fun 每隻動物在密碼欄位都不會動() {
+        for (s in Species.entries) {
+            open(secret = true) { animal = s.ordinal }
+            val top = (root.keys.stripH + 10 * root.resources.displayMetrics.density).toInt()
+            fun area(b: Bitmap) = Bitmap.createBitmap(b, 0, top, b.width, b.height - top)
+            val before = area(frame(400))
+            for (k in "qpm") { down("$k"); assertTrue("$s 透露了按鍵", before.sameAs(area(frame(64)))); up("$k") }
+            root.animals.cheer(); assertTrue(before.sameAs(area(frame(64))))
+        }
+    }
+
+    @Test fun 工具列可以換動物_關閉特效時不顯示() {
+        open(); val d = root.resources.displayMetrics.density
+        click(51 * d * 1.5f, 29 * d); assertEquals("<ANIMAL>", typed.toString())
+        typed.clear(); open { effects = Effects.OFF }
+        for (i in 0..4) click(64 * d * (i + .5f), 29 * d)
+        assertFalse(typed.toString(), "ANIMAL" in typed)
+    }
+
+    @Test fun 隨機動物只在重新打開時更換() {
+        open { animal = Prefs.RANDOM }
+        val first = root.animals.species
+        repeat(20) { root.apply(prefs, "", false); assertEquals(first, root.animals.species) }
+        val seen = List(60) { root.reroll = true; root.apply(prefs, "", false); root.animals.species }.toSet()
+        assertEquals(Species.entries.toSet(), seen)
     }
 
     @Test fun 其他畫面() {

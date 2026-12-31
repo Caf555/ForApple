@@ -7,8 +7,9 @@ import android.graphics.RectF
 
 /** 線條圖示，座標以 24×24 為準。 */
 object Icons {
-    enum class Icon { SHIFT, SHIFT_ON, SHIFT_LOCK, DELETE, ENTER, GLOBE, HIDE, GEAR, SYMBOLS, KAOMOJI, SPACE, PREV, NEXT }
+    enum class Icon { SHIFT, SHIFT_ON, SHIFT_LOCK, DELETE, ENTER, GLOBE, HIDE, GEAR, PAW, SYMBOLS, KAOMOJI, SPACE, PREV, NEXT }
 
+    private val PADS = listOf(4.6f to 11f, 9f to 6f, 15f to 6f, 19.4f to 11f)
     private val path = Path()
     private val oval = RectF()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -28,6 +29,12 @@ object Icons {
                 path.lineTo(8f, 17.5f); path.lineTo(8f, 12f); path.lineTo(4f, 12f); path.close()
                 if (icon != Icon.SHIFT) p.style = Paint.Style.FILL_AND_STROKE
                 if (icon == Icon.SHIFT_LOCK) { path.moveTo(8f, 21.5f); path.lineTo(16f, 21.5f) }
+            }
+            Icon.PAW -> {
+                p.style = Paint.Style.FILL
+                path.moveTo(12f, 11.5f); path.cubicTo(17f, 11.5f, 20f, 20.5f, 15.5f, 20.5f)
+                path.quadTo(12f, 19f, 8.5f, 20.5f); path.cubicTo(4f, 20.5f, 7f, 11.5f, 12f, 11.5f)
+                for ((x, y) in PADS) path.addCircle(x, y, 2.3f, Path.Direction.CW)
             }
             Icon.DELETE -> {
                 path.moveTo(8f, 5f); path.lineTo(21f, 5f); path.lineTo(21f, 19f); path.lineTo(8f, 19f)

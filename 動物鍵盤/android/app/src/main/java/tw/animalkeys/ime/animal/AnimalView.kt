@@ -15,12 +15,14 @@ import kotlin.random.Random
 
 /** 動物與特效的透明圖層。不接收觸控，按鍵永遠不必等它。 */
 @SuppressLint("ViewConstructor")
-class AnimalView(ctx: Context, var animal: Animal, private val clock: () -> Long = SystemClock::uptimeMillis) : View(ctx) {
+class AnimalView(ctx: Context, private val clock: () -> Long = SystemClock::uptimeMillis) : View(ctx) {
     private class Bit(
         val kind: Int, var x: Float, var y: Float, val vx: Float, var vy: Float,
         val born: Long, val life: Float, val rot: Float, val v: Int,
     )
 
+    var species = Species.CAT; private set
+    private var animal = species.create()
     private val d = resources.displayMetrics.density
     private val bits = ArrayList<Bit>()
     private val rnd = Random(7)
@@ -47,6 +49,17 @@ class AnimalView(ctx: Context, var animal: Animal, private val clock: () -> Long
     private var deleteUntil = 0L
     private var awakeAt = 0L
     private var accent = 0
+
+    /** 換一隻動物，位置沿用。 */
+    fun change(s: Species) {
+        if (s == species) return
+        val old = animal.spot
+        species = s
+        animal = s.create().also { it.spot.cx = old.cx; it.spot.edge = old.edge; it.spot.u = old.u }
+        bits.clear()
+        settle(clock())
+        invalidate()
+    }
 
     fun place(cx: Float, edge: Float, accent: Int) {
         animal.spot.cx = cx; animal.spot.edge = edge; animal.spot.u = d

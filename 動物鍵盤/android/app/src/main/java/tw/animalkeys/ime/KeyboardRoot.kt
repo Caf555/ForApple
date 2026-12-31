@@ -12,7 +12,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import tw.animalkeys.ime.animal.AnimalView
-import tw.animalkeys.ime.animal.Cat
+import tw.animalkeys.ime.animal.Species
 import tw.animalkeys.ime.core.KeyboardState
 import tw.animalkeys.ime.zhuyin.Compose
 
@@ -21,7 +21,7 @@ import tw.animalkeys.ime.zhuyin.Compose
 class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.Host, clock: () -> Long = SystemClock::uptimeMillis) : FrameLayout(ctx) {
     val keys = KeyboardView(ctx, host)
     val candidates = CandidateView(ctx, picks)
-    val animals = AnimalView(ctx, Cat(), clock)
+    val animals = AnimalView(ctx, clock)
     private val popup = object : View(ctx) {
         override fun onDraw(c: Canvas) = keys.drawPopup(c)
         @SuppressLint("ClickableViewAccessibility")
@@ -30,6 +30,8 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.H
     private val d = resources.displayMetrics.density
     private var left = false
     private var accent = 0
+    /** 設為「隨機」時，下次打開鍵盤要換一隻 */
+    var reroll = true
 
     init {
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -54,6 +56,9 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.H
         val palette = Palette.of(prefs.tint == 1, prefs.theme == 2 || (prefs.theme == 0 && night))
         val landscape = conf.orientation == Configuration.ORIENTATION_LANDSCAPE
         val on = prefs.effects != Effects.OFF
+        if (prefs.animal in Species.entries.indices) animals.change(Species.entries[prefs.animal])
+        else if (reroll) animals.change(Species.entries.random())
+        reroll = false
         val saving = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
         left = prefs.animalLeft
         accent = palette.accent

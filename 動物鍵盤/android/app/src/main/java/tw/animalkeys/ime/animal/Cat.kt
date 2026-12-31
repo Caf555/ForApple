@@ -1,90 +1,21 @@
 package tw.animalkeys.ime.animal
 
 import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
 
 /** 橘虎斑貓：掛在鍵盤上緣，伸長手臂去拍按鍵。 */
-class Cat : Animal {
-    override val spot = Spot()
-    override var mood = Mood.IDLE
-        set(v) { if (field != v) { field = v; moodAt = clock } }
-    private var moodAt = 0L
-    private var clock = 0L
+class Cat : Toon() {
+    private fun arm(side: Int) = Limb(side, 22f, 62f) { spot.cx + side * 12 * spot.u to spot.edge - 1 * spot.u }
+    override val limbs = listOf(arm(-1), arm(1))
+    init { last = 1 }
 
-    private inner class Arm(val side: Int) {
-        // 掌心相對於休息位置的座標
-        var x = 0f; var y = 0f
-        var tx = 0f; var ty = 0f
-        var out = false
-        var hit = false
-        var held = false
-        var holdUntil = 0L
-        var onHit: ((Float, Float) -> Unit)? = null
-        val restX get() = spot.cx + side * 12 * spot.u
-        val restY get() = spot.edge - 1 * spot.u
-        val length get() = hypot(x, y)
-
-        fun step(now: Long, dt: Float) {
-            if (out && hit && !held && now >= holdUntil) out = false
-            val gx = if (out) tx - restX else 0f
-            val gy = if (out) ty - restY else 0f
-            // 伸出很快、收回慢一點，看起來像彈簧
-            val k = 1 - exp(-dt / if (out) 22f else 62f)
-            x += (gx - x) * k
-            y += (gy - y) * k
-            if (out && !hit && hypot(gx - x, gy - y) < 9 * spot.u) {
-                hit = true
-                holdUntil = now + 90
-                onHit?.invoke(tx, ty)
-            }
-        }
-    }
-
-    private val arms = arrayOf(Arm(-1), Arm(1))
-    private var last = 1
-    private var lookX = 0f
-    private var lookY = 0f
-
-    override fun reach(x: Float, y: Float, now: Long, onHit: (Float, Float) -> Unit) {
-        clock = now
+    override fun choose(x: Float, y: Float): Int {
         // 忙碌時左右手輪流；平常用比較近的那隻手
-        var i = if (mood == Mood.BUSY) 1 - last else if (x < spot.cx) 0 else 1
-        if (arms[i].out && !arms[1 - i].out && mood != Mood.DELETE) i = 1 - i
-        arms.forEach { it.held = false }
-        last = i
-        arms[i].apply {
-            // 上一拍還沒拍到就被叫去下一鍵：先補上那一拍的特效
-            if (out && !hit) this.onHit?.invoke(tx, ty)
-            tx = x; ty = y - 5 * spot.u
-            out = true; hit = false; held = true
-            this.onHit = onHit
-        }
+        val i = if (mood == Mood.BUSY) 1 - last else if (x < spot.cx) 0 else 1
+        return if (limbs[i].out && !limbs[1 - i].out && mood != Mood.DELETE) 1 - i else i
     }
-
-    override fun release(now: Long) = arms.forEach { it.held = false }
-
-    override fun step(now: Long, dt: Float) {
-        clock = now
-        arms.forEach { it.step(now, dt) }
-        val a = arms[last]
-        val busy = a.out
-        val gx = if (busy) ((a.tx - spot.cx) / (120 * spot.u)).coerceIn(-1f, 1f) else 0f
-        val gy = if (busy) 1f else 0f
-        val k = 1 - exp(-dt / 60f)
-        lookX += (gx - lookX) * k
-        lookY += (gy - lookY) * k
-    }
-
-    override fun moving(now: Long) =
-        arms.any { it.out || it.length > .6f * spot.u } || mood == Mood.BUSY ||
-            now - moodAt < 700 || abs(lookX) + abs(lookY) > .03f
 
     // ------------------------------------------------------------ 繪製
 
@@ -94,13 +25,6 @@ class Cat : Animal {
     private val line = 0xFF6B4226.toInt()
     private val pink = 0xFFE8788A.toInt()
     private val ink = 0xFF3A2417.toInt()
-
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
-    private val path = Path()
-    private val r = RectF()
 
     override fun draw(c: Canvas, now: Long) {
         val u = spot.u
@@ -112,14 +36,14 @@ class Cat : Animal {
             Mood.SLEEP -> 3f + .8f * breath
             else -> .5f * breath
         }
-        val lean = arms[last].x / u * .035f
+        val lean = limbs[last].x / u * .035f
         c.save()
         c.translate(spot.cx, spot.edge)
         c.scale(u, u)
         tail(c, now)
         c.restore()
         // 伸出去的手從下巴後面出來；掛著的手則搭在前面
-        for (a in arms) if (behind(a)) drawArm(c, a, t)
+        for (a in limbs) if (behind(a)) drawArm(c, a, t)
         c.save()
         c.translate(spot.cx, spot.edge)
         c.scale(u, u)
@@ -129,12 +53,12 @@ class Cat : Animal {
         head(c, now, t)
         c.restore()
         c.restore()
-        for (a in arms) if (!behind(a)) drawArm(c, a, t)
+        for (a in limbs) if (!behind(a)) drawArm(c, a, t)
         if (mood == Mood.BUSY) sweat(c, now)
         if (mood == Mood.SLEEP) zzz(c, now)
     }
 
-    private fun behind(a: Arm) = mood != Mood.SECRET && a.length > 14 * spot.u
+    private fun behind(a: Limb) = mood != Mood.SECRET && a.length > 14 * spot.u
 
     private fun tail(c: Canvas, now: Long) {
         val swing = if (mood == Mood.SLEEP) 0f else sin(now / if (mood == Mood.BUSY) 130.0 else 620.0).toFloat() * 4
@@ -144,11 +68,6 @@ class Cat : Animal {
         stroke(c, line, 8.2f); stroke(c, orange, 5.6f)
         fill.color = cream
         c.drawCircle(25f + swing, -28f, 2.9f, fill)
-    }
-
-    private fun stroke(c: Canvas, color: Int, w: Float) {
-        pen.color = color; pen.strokeWidth = w
-        c.drawPath(path, pen)
     }
 
     private fun head(c: Canvas, now: Long, t: Long) {
@@ -207,7 +126,7 @@ class Cat : Animal {
     }
 
     private fun eyes(c: Canvas, now: Long) {
-        val blink = now % 3400 < 130 || now % 7900 in 300..420
+        val blink = blinking(now)
         path.rewind()
         when {
             mood == Mood.CHEER -> for (s in intArrayOf(-1, 1)) { // ^ ^
@@ -260,7 +179,7 @@ class Cat : Animal {
     /** 發呆 4 秒後，偶爾舔手。 */
     private fun licking(now: Long) = mood == Mood.IDLE && now - moodAt > 4000 && (now - moodAt) % 7000 in 4000..5600
 
-    private fun drawArm(c: Canvas, a: Arm, t: Long) {
+    private fun drawArm(c: Canvas, a: Limb, t: Long) {
         val u = spot.u
         val sx = spot.cx + a.side * 11 * u
         val sy = spot.edge - 9 * u
@@ -330,40 +249,6 @@ class Cat : Animal {
         path.moveTo(2.3f, 6f); path.lineTo(2.3f, 2.8f)
         stroke(c, line, 1.2f)
         c.restore()
-    }
-
-    private fun sweat(c: Canvas, now: Long) {
-        val u = spot.u
-        for (i in 0..2) {
-            val p = ((now + i * 210) % 620) / 620f
-            val s = if (i % 2 == 0) -1 else 1
-            val x = spot.cx + s * (19 + 9 * p) * u
-            val y = spot.edge - (36 + 9 * sin(p * PI).toFloat() - 7 * p) * u
-            fill.color = 0xFF58B4E8.toInt()
-            fill.alpha = (255 * (1 - p)).toInt()
-            path.rewind()
-            path.moveTo(x, y - 3.6f * u)
-            path.quadTo(x + 3.4f * u, y + 1.6f * u, x, y + 2.2f * u)
-            path.quadTo(x - 3.4f * u, y + 1.6f * u, x, y - 3.6f * u)
-            c.drawPath(path, fill)
-        }
-        fill.alpha = 255
-    }
-
-    private fun zzz(c: Canvas, now: Long) {
-        val u = spot.u
-        for (i in 0..1) {
-            val p = ((now + i * 1100) % 2200) / 2200f
-            val s = (2f + 2.6f * p) * u
-            val x = spot.cx - (17 + 9 * p) * u
-            val y = spot.edge - (27 + 15 * p) * u
-            path.rewind()
-            path.moveTo(x - s, y - s); path.lineTo(x + s, y - s); path.lineTo(x - s, y + s); path.lineTo(x + s, y + s)
-            pen.color = 0xFF9A8674.toInt(); pen.strokeWidth = 1.6f * u
-            pen.alpha = (255 * sin(p * PI)).toInt()
-            c.drawPath(path, pen)
-        }
-        pen.alpha = 255
     }
 
     override fun drawTrail(c: Canvas, u: Float, alpha: Float, variant: Int) {

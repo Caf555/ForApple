@@ -13,6 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import tw.animalkeys.ime.animal.Species
 import tw.animalkeys.ime.cangjie.CangjieComposer
 import tw.animalkeys.ime.cangjie.CangjieTable
 import tw.animalkeys.ime.core.*
@@ -76,6 +77,7 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, CandidateView.
 
     override fun onFinishInputView(finishingInput: Boolean) {
         root?.keys?.cancelTouches()
+        root?.reroll = true
         controller.abandon()
         user.save()
         prefs.lang = controller.wantLang.ordinal
@@ -102,6 +104,10 @@ class AnimalImeService : InputMethodService(), KeyboardView.Host, CandidateView.
         feedback(View.NO_ID)
         when (tool) {
             Tool.SETTINGS -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Tool.ANIMAL -> root?.run {
+                prefs.animal = (animals.species.ordinal + 1) % Species.entries.size
+                animals.change(Species.entries[prefs.animal]); animals.cheer()
+            }
             Tool.SYMBOLS -> controller.openPanel(0)
             Tool.KAOMOJI -> controller.openPanel(Symbols.tabs.lastIndex)
             Tool.WIDTH -> controller.press(Key(Kind.WIDTH), SystemClock.uptimeMillis())

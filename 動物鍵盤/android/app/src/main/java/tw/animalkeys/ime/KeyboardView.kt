@@ -12,7 +12,7 @@ import tw.animalkeys.ime.core.*
 import kotlin.math.abs
 import kotlin.math.min
 
-enum class Tool { SETTINGS, SYMBOLS, KAOMOJI, WIDTH, HIDE }
+enum class Tool { SETTINGS, ANIMAL, SYMBOLS, KAOMOJI, WIDTH, HIDE }
 
 /** 畫按鍵並處理觸控。動物畫在另一層，不會拖慢這裡。 */
 @SuppressLint("ViewConstructor")
@@ -128,14 +128,24 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         if (slotLeft) slotW to width.toFloat() else 0f to width - slotW
 
     private fun drawTools(c: Canvas) {
-        val icons = listOf(Icons.Icon.GEAR, Icons.Icon.SYMBOLS, Icons.Icon.KAOMOJI, null, Icons.Icon.HIDE) // null 是全／半形
-        val (a, b) = stripRange()
-        val w = min((b - a) / icons.size, 64 * d)
-        icons.forEachIndexed { i, ic ->
-            val x = a + w * (i + .5f)
-            if (ic == null) { if (!halfOnly) drawWidthKey(c, x, stripH / 2) } else Icons.draw(c, ic, x, stripH / 2, 22 * d, palette.hint)
+        val a = stripRange().first
+        tools.forEachIndexed { i, tool ->
+            val x = a + toolW * (i + .5f)
+            val icon = when (tool) {
+                Tool.SETTINGS -> Icons.Icon.GEAR
+                Tool.ANIMAL -> Icons.Icon.PAW
+                Tool.SYMBOLS -> Icons.Icon.SYMBOLS
+                Tool.KAOMOJI -> Icons.Icon.KAOMOJI
+                Tool.HIDE -> Icons.Icon.HIDE
+                Tool.WIDTH -> { if (!halfOnly) drawWidthKey(c, x, stripH / 2); return@forEachIndexed }
+            }
+            Icons.draw(c, icon, x, stripH / 2, 22 * d, palette.hint)
         }
     }
+
+    /** 關閉特效時沒有動物可換，就不顯示那個按鈕 */
+    private val tools get() = if (slotW > 0) Tool.entries else Tool.entries - Tool.ANIMAL
+    private val toolW get() = stripRange().let { (a, b) -> min((b - a) / tools.size, 64 * d) }
 
     private fun drawTabs(c: Canvas) {
         val (a, b) = stripRange()
@@ -387,14 +397,8 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             host.onTab(((x - a) / (b - a) * Symbols.tabs.size).toInt().coerceIn(0, Symbols.tabs.size - 1))
             return
         }
-        val w = min((b - a) / Tool.entries.size, 64 * d)
-        when {
-            x < a + w -> host.onTool(Tool.SETTINGS)
-            x < a + w * 2 -> host.onTool(Tool.SYMBOLS)
-            x < a + w * 3 -> host.onTool(Tool.KAOMOJI)
-            x < a + w * 4 -> if (!halfOnly) host.onTool(Tool.WIDTH)
-            x < a + w * 5 -> host.onTool(Tool.HIDE)
-        }
+        val tool = tools.getOrNull(((x - a) / toolW).toInt()) ?: return
+        if (tool != Tool.WIDTH || !halfOnly) host.onTool(tool)
     }
 
     private inline fun later(t: Touch, ms: Long, crossinline block: () -> Unit) {

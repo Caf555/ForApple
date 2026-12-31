@@ -10,6 +10,8 @@ class Prefs(ctx: Context) {
     var effects: Effects
         get() = Effects.entries[sp.getInt("effects", 0).coerceIn(0, 2)]
         set(v) = sp.edit().putInt("effects", v.ordinal).apply()
+    /** 選了哪隻動物（Species 的順序）；[RANDOM] 表示每次打開鍵盤隨機出現 */
+    var animal by Num("animal", 0)
     var animalLeft by Bool("animalLeft", false)
     var combo by Bool("combo", true)
     var haptic by Bool("haptic", true)
@@ -32,6 +34,8 @@ class Prefs(ctx: Context) {
     var theme by Num("theme", 0)
     /** 鍵盤高度百分比 */
     var height by Num("height", 100)
+
+    companion object { const val RANDOM = 99 }
 
     private inner class Bool(val k: String, val d: Boolean) {
         operator fun getValue(t: Any?, p: kotlin.reflect.KProperty<*>) = sp.getBoolean(k, d)
