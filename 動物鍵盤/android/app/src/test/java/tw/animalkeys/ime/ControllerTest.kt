@@ -97,6 +97,28 @@ class ControllerTest {
         for (ch in ' '..'~') assertTrue("打不出 $ch", ch.toString() in reach)
     }
 
+    @Test fun 注音模式的符號頁也打得到所有半形符號() {
+        val reach = listOf(Mode.ABC, Mode.SYM1, Mode.SYM2).flatMap { m -> Layouts.build(KeyboardState(m, Lang.ZHUYIN)).rows.flatten().flatMap { listOf(it.text) + it.more } }.toSet()
+        for (ch in ' '..'~') assertTrue("打不出 $ch", ch.toString() in reach)
+    }
+
+    @Test fun 數字模式配置和Gboard相同_且固定半形() {
+        for (g in Lang.entries) for (full in listOf(false, true)) {
+            val rows = Layouts.build(KeyboardState(Mode.CALC, g, full = full)).rows
+            assertEquals(listOf("123%", "456 ", "789", ",0=."), rows.map { r -> r.joinToString("") { it.text } })
+            assertEquals(listOf("+", "-", "*", "/"), rows[0][0].more.take(4))
+            assertEquals(listOf(Kind.TO_ABC, Kind.TEXT, Kind.TO_SYM1, Kind.TEXT, Kind.TEXT, Kind.TEXT, Kind.ENTER), rows[3].map { it.kind })
+            for (r in rows) assertEquals(10.0, r.sumOf { it.w.toDouble() }, .01)
+        }
+    }
+
+    @Test fun 注音切到數字模式再返回() {
+        val c = zhuyin(); c.tap("ㄋㄧˇ"); c.tap(Kind.TO_SYM1); c.tap(Kind.TO_CALC); c.tap("12.5")
+        assertEquals("你12.5", f.out.toString())
+        c.tap(Kind.TO_SYM1); assertEquals(Mode.SYM1, c.state.mode); c.tap(Kind.TO_CALC); c.tap(Kind.TO_ABC)
+        assertEquals(Mode.ABC to Lang.ZHUYIN, c.state.mode to c.state.lang); assertTrue(c.state.full)
+    }
+
     // ------------------------------------------------------------ 注音
 
     private fun zhuyin() = Controller(f, Composer(lazy { ZhuyinTest.lex }, UserWords(null))) {}.apply { wantLang = Lang.ZHUYIN; start(Mode.ABC, Field.TEXT, true) }

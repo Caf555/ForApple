@@ -38,6 +38,11 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         var popupLeft = 0f
         var pick = 0
         var swipeAt = Float.NaN
+        /** 符號條：按到第幾個、按下時的位置與捲動量、是否已變成捲動 */
+        var item = -1
+        var y0 = 0f
+        var scroll0 = 0f
+        var scrolling = false
         var longPress: Runnable? = null
     }
 
@@ -52,6 +57,10 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private var slotW = 0f
     private var slotLeft = false
     private val touches = ArrayList<Touch>()
+    /** 數字模式左側符號條的捲動量 */
+    private var sideScroll = 0f
+    /** 數字模式與數字欄位固定半形，不顯示「全／半」 */
+    private val halfOnly get() = state.mode == Mode.CALC || state.mode == Mode.NUMBER || state.mode == Mode.PHONE
 
     private var scale = 1f
     private var landscape = false
@@ -77,6 +86,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     fun show(s: KeyboardState) {
         if (s == state) return
         val taller = s.lang != state.lang
+        if (s.mode != state.mode) sideScroll = 0f
         state = s
         layout = Layouts.build(s)
         if (taller) requestLayout()
@@ -98,8 +108,8 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             row.mapIndexed { i, k ->
                 val x1 = x + k.w * unit
                 // 觸控範圍延伸到邊緣，按鍵之間沒有死角
-                val hit = RectF(if (i == 0) 0f else x, y, if (i == row.lastIndex) width.toFloat() else x1, y + rowH)
-                val face = RectF(x + 2.3f * d, y + 3 * d, x1 - 2.3f * d, y + rowH - 3 * d)
+                val hit = RectF(if (i == 0) 0f else x, y, if (i == row.lastIndex) width.toFloat() else x1, y + rowH * k.span)
+                val face = RectF(x + 2.3f * d, y + 3 * d, x1 - 2.3f * d, y + rowH * k.span - 3 * d)
                 x = x1
                 Slot(k, hit, face)
             }
@@ -123,7 +133,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val w = min((b - a) / icons.size, 64 * d)
         icons.forEachIndexed { i, ic ->
             val x = a + w * (i + .5f)
-            if (ic == null) drawWidthKey(c, x, stripH / 2) else Icons.draw(c, ic, x, stripH / 2, 22 * d, palette.hint)
+            if (ic == null) { if (!halfOnly) drawWidthKey(c, x, stripH / 2) } else Icons.draw(c, ic, x, stripH / 2, 22 * d, palette.hint)
         }
     }
 
@@ -147,10 +157,12 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private fun drawKey(c: Canvas, s: Slot) {
         val k = s.key
         val f = s.face
+        if (k.kind == Kind.SIDE) return drawSide(c, s)
         val down = !secret && touches.any { !it.done && it.slot.key === k }
+        val toSymbols = k.kind == Kind.TO_SYM1 && state.mode == Mode.CALC
         val action = k.kind == Kind.ENTER
-        val plain = !k.stacked && (k.kind == Kind.TEXT || k.kind == Kind.SPACE || k.kind == Kind.ZHUYIN || k.kind == Kind.GLOBE)
-        val pill = action || k.kind == Kind.TO_SYM1 || k.kind == Kind.TO_ABC
+        val plain = !k.stacked && !k.tinted && (toSymbols || k.kind == Kind.TO_CALC || k.kind == Kind.TEXT || k.kind == Kind.SPACE || k.kind == Kind.ZHUYIN || k.kind == Kind.GLOBE)
+        val pill = action || (k.kind == Kind.TO_SYM1 && !toSymbols) || k.kind == Kind.TO_ABC
         val round = if (pill) min(f.height() / 2, 24 * d) else 8 * d
         fill.color = palette.shadow
         r.set(f.left, f.top + 1.4f * d, f.right, f.bottom + 1.4f * d)
@@ -179,7 +191,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                     text.textSize = 10.5f * d
                     c.drawText(k.more[0], r.right - 7.5f * d, r.top + 11.5f * d, text)
                 }
-                label(c, k.text, cx, cy + (if (k.showHint) 2 * d else 0f), if (k.text.length > 2) 17 * d else 22 * d, r.width() - 4 * d, fg)
+                label(c, k.text, cx, cy + (if (k.showHint) 2 * d else 0f), if (k.text.length > 2) 17 * d else if (state.mode == Mode.CALC && k.text[0].isDigit()) 28 * d else 22 * d, r.width() - 4 * d, fg)
             }
             Kind.ZHUYIN -> {
                 if (k.showHint) {
@@ -200,14 +212,46 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             Kind.ENTER -> if (enterLabel.isEmpty()) icon(Icons.Icon.ENTER) else label(c, enterLabel, cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.GLOBE -> icon(Icons.Icon.GLOBE)
             Kind.WIDTH -> drawWidthKey(c, cx, cy)
-            Kind.TO_ABC -> label(c, if (state.lang == Lang.ZHUYIN) "ㄅㄆㄇ" else "ABC", cx, cy, 15 * d, r.width() - 6 * d, fg)
-            Kind.TO_SYM1 -> label(c, "?123", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_ABC -> label(c, if (state.lang == Lang.ZHUYIN) "返回" else "ABC", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_SYM1 -> label(c, if (toSymbols) "!?#" else "?123", cx, cy, 15 * d, r.width() - 6 * d, fg)
             Kind.TO_SYM2 -> label(c, "=\\<", cx, cy, 15 * d, r.width() - 6 * d, fg)
+            Kind.TO_CALC -> { label(c, "1 2", cx, cy - 7 * d, 14 * d, r.width(), fg); label(c, "3 4", cx, cy + 7 * d, 14 * d, r.width(), fg) }
             Kind.TO_PANEL -> icon(Icons.Icon.SYMBOLS)
             Kind.PREV -> icon(Icons.Icon.PREV)
             Kind.NEXT -> icon(Icons.Icon.NEXT)
-            Kind.BLANK -> {}
+            Kind.BLANK, Kind.SIDE -> {}
         }
+    }
+
+    // 符號條一次露出 4 個多一點，看得出下面還有
+    private fun sideItemH(s: Slot) = s.face.height() / 4.4f
+    private fun sideMax(s: Slot) = sideItemH(s) * s.key.more.size - s.face.height()
+
+    private fun drawSide(c: Canvas, s: Slot) {
+        val f = s.face
+        val h = sideItemH(s)
+        fill.color = palette.fn
+        c.drawRoundRect(f, 8 * d, 8 * d, fill)
+        c.save()
+        c.clipRect(f)
+        val pressed = if (secret) null else touches.firstOrNull { !it.done && !it.scrolling && it.slot === s }
+        s.key.more.forEachIndexed { i, item ->
+            val y = f.top + h * i - sideScroll
+            if (y + h < f.top || y > f.bottom) return@forEachIndexed
+            if (pressed?.item == i) {
+                fill.color = palette.pressed
+                r.set(f.left + 3 * d, y + 2 * d, f.right - 3 * d, y + h - 2 * d)
+                c.drawRoundRect(r, 6 * d, 6 * d, fill)
+            }
+            label(c, item, f.centerX(), y + h / 2, 20 * d, f.width(), palette.text)
+        }
+        c.restore()
+        val track = f.height() - 16 * d
+        val bar = track * f.height() / (h * s.key.more.size)
+        val top = f.top + 8 * d + (track - bar) * sideScroll / sideMax(s)
+        fill.color = palette.hint
+        r.set(f.right - 3.5f * d, top, f.right - 2 * d, top + bar)
+        c.drawRoundRect(r, d, d, fill)
     }
 
     /** 「全／半」鍵：目前狀態用主色大字，另一個用灰色小字。 */
@@ -287,7 +331,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             }
             MotionEvent.ACTION_MOVE -> for (t in touches) {
                 val i = e.findPointerIndex(t.id)
-                if (i >= 0 && !t.done) move(t, e.getX(i))
+                if (i >= 0 && !t.done) move(t, e.getX(i), e.getY(i))
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val id = e.getPointerId(e.actionIndex)
@@ -317,7 +361,13 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         if (s.key.kind == Kind.BLANK) return
         val t = Touch(id, s, x)
         touches.add(t)
-        host.onTouchKey(s.key.kind, s.face.centerX(), s.face.centerY())
+        var ty = s.face.centerY()
+        if (s.key.kind == Kind.SIDE) {
+            t.y0 = y; t.scroll0 = sideScroll
+            t.item = ((y - s.face.top + sideScroll) / sideItemH(s)).toInt().coerceIn(0, s.key.more.lastIndex)
+            ty = y.coerceIn(s.face.top, s.face.bottom)
+        }
+        host.onTouchKey(s.key.kind, s.face.centerX(), ty)
         when (s.key.kind) {
             Kind.SHIFT -> { t.done = true; host.onKey(s.key) }
             Kind.DELETE -> { host.onKey(s.key); repeatDelete(t, 0) }
@@ -339,7 +389,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
             x < a + w -> host.onTool(Tool.SETTINGS)
             x < a + w * 2 -> host.onTool(Tool.SYMBOLS)
             x < a + w * 3 -> host.onTool(Tool.KAOMOJI)
-            x < a + w * 4 -> host.onTool(Tool.WIDTH)
+            x < a + w * 4 -> if (!halfOnly) host.onTool(Tool.WIDTH)
             x < a + w * 5 -> host.onTool(Tool.HIDE)
         }
     }
@@ -367,8 +417,13 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         host.onPopupChanged()
     }
 
-    private fun move(t: Touch, x: Float) {
+    private fun move(t: Touch, x: Float, y: Float) {
         t.x = x
+        if (t.slot.key.kind == Kind.SIDE) {
+            if (abs(y - t.y0) > 8 * d) t.scrolling = true
+            if (t.scrolling) sideScroll = (t.scroll0 + t.y0 - y).coerceIn(0f, sideMax(t.slot))
+            return
+        }
         if (t.popup != null) {
             // 手指沒有明顯移動前，維持選第一個
             if (abs(x - t.x0) > 9 * d || t.pick != 0) {
@@ -389,6 +444,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val popup = t.popup
         when {
             popup != null -> { host.onText(popup[t.pick]); host.onPopupChanged() }
+            t.slot.key.kind == Kind.SIDE -> if (!t.scrolling) host.onText(t.slot.key.more[t.item])
             t.slot.key.kind == Kind.DELETE || !t.swipeAt.isNaN() -> {}
             else -> host.onKey(t.slot.key)
         }

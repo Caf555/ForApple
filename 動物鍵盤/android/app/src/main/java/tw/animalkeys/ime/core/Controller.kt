@@ -94,7 +94,7 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
     fun press(key: Key, now: Long) {
         // 組字中：空白、刪除、確認鍵先交給組字處理，其他按鍵則先送出目前的字
         if (composing) when (key.kind) {
-            Kind.ZHUYIN, Kind.SHIFT, Kind.BLANK -> {}
+            Kind.ZHUYIN, Kind.SHIFT, Kind.BLANK, Kind.SIDE -> {}
             Kind.SPACE -> return sendComposed(composer!!.space())
             Kind.DELETE -> { composer!!.delete(); return sendComposed("") }
             Kind.ENTER -> return sendComposed(composer!!.commitShown())
@@ -122,10 +122,11 @@ class Controller(private val sink: Sink, private val composer: Composer? = null,
             Kind.TO_ABC -> { state = state.copy(mode = Mode.ABC, shift = Shift.OFF); refreshCapital() }
             Kind.TO_SYM1 -> state = state.copy(mode = Mode.SYM1)
             Kind.TO_SYM2 -> state = state.copy(mode = Mode.SYM2)
+            Kind.TO_CALC -> state = state.copy(mode = Mode.CALC)
             Kind.TO_PANEL -> openPanel(0)
             Kind.PREV -> state = state.copy(page = (state.page - 1).coerceAtLeast(0))
             Kind.NEXT -> state = state.copy(page = (state.page + 1).coerceAtMost(Symbols.pages(state.tab) - 1))
-            Kind.BLANK -> {}
+            Kind.BLANK, Kind.SIDE -> {}
         }
     }
 

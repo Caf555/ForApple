@@ -1,6 +1,6 @@
 package tw.animalkeys.ime.core
 
-enum class Kind { TEXT, ZHUYIN, SPACE, SHIFT, DELETE, ENTER, GLOBE, WIDTH, TO_ABC, TO_SYM1, TO_SYM2, TO_PANEL, PREV, NEXT, BLANK }
+enum class Kind { TEXT, ZHUYIN, SPACE, SHIFT, DELETE, ENTER, GLOBE, WIDTH, TO_ABC, TO_SYM1, TO_SYM2, TO_CALC, TO_PANEL, SIDE, PREV, NEXT, BLANK }
 
 /**
  * 一個按鍵。[text] 就是按下後會送出的文字（已經過大小寫與全半形轉換），
@@ -14,6 +14,10 @@ data class Key(
     val showHint: Boolean = false,
     /** 長按的第一個選項畫在主要文字的正上方（逗號／句號鍵）。 */
     val stacked: Boolean = false,
+    /** 用功能鍵的底色。 */
+    val tinted: Boolean = false,
+    /** 往下佔幾排；下面幾排的同一位置要放 BLANK。只有 SIDE（可上下捲動的符號條）會用到。 */
+    val span: Int = 1,
 )
 
 /** [cols] 是一整排的總寬度；不足的排會置中。 */
@@ -21,7 +25,7 @@ class Layout(val cols: Float, val rows: List<List<Key>>)
 
 /** 目前的語言；倉頡會在第三階段加入。 */
 enum class Lang { ZHUYIN, ENGLISH }
-enum class Mode { ABC, SYM1, SYM2, PANEL, NUMBER, PHONE }
+enum class Mode { ABC, SYM1, SYM2, CALC, PANEL, NUMBER, PHONE }
 enum class Shift { OFF, ON, LOCK }
 enum class Field { TEXT, URL, EMAIL }
 
@@ -39,8 +43,9 @@ data class KeyboardState(
 object Layouts {
     fun build(s: KeyboardState): Layout = when (s.mode) {
         Mode.ABC -> if (s.lang == Lang.ZHUYIN) zhuyin(s) else abc(s)
-        Mode.SYM1 -> sym(s, listOf("1234567890", "@#$%&-+()/", "*\"':;!?"), Kind.TO_SYM2)
-        Mode.SYM2 -> sym(s, listOf("~`|•√π÷×§…", "£¢€¥^°={}\\", "_<>[]©✓"), Kind.TO_SYM1)
+        Mode.SYM1 -> sym(s, "1234567890", "@#$" + "_&-+()/", if (s.lang == Lang.ZHUYIN) quotes(s) else keys(s, "*\"':;!?"), Kind.TO_SYM2)
+        Mode.SYM2 -> sym(s, "~`|•√π÷×§…", "£¢€¥^°={}\\", keys(s, "%<>[]©✓"), Kind.TO_SYM1)
+        Mode.CALC -> calc()
         Mode.PANEL -> panel(s)
         Mode.NUMBER -> pad("-", ".", listOf(Key(Kind.TO_ABC), t("0"), t(","), Key(Kind.ENTER)))
         Mode.PHONE -> pad("+", "-", listOf(t("*", listOf(",", ";")), t("0", listOf("+")), t("#"), Key(Kind.ENTER)))
@@ -92,12 +97,34 @@ object Layouts {
         (if (s.full) t("，", listOf("。", "、", "？", "！", "：", "；", "「」", "……")) else t(",", listOf(".", "?", "!", ":", ";", "'", "\"", "()")))
             .copy(stacked = true)
 
-    private fun sym(s: KeyboardState, rows: List<String>, other: Kind): Layout {
-        fun keys(r: String) = r.map { t(s.conv(it.toString())) }
+    private fun keys(s: KeyboardState, r: String) = r.map { t(s.conv(it.toString())) }
+
+    /** 中文符號頁的第三排：頓號與彎引號比照 Gboard，長按彎引號是臺灣慣用的直角引號。 */
+    private fun quotes(s: KeyboardState) = listOf(
+        t("、", listOf(s.conv("*"), "・")).copy(showHint = true),
+        t("“", listOf("「", "『", "《", "（", "\"")).copy(showHint = true),
+        t("”", listOf("」", "』", "》", "）", "'")).copy(showHint = true),
+    ) + keys(s, ":;!?")
+
+    private fun sym(s: KeyboardState, first: String, second: String, third: List<Key>, other: Kind) = Layout(10f, listOf(
+        keys(s, first), keys(s, second),
+        listOf(Key(other, w = 1.5f)) + third + Key(Kind.DELETE, w = 1.5f),
+        bottom(s, Key(Kind.TO_ABC, w = 1.5f), Key(Kind.TO_CALC)),
+    ))
+
+    /** 數字模式：計算機式的大數字鍵，寬度比例取自 Gboard。一律半形，小數點與算式才能直接使用。 */
+    private fun calc(): Layout {
+        val side = Key(Kind.SIDE, w = 1.5f, more = listOf("+", "-", "*", "/", "(", ")", "<", ">", "^", ":", "$", "#"), span = 3)
+        val gap = Key(Kind.BLANK, w = 1.5f)
+        fun row(left: Key, digits: String, right: Key) = listOf(left) + digits.map { t(it.toString()).copy(w = 7 / 3f) } + right.copy(w = 1.5f, tinted = true)
         return Layout(10f, listOf(
-            keys(rows[0]), keys(rows[1]),
-            listOf(Key(other, w = 1.5f)) + keys(rows[2]) + Key(Kind.DELETE, w = 1.5f),
-            bottom(s, Key(Kind.TO_ABC, w = 1.5f), Key(Kind.TO_PANEL)),
+            row(side, "123", t("%")),
+            row(gap, "456", Key(Kind.SPACE, " ")),
+            row(gap, "789", Key(Kind.DELETE)),
+            listOf(
+                Key(Kind.TO_ABC, w = 1.5f), t(",").copy(tinted = true), Key(Kind.TO_SYM1, w = 4 / 3f), t("0").copy(w = 7 / 3f),
+                t("=").copy(w = 4 / 3f), t(".").copy(tinted = true), Key(Kind.ENTER, w = 1.5f),
+            ),
         ))
     }
 
@@ -114,10 +141,12 @@ object Layouts {
         }
         val dot = if (!s.full && s.mode == Mode.ABC && s.field != Field.TEXT)
             t(".", listOf(".com", ".com.tw", ".tw", ".net", ".org")) else period
-        // 全／半形鍵只放在符號頁；字母頁的底排和 Gboard 相同，改由上方工具列切換
-        val width = s.mode != Mode.ABC
-        return listOf(first, left, second, Key(Kind.SPACE, if (s.full) Width.full(" ", s.wideAlnum) else " ", if (width) 3f else 4f)) +
-            (if (width) listOf(Key(Kind.WIDTH)) else emptyList()) + listOf(dot, Key(Kind.ENTER, w = 1.5f))
+        val tint = s.mode != Mode.ABC
+        return listOf(
+            first, left.copy(tinted = tint), second,
+            Key(Kind.SPACE, if (s.full) Width.full(" ", s.wideAlnum) else " ", 4f),
+            dot.copy(tinted = tint), Key(Kind.ENTER, w = 1.5f),
+        )
     }
 
     private fun pad(a: String, b: String, last: List<Key>) = Layout(4f, listOf(

@@ -148,6 +148,24 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         open { theme = 1; animalLeft = true }
         ctl.dismissSuggestions(); for (ch in "ㄕˋ") tap(ch.toString(), 32); shot("35_dark", 800)
         ctl.flush(); ctl.dismissSuggestions(); ctl.press(Key(Kind.TO_SYM1), now); shot("36_sym_zh", 400)
+        open { theme = 2 }; shot("37_sym_zh_dark", 400)
+        ctl.press(Key(Kind.TO_CALC), now); shot("38_calc", 400); down("5"); shot("39_calc_press", 96); up("5")
+        open { theme = 1 }; shot("40_calc_light", 400)
+    }
+
+    @Test fun 數字模式的符號條可以點也可以捲() {
+        open(); ctl.press(Key(Kind.TO_CALC), now); frame(16)
+        val d = root.resources.displayMetrics.density
+        val h = (root.keys.rowH * 3 - 6 * d) / 4.4f
+        val x = 25 * d; val top = root.keys.stripH + 3 * d
+        for (i in 0..3) click(x, top + h * (i + .5f))
+        assertEquals("+-*/", typed.toString())
+        touch(MotionEvent.ACTION_DOWN, x, top + h * 3.5f); touch(MotionEvent.ACTION_MOVE, x, top + h * 1.5f); touch(MotionEvent.ACTION_UP, x, top + h * 1.5f)
+        assertEquals("捲動時不該打出字", "+-*/", typed.toString())
+        click(x, top + h * 2.5f); assertEquals("+-*/(", typed.toString())
+        click(x, top + h * 3.5f); assertEquals("+-*/()", typed.toString())
+        for (n in "1204567890=.,%") tap(n.toString())
+        assertEquals("+-*/()1204567890=.,%", typed.toString())
     }
 
     @Test fun 候選字可以滑動且不會誤觸() {
