@@ -16,6 +16,8 @@ interface Animal {
     var mood: Mood
     /** 按下按鍵。[onHit] 在手（舌頭、觸手……）真正碰到按鍵時呼叫，用來放特效。 */
     fun reach(x: Float, y: Float, now: Long, onHit: (Float, Float) -> Unit)
+    /** 瞄一眼，不伸手 */
+    fun glance(x: Float, now: Long)
     fun release(now: Long)
     fun step(now: Long, dt: Float)
     /** 是否還有動作沒做完，需要維持高速重畫。 */

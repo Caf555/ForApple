@@ -24,12 +24,23 @@ data class Key(
     val face: Boolean = false,
 )
 
-/** [cols] 是一整排的總寬度；不足的排會置中。 */
-class Layout(val cols: Float, val rows: List<List<Key>>)
+/**
+ * [cols] 是一整排的總寬度；不足的排會置中。
+ * [base]：底排固定佔總高的五分之一，上面幾排平分其餘高度。這樣字母、符號、數字頁互相切換時，底排不會移動。
+ * [slim]：按鍵比整排矮一些，上下留較大的空隙（Gboard 符號頁的樣子）。
+ */
+class Layout(val cols: Float, val rows: List<List<Key>>, private val base: Boolean = false, val slim: Boolean = false) {
+    /** 第 [i] 排上緣的位置，以按鍵區總高為 1。 */
+    fun top(i: Int): Float = when {
+        !base -> i / rows.size.toFloat()
+        i >= rows.size -> 1f
+        else -> .8f * i / (rows.size - 1)
+    }
+}
 
 /** 目前的語言。順序會存進設定，新增時只能加在最後。 */
 enum class Lang(val label: String) {
-    ZHUYIN("注音"), ENGLISH("English"), CANGJIE("倉頡");
+    ZHUYIN("注音"), ENGLISH("QWERTY"), CANGJIE("倉頡");
     val chinese get() = this != ENGLISH
 }
 enum class Mode { ABC, SYM1, SYM2, CALC, PANEL, NUMBER, PHONE }
@@ -52,8 +63,8 @@ data class KeyboardState(
 object Layouts {
     fun build(s: KeyboardState): Layout = when (s.mode) {
         Mode.ABC -> when (s.lang) { Lang.ZHUYIN -> zhuyin(s); Lang.CANGJIE -> cangjie(s); Lang.ENGLISH -> abc(s) }
-        Mode.SYM1 -> sym(s, "1234567890", "@#$" + "_&-+()/", if (s.lang.chinese) quotes(s) else keys(s, "*\"':;!?"), Kind.TO_SYM2)
-        Mode.SYM2 -> sym(s, "~`|•√π÷×§…", "£¢€¥^°={}\\", keys(s, "%<>[]©✓"), Kind.TO_SYM1)
+        Mode.SYM1 -> sym("1234567890", "@#$" + "_&-+()/", marks(), Kind.TO_SYM2)
+        Mode.SYM2 -> sym("~`|•√π÷×§…", "£¢€¥^°={}\\", keys("%<>[]©✓"), Kind.TO_SYM1)
         Mode.CALC -> calc()
         Mode.PANEL -> panel(s)
         Mode.NUMBER -> pad("-", ".", listOf(Key(Kind.TO_ABC), t("0"), t(","), Key(Kind.ENTER)))
@@ -67,16 +78,18 @@ object Layouts {
     /** 中文模式的全形只換標點，數字與英文維持半形。 */
     private val KeyboardState.wideAlnum get() = fullAlnum && lang == Lang.ENGLISH
 
+    /** 英文：最上排是數字，總高與注音、倉頡相同。長按字母可以打符號。 */
     private fun abc(s: KeyboardState): Layout {
-        fun row(letters: String, hints: String) = letters.mapIndexed { i, c ->
+        fun row(letters: String, hold: String) = letters.mapIndexed { i, c ->
             val ch = if (s.shift == Shift.OFF) c else c.uppercaseChar()
-            t(s.conv(ch.toString()), listOf(s.conv(hints[i].toString())))
+            t(s.conv(ch.toString()), listOf(s.conv(hold[i].toString()))).copy(showHint = false)
         }
         return Layout(10f, listOf(
-            row("qwertyuiop", "1234567890"),
-            row("asdfghjkl", "@#$%&-+()"),
+            "1234567890".map { t(s.conv(it.toString())) },
+            row("qwertyuiop", "%\\|=[]<>{}"),
+            row("asdfghjkl", "@#$" + "_&-+()"),
             listOf(Key(Kind.SHIFT, w = 1.5f)) + row("zxcvbnm", "*\"':;!?") + Key(Kind.DELETE, w = 1.5f),
-            bottom(s, Key(Kind.TO_SYM1, w = 1.5f), Key(Kind.GLOBE)),
+            bottom(s),
         ))
     }
 
@@ -107,16 +120,12 @@ object Layouts {
             if (s.shift == Shift.OFF) Key(Kind.CODE, Radicals.of(c).toString(), more = listOf(c.toString(), c.uppercase()), showHint = true)
             else t(c.uppercase())
         }
-        val marks = if (s.full) listOf("、", "？", "！", "：", "；", "「」", "『』", "……") else listOf(",", "?", "!", ":", ";", "'", "\"", "()")
         return Layout(10f, listOf(
             "1234567890".map { t(it.toString()) },
             row("qwertyuiop"),
             row("asdfghjkl"),
             listOf(Key(Kind.SHIFT, w = 1.5f)) + row("zxcvbnm") + Key(Kind.DELETE, w = 1.5f),
-            listOf(
-                Key(Kind.TO_SYM1, w = 1.5f), t(s.conv(",")).copy(tinted = true, face = true), Key(Kind.GLOBE),
-                Key(Kind.SPACE, " ", 4f), t(s.conv("."), marks).copy(tinted = true), Key(Kind.ENTER, w = 1.5f),
-            ),
+            bottom(s),
         ))
     }
 
@@ -125,20 +134,22 @@ object Layouts {
         (if (s.full) t("，", listOf("。", "、", "？", "！", "：", "；", "「」", "……")) else t(",", listOf(".", "?", "!", ":", ";", "'", "\"", "()")))
             .copy(stacked = true)
 
-    private fun keys(s: KeyboardState, r: String) = r.map { t(s.conv(it.toString())) }
+    private fun keys(r: String) = r.map { t(it.toString()) }
 
-    /** 中文符號頁的第三排：頓號與彎引號比照 Gboard，長按彎引號是臺灣慣用的直角引號。 */
-    private fun quotes(s: KeyboardState) = listOf(
-        t("、", listOf(s.conv("*"), "・")).copy(showHint = true),
-        t("“", listOf("「", "『", "《", "（", "\"")).copy(showHint = true),
-        t("”", listOf("」", "』", "》", "）", "'")).copy(showHint = true),
-    ) + keys(s, ":;!?")
+    /** 符號頁的第三排。長按可以打出中文的頓號與引號。 */
+    private fun marks() = listOf(
+        t("*", listOf("、", "・", "※")), t("\"", listOf("「", "『", "《", "（", "“")), t("'", listOf("」", "』", "》", "）", "”")),
+    ).map { it.copy(showHint = false) } + keys(":;!?")
 
-    private fun sym(s: KeyboardState, first: String, second: String, third: List<Key>, other: Kind) = Layout(10f, listOf(
-        keys(s, first), keys(s, second),
+    /** 符號頁一律半形，不受「全／半」影響；要打全形標點，用符號面板或注音、倉頡鍵盤的逗號、句號鍵。 */
+    private fun sym(first: String, second: String, third: List<Key>, other: Kind) = Layout(10f, listOf(
+        keys(first), keys(second),
         listOf(Key(other, w = 1.5f)) + third + Key(Kind.DELETE, w = 1.5f),
-        bottom(s, Key(Kind.TO_ABC, w = 1.5f), Key(Kind.TO_CALC)),
-    ))
+        listOf(
+            Key(Kind.TO_ABC, w = 1.5f), t(",", listOf("!", "?", ";", ":", "'", "\"", "(", ")")).copy(tinted = true), Key(Kind.TO_CALC),
+            Key(Kind.SPACE, " ", 4f), t(".", listOf("…", "-", "_", "/", "@", "()", "[]", "\"\"")).copy(tinted = true), Key(Kind.ENTER, w = 1.5f),
+        ),
+    ), base = true, slim = true)
 
     /** 數字模式：計算機式的大數字鍵，寬度比例取自 Gboard。一律半形，小數點與算式才能直接使用。 */
     private fun calc(): Layout {
@@ -153,27 +164,23 @@ object Layouts {
                 Key(Kind.TO_ABC, w = 1.5f), t(",").copy(tinted = true), Key(Kind.TO_SYM1, w = 4 / 3f), t("0").copy(w = 7 / 3f),
                 t("=").copy(w = 4 / 3f), t(".").copy(tinted = true), Key(Kind.ENTER, w = 1.5f),
             ),
-        ))
+        ), base = true)
     }
 
-    private fun bottom(s: KeyboardState, first: Key, second: Key): List<Key> {
-        val comma = if (s.full) t("，", listOf("、", "；", "：", "！", "？", "「", "」", "……"))
-        else t(",", listOf("!", "?", ";", ":", "'", "\"", "(", ")"))
-        val period = if (s.full) t("。", listOf("「」", "『』", "（）", "《》", "【】", "——", "・", "～"))
-        else t(".", listOf("…", "-", "_", "/", "@", "()", "[]", "\"\""))
+    /** 英文與倉頡的底排。逗號鍵長按是顏文字；網址與電子郵件欄位換成常用的符號。 */
+    private fun bottom(s: KeyboardState): List<Key> {
+        val marks = if (s.full) listOf("、", "？", "！", "：", "；", "「」", "『』", "……") else listOf(",", "?", "!", ":", ";", "'", "\"", "()")
+        val plain = s.full || s.field == Field.TEXT
         val left = when {
-            s.full || s.mode != Mode.ABC -> comma
-            s.field == Field.EMAIL -> t("@", comma.more).copy(showHint = false)
-            s.field == Field.URL -> t("/", listOf(":", "?", "&", "=", "#", "-", "_", ",")).copy(showHint = false)
-            else -> comma
+            plain -> t(s.conv(",")).copy(face = true)
+            s.field == Field.EMAIL -> t("@", listOf(",", "-", "_", "+"))
+            else -> t("/", listOf(":", "?", "&", "=", "#", "-", "_", ","))
         }
-        val dot = if (!s.full && s.mode == Mode.ABC && s.field != Field.TEXT)
-            t(".", listOf(".com", ".com.tw", ".tw", ".net", ".org")) else period
-        val tint = s.mode != Mode.ABC
+        val dot = t(s.conv("."), if (plain) marks else listOf(".com", ".com.tw", ".tw", ".net", ".org"))
         return listOf(
-            first, left.copy(tinted = tint), second,
+            Key(Kind.TO_SYM1, w = 1.5f), left.copy(tinted = true), Key(Kind.GLOBE),
             Key(Kind.SPACE, if (s.full) Width.full(" ", s.wideAlnum) else " ", 4f),
-            dot.copy(tinted = tint), Key(Kind.ENTER, w = 1.5f),
+            dot.copy(tinted = true), Key(Kind.ENTER, w = 1.5f),
         )
     }
 
@@ -200,7 +207,7 @@ object Layouts {
             Key(if (s.page < Symbols.pages(s.tab) - 1) Kind.NEXT else Kind.BLANK, w = 1.4f * u),
             Key(Kind.DELETE, w = 1.5f * u),
             Key(Kind.ENTER, w = 1.5f * u),
-        )))
+        )), base = true)
     }
 }
 

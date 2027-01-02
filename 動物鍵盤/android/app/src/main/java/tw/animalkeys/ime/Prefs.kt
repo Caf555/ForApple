@@ -4,6 +4,9 @@ import android.content.Context
 
 enum class Effects { FULL, ANIMAL_ONLY, OFF }
 
+/** 動物多常跟著按鍵動：每次、偶爾、休息（一直睡） */
+enum class Pace { ALWAYS, SOMETIMES, REST }
+
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -12,6 +15,9 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putInt("effects", v.ordinal).apply()
     /** 選了哪隻動物（Species 的順序）；[RANDOM] 表示每次打開鍵盤隨機出現 */
     var animal by Num("animal", 0)
+    var pace: Pace
+        get() = Pace.entries[sp.getInt("pace", 0).coerceIn(0, 2)]
+        set(v) = sp.edit().putInt("pace", v.ordinal).apply()
     var animalLeft by Bool("animalLeft", false)
     var combo by Bool("combo", true)
     var haptic by Bool("haptic", true)

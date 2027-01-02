@@ -95,7 +95,7 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         val u = (root.width - 4 * d) / l.cols
         l.rows.forEachIndexed { r, row ->
             var x = 2 * d + (l.cols - row.sumOf { it.w.toDouble() }.toFloat()) * u / 2
-            for (k in row) { if (match(k)) return x + k.w * u / 2 to root.keys.stripH + (r + .5f) * root.keys.rowH; x += k.w * u }
+            for (k in row) { if (match(k)) return x + k.w * u / 2 to (root.keys.rowTop(r) + root.keys.rowTop(r + 1)) / 2; x += k.w * u }
         }
         error("找不到按鍵")
     }
@@ -153,6 +153,36 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         typed.clear(); open { effects = Effects.OFF }
         for (i in 0..4) click(64 * d * (i + .5f), 29 * d)
         assertFalse(typed.toString(), "ANIMAL" in typed)
+    }
+
+    @Test fun 切換版面時鍵盤高度不變() {
+        open(); val h = root.measuredHeight
+        for (g in Lang.entries) { ctl.wantLang = g; ctl.start(Mode.ABC, Field.TEXT, true)
+            for (k in listOf(Kind.TO_SYM1, Kind.TO_SYM2, Kind.TO_CALC, Kind.TO_PANEL, Kind.TO_ABC)) { ctl.press(Key(k), now); lay(); assertEquals("$g $k", h, root.measuredHeight) } }
+        open { theme = 2 }
+        ctl.wantLang = Lang.ENGLISH; ctl.start(Mode.ABC, Field.TEXT, true); shot("80_en", 200)
+        ctl.press(Key(Kind.TO_SYM1), now); shot("81_sym", 200); ctl.press(Key(Kind.TO_CALC), now); shot("82_calc", 200)
+        ctl.wantLang = Lang.ZHUYIN; ctl.start(Mode.ABC, Field.TEXT, true); ctl.press(Key(Kind.TO_SYM1), now); shot("83_sym_zh", 200)
+    }
+
+    @Test fun 動物跟隨的頻率() {
+        fun reaches(p: Pace): Int {
+            open { pace = p; theme = 2 }; var n = 0
+            val top = root.keys.rowTop(2).toInt(); val bottom = root.keys.rowTop(4).toInt()
+            repeat(40) {
+                // 直接跳過等待的時間，只畫需要的動物圖層
+                fun steps(k: Int) { val layer = Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)); repeat(k) { now += 16; root.animals.draw(layer) } }
+                now += 1500; steps(2); down("s"); steps(7)
+                // 手伸到時會蓋住 s 鍵正中央
+                val layer = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888); root.animals.draw(Canvas(layer))
+                if ((top until bottom).any { y -> layer.getPixel(at { it.text == "s" }.first.toInt(), y) ushr 24 > 200 }) n++
+                up("s"); steps(20)
+            }
+            return n
+        }
+        assertEquals(40, reaches(Pace.ALWAYS))
+        val some = reaches(Pace.SOMETIMES); assertTrue("偶爾：40 下動了 $some 下", some in 5..10)
+        assertEquals(0, reaches(Pace.REST)); shot("84_rest", 300)
     }
 
     @Test fun 隨機動物只在重新打開時更換() {
@@ -219,7 +249,7 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
     @Test fun 數字模式的符號條可以點也可以捲() {
         open(); ctl.press(Key(Kind.TO_CALC), now); frame(16)
         val d = root.resources.displayMetrics.density
-        val h = (root.keys.rowH * 3 - 6 * d) / 4.4f
+        val h = (root.keys.rowTop(3) - root.keys.rowTop(0) - 6 * d) / 4.4f
         val x = 25 * d; val top = root.keys.stripH + 3 * d
         for (i in 0..3) click(x, top + h * (i + .5f))
         assertEquals("+-*/", typed.toString())
@@ -233,13 +263,13 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
 
     @Test fun 觸控校正會把偏左偏下的落點修回來() {
         open { fixX = 3; fixY = 5 }; val d = root.resources.displayMetrics.density
-        val (x, y) = at { it.text == "h" }; val half = (root.width / 10) / 2f; val hh = root.keys.rowH / 2
+        val (x, y) = at { it.text == "h" }; val half = (root.width / 10) / 2f; val hh = (root.keys.rowTop(1) - root.keys.rowTop(0)) / 2
         click(x - half - 2 * d, y); assertEquals("稍微偏左仍算 h", "h", typed.toString())
         click(x, y + hh + 4 * d); assertEquals("稍微偏下仍算 h", "hh", typed.toString())
         click(x - half - 5 * d, y); assertEquals("真的按到 g 還是 g", "hhg", typed.toString())
         // 四個角落與最邊緣都還是按得到
-        typed.clear(); click(1f, root.keys.stripH + 1); click(root.width - 1f, root.keys.stripH + 1); assertEquals("qp", typed.toString())
-        val n = typed.length; at { it.text == "." }.let { (px, _) -> click(px, root.height - 2f) }; assertEquals("qp.", typed.toString()); assertEquals(n + 1, typed.length)
+        typed.clear(); click(1f, root.keys.stripH + 1); click(root.width - 1f, root.keys.stripH + 1); assertEquals("10", typed.toString())
+        val n = typed.length; at { it.text == "." }.let { (px, _) -> click(px, root.height - 2f) }; assertEquals("10.", typed.toString()); assertEquals(n + 1, typed.length)
     }
 
     /** 字偏離按鍵中心會讓人按到隔壁，所以直接量畫出來的像素。 */
@@ -276,13 +306,13 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         tap("h"); tap("i"); assertEquals("hi", typed.toString())
         // 長按輸入角落符號
         down("q"); ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS); up("q")
-        assertEquals("hi1", typed.toString())
+        assertEquals("hi%", typed.toString())
         // 空白鍵滑動移動游標，不會多打空白
         val (x, y) = at { it.kind == Kind.SPACE }
         val d = root.resources.displayMetrics.density
         touch(MotionEvent.ACTION_DOWN, x, y); touch(MotionEvent.ACTION_MOVE, x + 22 * d, y)
         touch(MotionEvent.ACTION_MOVE, x + 47 * d, y); touch(MotionEvent.ACTION_UP, x + 47 * d, y)
-        assertEquals("hi1→→", typed.toString())
+        assertEquals("hi%→→", typed.toString())
         // 長按刪除會連續刪
         val (dx, dy) = at { it.kind == Kind.DELETE }
         touch(MotionEvent.ACTION_DOWN, dx, dy)
@@ -290,7 +320,7 @@ class ScreenTest : KeyboardView.Host, CandidateView.Host {
         touch(MotionEvent.ACTION_UP, dx, dy)
         assertEquals("", typed.toString())
         // 邊緣也按得到（A 左側的空隙算 A）
-        touch(MotionEvent.ACTION_DOWN, 1f, root.keys.stripH + root.keys.rowH * 1.5f); touch(MotionEvent.ACTION_UP, 1f, 0f)
+        touch(MotionEvent.ACTION_DOWN, 1f, (root.keys.rowTop(2) + root.keys.rowTop(3)) / 2); touch(MotionEvent.ACTION_UP, 1f, 0f)
         assertEquals("a", typed.toString())
     }
 

@@ -68,6 +68,7 @@ class KeyboardRoot(ctx: Context, host: KeyboardView.Host, picks: CandidateView.H
         animals.visibility = if (on) VISIBLE else GONE
         animals.particles = prefs.effects == Effects.FULL && !saving
         animals.showCombo = prefs.combo
+        animals.pace = prefs.pace
         animals.secret = secret
         matchHeight()
         placeAnimal()

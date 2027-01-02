@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import tw.animalkeys.ime.Pace
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -39,6 +40,11 @@ class AnimalView(ctx: Context, private val clock: () -> Long = SystemClock::upti
         set(v) { field = v; settle(clock()) }
     /** 手機設定「移除動畫」時，動物只靜靜待著。 */
     private val still get() = !ValueAnimator.areAnimatorsEnabled()
+
+    /** 多常跟著按鍵動 */
+    var pace = Pace.ALWAYS
+    /** 「偶爾」時，再按幾下才動一次 */
+    private var skip = 1
 
     private var last = 0L
     private var pressedAt = 0L
@@ -76,14 +82,22 @@ class AnimalView(ctx: Context, private val clock: () -> Long = SystemClock::upti
     }
 
     fun press(x: Float, y: Float, delete: Boolean, repeatable: Boolean) {
-        if (visibility != VISIBLE || secret || still) return
+        if (visibility != VISIBLE || secret || still || pace == Pace.REST) return
         val now = clock()
         if (now - pressedAt > 400 && bits.isEmpty()) last = now
+        if (pace == Pace.SOMETIMES) {
+            // 不計連打、不惱火，悠哉地挑幾下來按
+            combo = 0; recent.clear(); pressedAt = now
+            if (--skip > 0) { animal.glance(x, now); settle(now); invalidate(); return }
+            skip = rnd.nextInt(4, 9)
+        }
         if (delete) { deleteUntil = now + 450; combo = 0; recent.clear() } else {
             deleteUntil = 0
-            combo = if (now - pressedAt < 1200) combo + 1 else 1
-            comboAt = now
-            recent.addLast(now)
+            if (pace == Pace.ALWAYS) {
+                combo = if (now - pressedAt < 1200) combo + 1 else 1
+                comboAt = now
+                recent.addLast(now)
+            }
             if (combo == 50 || (combo > 0 && combo % 100 == 0)) firework(now)
         }
         while (recent.isNotEmpty() && now - recent.first() > 1500) recent.removeFirst()
@@ -93,10 +107,10 @@ class AnimalView(ctx: Context, private val clock: () -> Long = SystemClock::upti
         invalidate()
     }
 
-    fun release() { animal.release(clock()); if (visibility == VISIBLE) invalidate() }
+    fun release() { animal.release(clock()); if (visibility == VISIBLE && pace != Pace.REST) invalidate() }
 
     fun cheer() {
-        if (secret || still) return
+        if (secret || still || pace == Pace.REST) return
         cheerUntil = clock() + 900
         settle(clock())
         invalidate()
@@ -124,6 +138,7 @@ class AnimalView(ctx: Context, private val clock: () -> Long = SystemClock::upti
     private fun settle(now: Long) {
         animal.mood = when {
             secret -> Mood.SECRET
+            pace == Pace.REST -> Mood.SLEEP
             now < cheerUntil -> Mood.CHEER
             now < deleteUntil -> Mood.DELETE
             recent.size >= 7 && now - pressedAt < 700 -> Mood.BUSY
@@ -189,7 +204,7 @@ class AnimalView(ctx: Context, private val clock: () -> Long = SystemClock::upti
         when {
             animal.moving(now) || bits.isNotEmpty() || now < cheerUntil || now < deleteUntil ||
                 (combo >= 10 && now - comboAt < 1200) -> postInvalidateOnAnimation()
-            now - pressedAt < 20000 -> postInvalidateDelayed(if (animal.mood == Mood.SECRET) 400 else 50)
+            now - pressedAt < (if (pace == Pace.REST) 6000 else 20000) -> postInvalidateDelayed(if (animal.mood == Mood.SECRET) 400 else 50)
         }
     }
 

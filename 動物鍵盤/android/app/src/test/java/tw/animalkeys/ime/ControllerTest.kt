@@ -36,8 +36,8 @@ class ControllerTest {
 
     @Test fun 全形只換標點() {
         c.start(Mode.ABC, Field.TEXT, fullAlnum = false)
-        tap(Kind.WIDTH); tap("a，"); tap(Kind.SPACE); tap(Kind.TO_SYM1); tap("1？")
-        assertEquals("a， 1？", f.out.toString())
+        tap(Kind.WIDTH); tap("a，"); tap(Kind.SPACE); tap(Kind.TO_SYM1); tap("1?")
+        assertEquals("a， 1?", f.out.toString())
     }
 
     @Test fun 密碼與網址欄位用半形_離開後恢復() {
@@ -81,12 +81,29 @@ class ControllerTest {
         }
         for (s in states) {
             val l = Layouts.build(s)
-            assertEquals(if (s.mode == Mode.ABC && s.lang.chinese) 5 else 4, l.rows.size)
+            assertEquals(if (s.mode == Mode.ABC) 5 else 4, l.rows.size)
             for (r in l.rows) assertTrue("$s 超寬", r.sumOf { it.w.toDouble() } <= l.cols + .01)
             val all = l.rows.flatten()
             assertTrue("$s 沒有刪除鍵", all.any { it.kind == Kind.DELETE })
             assertTrue("$s 沒有確認鍵", all.any { it.kind == Kind.ENTER })
             assertTrue(all.filter { it.kind == Kind.TEXT }.all { it.text.isNotEmpty() })
+        }
+    }
+
+    @Test fun 英數與符號版面和Gboard相同() {
+        fun rows(m: Mode, g: Lang = Lang.ENGLISH, full: Boolean = false) = Layouts.build(KeyboardState(m, g, full = full)).rows
+        fun List<Key>.str() = joinToString("") { it.text }
+        assertEquals(listOf("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", ", ."), rows(Mode.ABC).map { it.str() })
+        for (g in Lang.entries) for (full in listOf(false, true)) {
+            assertEquals("符號頁一律半形", listOf("1234567890", "@#$" + "_&-+()/", "*\"':;!?", ", ."), rows(Mode.SYM1, g, full).map { it.str() })
+            assertEquals(listOf(Kind.TO_ABC, Kind.TEXT, Kind.TO_CALC, Kind.SPACE, Kind.TEXT, Kind.ENTER), rows(Mode.SYM1, g, full)[3].map { it.kind })
+            assertEquals("，" !in rows(Mode.SYM2, g, full).flatten().map { it.text }, true)
+        }
+        // 切換時底排不動：每個版面的底排都從同一個高度開始，左下角與右下角的鍵一樣寬
+        for (g in Lang.entries) for (m in listOf(Mode.ABC, Mode.SYM1, Mode.SYM2, Mode.CALC)) {
+            val l = Layouts.build(KeyboardState(m, g))
+            assertEquals(.8f, l.top(l.rows.lastIndex), .001f); assertEquals(1f, l.top(l.rows.size), .001f)
+            assertEquals(1.5f, l.rows.last().first().w); assertEquals(1.5f, l.rows.last().last().w)
         }
     }
 

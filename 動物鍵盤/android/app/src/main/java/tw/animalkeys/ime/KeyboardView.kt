@@ -59,17 +59,18 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
     private val touches = ArrayList<Touch>()
     /** 數字模式左側符號條的捲動量 */
     private var sideScroll = 0f
-    /** 數字模式與數字欄位固定半形，不顯示「全／半」 */
-    private val halfOnly get() = state.mode == Mode.CALC || state.mode == Mode.NUMBER || state.mode == Mode.PHONE
+    /** 符號頁、數字模式與數字欄位固定半形，不顯示「全／半」 */
+    private val halfOnly get() = state.mode != Mode.ABC && state.mode != Mode.PANEL
 
     private var scale = 1f
     private var landscape = false
     /** 觸控校正（dp）：手指實際落點通常偏向目標的一側，判定前先往回修正 */
     private var fixX = 0f
     private var fixY = 0f
-    /** 按鍵區高度。同一種語言的各個版面等高，切到符號頁時畫面不會跳動。 */
-    val areaH get() = (if (landscape) 160 else if (state.lang.chinese) 264 else 224) * d * scale
-    val rowH get() = areaH / layout.rows.size
+    /** 按鍵區高度。所有語言與版面都等高，切換時畫面不會跳動。 */
+    val areaH get() = (if (landscape) 160 else 264) * d * scale
+    /** 第 [i] 排上緣的位置 */
+    fun rowTop(i: Int) = stripH + areaH * layout.top(i)
     val stripH = 58 * d
     /** 按鍵區下方的留白。和 Gboard 一樣高，手指習慣的位置才對得上。 */
     val bottomH = 9 * d
@@ -91,11 +92,9 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
 
     fun show(s: KeyboardState) {
         if (s == state) return
-        val taller = s.lang != state.lang
         if (s.mode != state.mode) sideScroll = 0f
         state = s
         layout = Layouts.build(s)
-        if (taller) requestLayout()
         relayout()
     }
 
@@ -110,12 +109,15 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
         val unit = (width - side * 2) / layout.cols
         slots = layout.rows.flatMapIndexed { ri, row ->
             var x = side + (layout.cols - row.sumOf { it.w.toDouble() }.toFloat()) * unit / 2
-            val y = stripH + ri * rowH
+            val y = rowTop(ri)
+            val last = ri == layout.rows.lastIndex
             row.mapIndexed { i, k ->
                 val x1 = x + k.w * unit
                 // 觸控範圍延伸到邊緣，按鍵之間沒有死角
-                val hit = RectF(if (i == 0) 0f else x, y, if (i == row.lastIndex) width.toFloat() else x1, y + rowH * k.span)
-                val face = RectF(x + 2.3f * d, y + 3 * d, x1 - 2.3f * d, y + rowH * k.span - 3 * d)
+                val end = rowTop(ri + k.span)
+                val face = RectF(x + 2.3f * d, y + 3 * d, x1 - 2.3f * d, if (layout.slim && !last) y + (end - y) * .76f else end - 3 * d)
+                // 觸控的分界在兩排按鍵空隙的正中間
+                val hit = RectF(if (i == 0) 0f else x, y, if (i == row.lastIndex) width.toFloat() else x1, if (last) end else (face.bottom + end + 3 * d) / 2)
                 x = x1
                 Slot(k, hit, face)
             }
@@ -222,7 +224,7 @@ class KeyboardView(ctx: Context, private val host: Host) : View(ctx) {
                 if (k.text[0] in "ˊˇˋ˙") tone(c, k.text, cx, cy, fg)
                 else glyph(c, k.text, cx, cy, if (k.showHint) 17.4f * d else 22 * d, fg)
             }
-            Kind.SPACE -> if (state.mode == Mode.ABC) label(c, if (state.quick && state.lang == Lang.CANGJIE) "速成" else state.lang.label, cx, cy, 13 * d, r.width() - 6 * d, palette.hint) else icon(Icons.Icon.SPACE)
+            Kind.SPACE -> if (state.mode == Mode.ABC || (layout.slim && !state.lang.chinese)) label(c, if (state.quick && state.lang == Lang.CANGJIE) "速成" else state.lang.label, cx, cy, 13 * d, r.width() - 6 * d, palette.hint) else icon(Icons.Icon.SPACE)
             Kind.SHIFT -> Icons.draw(
                 c, when (state.shift) { Shift.OFF -> Icons.Icon.SHIFT; Shift.ON -> Icons.Icon.SHIFT_ON; Shift.LOCK -> Icons.Icon.SHIFT_LOCK },
                 cx, cy, 21 * d, if (state.shift == Shift.OFF) fg else palette.accent,

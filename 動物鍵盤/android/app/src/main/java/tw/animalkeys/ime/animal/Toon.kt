@@ -145,6 +145,11 @@ abstract class Toon : Animal {
         }
     }
 
+    /** 只用眼睛瞄一下按鍵的方向，不動手。 */
+    override fun glance(x: Float, now: Long) { glanceX = x; glanceUntil = now + 320 }
+    private var glanceX = 0f
+    private var glanceUntil = 0L
+
     override fun release(now: Long) = limbs.forEach { it.held = false }
 
     /** 沒事做多久了 */
@@ -155,8 +160,10 @@ abstract class Toon : Animal {
         limbs.forEach { it.step(now, dt) }
         val a = limbs[last]
         fun ease(tau: Float) = 1 - exp(-dt / tau)
-        lookX += ((if (a.out) ((a.tx - spot.cx) / (120 * spot.u)).coerceIn(-1f, 1f) else 0f) - lookX) * ease(60f)
-        lookY += ((if (a.out) 1f else 0f) - lookY) * ease(60f)
+        val seeing = a.out || now < glanceUntil
+        val seen = if (a.out) a.tx else glanceX
+        lookX += ((if (seeing) ((seen - spot.cx) / (120 * spot.u)).coerceIn(-1f, 1f) else 0f) - lookX) * ease(60f)
+        lookY += ((if (seeing) 1f else 0f) - lookY) * ease(60f)
         lid += ((when {
             mood == Mood.BUSY -> .3f
             mood == Mood.DELETE -> .55f

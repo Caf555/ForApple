@@ -90,6 +90,8 @@ class MainActivity : Activity() {
 
         title("動物")
         animals()
+        choice("跟隨", listOf("每次", "偶爾", "休息"), prefs.pace.ordinal) { prefs.pace = Pace.entries[it] }
+        text("偶爾：打幾個字才伸一次手，其他時候只用眼睛瞄。休息：一直睡覺，也比較省電。", 13f, color = pal.hint)
         choice("特效", listOf("全開", "只有動物", "關閉"), prefs.effects.ordinal) { prefs.effects = Effects.entries[it] }
         choice("位置", listOf("右上", "左上"), if (prefs.animalLeft) 1 else 0) { prefs.animalLeft = it == 1 }
         toggle("連打計數", "快打時顯示「×30」", prefs.combo) { prefs.combo = it }
@@ -126,7 +128,7 @@ class MainActivity : Activity() {
         }.also { mark(it, "清除學習資料", false) }
 
         title("操作方法")
-        text("• 地球鍵：輪流切換注音、倉頡、英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按按鍵：輸入右上角的數字、字母或符號\n• 注音的逗號鍵：點一下是逗號，長按是句號與其他標點\n• 倉頡：打完碼按空白鍵，送出第一個字；「重」是萬用字元，忘記的碼用它代替，例如「日重一」\n• 速成：只打頭尾兩碼，再選字\n• 計算機式的數字鍵：按 ?123，再按「1234」\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按上方工具列的「全／半」：切換全形與半形\n• 按上方工具列的腳印：換一隻動物", 15f)
+        text("• 地球鍵：輪流切換注音、倉頡、英文；長按可換成其他鍵盤\n• 注音不打聲調也可以；空白鍵是一聲，再按一次送出\n• 選錯字：點候選字上方那排注音，就能改選那個字\n• 長按按鍵：輸入右上角的數字、字母或符號；英文字母長按是符號，例如 a 是 @\n• 注音的逗號鍵：點一下是逗號，長按是句號與其他標點\n• 倉頡：打完碼按空白鍵，送出第一個字；「重」是萬用字元，忘記的碼用它代替，例如「日重一」\n• 速成：只打頭尾兩碼，再選字\n• 計算機式的數字鍵：按 ?123，再按「1234」\n• 在空白鍵上左右滑：移動游標\n• 連按兩下 ⇧：鎖定大寫\n• 按上方工具列的「全／半」：切換全形與半形（?123 符號頁一律半形）\n• 按上方工具列的腳印：換一隻動物", 15f)
 
         title("關於")
         val v = packageManager.getPackageInfo(packageName, 0).versionName
